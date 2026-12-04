@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>El faro que brilló más con menos cristal</title>
+<style>html,body{margin:0;background:#000}canvas{display:block;height:100vh;width:auto;margin:auto}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const LINES = [
+ "Un faro arde toda la noche… y desde alta mar, casi no se ve. Para arreglarlo, alguien va a quitarle cristal.",
+ "Francia, mil ochocientos diecinueve. Un joven ingeniero, Augustin Fresnel, recibe un encargo: que los faros se vean más lejos.",
+ "El problema es la llama. Brilla hacia el cielo, hacia las rocas… y solo un poco hacia el mar.",
+ "Lo obvio es una lente enorme. Pero sería tan gruesa… que su propio cristal se tragaría la luz.",
+ "Entonces Fresnel ve algo raro. La lente solo dobla la luz en su superficie. El cristal de dentro… sobra.",
+ "Así que la corta en anillos y deja solo las curvas. Parece una colmena de cristal.",
+ "Arriba y abajo añade piezas que atrapan la luz perdida… y la devuelven al horizonte.",
+ "Mil ochocientos veintitrés, faro de Cordouan. Su luz llega a más de treinta kilómetros. Con menos cristal… llega más lejos.",
+ "Y quizá la tengas en un cajón: esa lupa plana de plástico llena de anillos. Mírala a contraluz. Es un faro en miniatura."
+];
+const TOTAL = 62;
+const W = 1080, H = 1920;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const YEL = '#ffd36b', CYAN = '#8fe3ff', WHITE = '#f4f7ff';
+
+// ---- timing ----
+const wc = LINES.map(l => l.split(/\s+/).length);
+const sumW = wc.reduce((a,b)=>a+b,0);
+const DUR = wc.map(w => TOTAL*w/sumW);
+const START = []; {let s=0; for (const d of DUR){START.push(s); s+=d;}}
+
+// captions: chunks of <=4 words, break after punctuation
+const CAP = LINES.map((line,i)=>{
+  const words = line.split(/\s+/);
+  const weights = words.map(w=>w.length+2 + (/[.,:…]$/.test(w)?4:0));
+  const tw = weights.reduce((a,b)=>a+b,0);
+  let t = START[i]; const timed = [];
+  words.forEach((w,k)=>{const d = DUR[i]*weights[k]/tw; timed.push({w,t0:t,t1:t+d}); t+=d;});
+  const chunks=[]; let cur=[];
+  timed.forEach(o=>{cur.push(o); const len=cur.map(x=>x.w).join(' ').length;
+    if (cur.length>=4 || len>18 || /[.,:…]$/.test(o.w)) {chunks.push(cur); cur=[];}});
+  if (cur.length) chunks.push(cur);
+  return chunks;
+});
+
+// ---- helpers ----
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>{t=clamp(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;};
+const seg=(p,a,b)=>ease((p-a)/(b-a));
+function rnd(i){const x=Math.sin(i*127.1)*43758.5453;return x-Math.floor(x);}
+
+function sky(t, top='#071027', bot='#16305e'){
+  const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,top); g.addColorStop(.62,bot); g.addColorStop(1,'#0a1a33');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  for(let i=0;i<90;i++){const x=rnd(i)*W,y=rnd(i+300)*1100,a=.35+.4*Math.sin(t*2+i);
+    ctx.fillStyle=`rgba(255,255,255,${a*.7})`; ctx.fillRect(x,y,i%7?2:3,i%7?2:3);}
+}
+function sea(t, y0=1180){
+  const g=ctx.createLinearGradient(0,y0,0,H); g.addColorStop(0,'#123c66'); g.addColorStop(1,'#061428');
+  ctx.fillStyle=g; ctx.fillRect(0,y0,W,H-y0);
+  ctx.strokeStyle='rgba(143,227,255,.18)'; ctx.lineWidth=3;
+  for(let r=0;r<9;r++){const y=y0+30+r*r*9; ctx.beginPath();
+    for(let x=0;x<=W;x+=20){const yy=y+Math.sin(x*.02+t*1.5+r)*4*(1+r*.3); x?ctx.lineTo(x,yy):ctx.moveTo(x,yy);} ctx.stroke();}
+}
+function glow(x,y,r,a=1,col='255,211,107'){
+  const g=ctx.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,`rgba(${col},${a})`); g.addColorStop(1,`rgba(${col},0)`);
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+}
+function lighthouse(x,base,h,light,t){
+  // rock
+  ctx.fillStyle='#0a1222'; ctx.beginPath(); ctx.ellipse(x,base+10,h*.42,h*.09,0,Math.PI,0); ctx.fill();
+  const wb=h*.2, wt=h*.13;
+  ctx.save(); ctx.beginPath(); ctx.moveTo(x-wb/2,base); ctx.lineTo(x-wt/2,base-h); ctx.lineTo(x+wt/2,base-h); ctx.lineTo(x+wb/2,base); ctx.closePath();
+  ctx.fillStyle='#e9edf5'; ctx.fill(); ctx.clip();
+  ctx.fillStyle='#c94a4a'; for(let k=0;k<3;k++) ctx.fillRect(x-wb,base-h*(.18+k*.3),wb*2,h*.12);
+  ctx.restore();
+  // lantern
+  const ly=base-h; ctx.fillStyle='#1b2540'; ctx.fillRect(x-wt*.65,ly-6,wt*1.3,10);
+  ctx.fillStyle=`rgba(255,220,130,${.5+.5*light})`; ctx.fillRect(x-wt*.4,ly-wt*.75,wt*.8,wt*.7);
+  ctx.fillStyle='#1b2540'; ctx.beginPath(); ctx.moveTo(x-wt*.55,ly-wt*.75); ctx.lineTo(x,ly-wt*1.25); ctx.lineTo(x+wt*.55,ly-wt*.75); ctx.fill();
+  glow(x,ly-wt*.4,60+light*120,.35+.5*light);
+  return {lx:x, ly:ly-wt*.4};
+}
+function ship(x,y,s,t){
+  y+=Math.sin(t*1.8)*5; ctx.save(); ctx.translate(x,y); ctx.rotate(Math.sin(t*1.3)*.04); ctx.scale(s,s);
+  ctx.fillStyle='#050b18'; ctx.beginPath(); ctx.moveTo(-90,0); ctx.lineTo(90,0); ctx.lineTo(65,32); ctx.lineTo(-70,32); ctx.closePath(); ctx.fill();
+  ctx.fillRect(-4,-130,7,130); ctx.beginPath(); ctx.moveTo(6,-120); ctx.lineTo(70,-14); ctx.lineTo(6,-14); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-6,-110); ctx.lineTo(-62,-14); ctx.lineTo(-6,-14); ctx.fill();
+  ctx.restore();
+}
+function label(txt,x,y,size=72,col=WHITE,alpha=1,align='center'){
+  ctx.save(); ctx.globalAlpha=alpha; ctx.font=`800 ${size}px Inter`; ctx.textAlign=align; ctx.textBaseline='middle';
+  ctx.lineWidth=size*.16; ctx.strokeStyle='rgba(5,10,25,.85)'; ctx.lineJoin='round'; ctx.strokeText(txt,x,y);
+  ctx.fillStyle=col; ctx.fillText(txt,x,y); ctx.restore();
+}
+function tag(txt,y,alpha){ // pill at top
+  ctx.save(); ctx.globalAlpha=alpha; ctx.font='800 46px Inter'; const w=ctx.measureText(txt).width+70;
+  ctx.fillStyle='rgba(255,211,107,.95)'; roundRect(W/2-w/2,y-42,w,84,42); ctx.fill();
+  ctx.fillStyle='#0b1530'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(txt,W/2,y+2); ctx.restore();
+}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function ray(x1,y1,x2,y2,a,w=6,col='255,211,107'){
+  ctx.strokeStyle=`rgba(${col},${a})`; ctx.lineWidth=w; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+}
+function flame(x,y,s,t){
+  glow(x,y,150*s,.8);
+  ctx.save(); ctx.translate(x,y); ctx.scale(s,s);
+  const f=Math.sin(t*12)*4;
+  ctx.fillStyle='#ffb347'; ctx.beginPath(); ctx.moveTo(0,-70+f); ctx.quadraticCurveTo(38,-10,0,30); ctx.quadraticCurveTo(-38,-10,0,-70+f); ctx.fill();
+  ctx.fillStyle='#fff3c4'; ctx.beginPath(); ctx.moveTo(0,-35+f/2); ctx.quadraticCurveTo(18,0,0,22); ctx.quadraticCurveTo(-18,0,0,-35+f/2); ctx.fill();
+  ctx.restore();
+}
+
+// ---- lens model (cross-section, light travels left -> right) ----
+const LX=470, LY=880, LR=380, LT=250, NZ=6;
+function Tthick(h){const u=Math.abs(h)/LR; return LT*(1-u*u)+14;}
+function Tfres(h){const u=Math.abs(h); const k=Math.min(NZ-1,Math.floor(u/(LR/NZ))); const edge=(k+1)*LR/NZ;
+  return Tthick(h)-Tthick(edge)+14;}
+function Tm(h,m){return lerp(Tthick(h),Tfres(h),m);}
+function drawLens(m,alpha=1,interiorCol=null){
+  ctx.save(); ctx.globalAlpha=alpha;
+  ctx.beginPath(); ctx.moveTo(LX,LY-LR);
+  for(let h=-LR;h<=LR;h+=2) ctx.lineTo(LX+Tm(h,m),LY+h);
+  ctx.lineTo(LX,LY+LR); ctx.closePath();
+  const g=ctx.createLinearGradient(LX,0,LX+LT,0); g.addColorStop(0,'rgba(143,227,255,.55)'); g.addColorStop(1,'rgba(143,227,255,.22)');
+  ctx.fillStyle=interiorCol||g; ctx.fill();
+  ctx.strokeStyle=CYAN; ctx.lineWidth=5; ctx.stroke(); ctx.restore();
+}
+function lensRays(sx,m,inA,outA,prog=1){
+  for(let i=-5;i<=5;i++){
+    const h=i*LR/5.6, yy=LY+h, xe=LX+Tm(h,m);
+    const p1=clamp(prog*3), p2=clamp(prog*3-1), p3=clamp(prog*3-2);
+    ray(sx,LY,lerp(sx,LX,p1),lerp(LY,yy,p1),.85);
+    if(p2>0) ray(LX,yy,lerp(LX,xe,p2),yy,inA,6);
+    if(p3>0) ray(xe,yy,lerp(xe,W+40,p3),yy,outA,6);
+  }
+}
+
+// ---- scenes ----
+function s1(p,t){ // hook
+  sky(t); sea(t);
+  const L=lighthouse(230,1200,520,.4,t);
+  ship(860,1170,.9,t);
+  // weak beam dying
+  const g=ctx.createLinearGradient(L.lx,0,820,0); g.addColorStop(0,'rgba(255,211,107,.55)'); g.addColorStop(.55,'rgba(255,211,107,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(L.lx,L.ly); ctx.lineTo(1000,L.ly-90); ctx.lineTo(1000,L.ly+110); ctx.closePath(); ctx.fill();
+  label('?',860,950,140,YEL,seg(p,.15,.3)*(.7+.3*Math.sin(t*6)));
+  if(p>.62){ // glass shard falling
+    const q=seg(p,.62,1); ctx.save(); ctx.translate(540,400+q*260); ctx.rotate(q*3);
+    ctx.globalAlpha=q; ctx.fillStyle='rgba(143,227,255,.8)'; ctx.beginPath(); ctx.moveTo(0,-60); ctx.lineTo(45,30); ctx.lineTo(-30,50); ctx.closePath(); ctx.fill(); ctx.restore();
+    label('¿QUITAR cristal?',W/2,330,78,WHITE,q);
+  }
+}
+function s2(p,t){ // Fresnel 1819 blueprint
+  ctx.fillStyle='#0d2b5c'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(143,227,255,.13)'; ctx.lineWidth=2;
+  for(let x=0;x<W;x+=60){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=60){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  tag('FRANCIA · 1819',300,seg(p,0,.1));
+  // lighthouse outline drawn progressively
+  const q=seg(p,.1,.7); ctx.save(); ctx.strokeStyle=WHITE; ctx.lineWidth=6; ctx.setLineDash([2400]); ctx.lineDashOffset=2400*(1-q);
+  ctx.beginPath(); ctx.moveTo(640,1250); ctx.lineTo(700,620); ctx.lineTo(820,620); ctx.lineTo(880,1250); ctx.closePath();
+  ctx.moveTo(680,560); ctx.lineTo(840,560); ctx.lineTo(840,620); ctx.moveTo(680,560); ctx.lineTo(680,620); ctx.moveTo(670,560); ctx.lineTo(760,490); ctx.lineTo(850,560); ctx.stroke(); ctx.restore();
+  // engineer (simple figure)
+  const fx=330, fy=1250, a=seg(p,.05,.25);
+  ctx.save(); ctx.globalAlpha=a; ctx.strokeStyle=WHITE; ctx.lineWidth=12; ctx.lineCap='round';
+  ctx.beginPath(); ctx.arc(fx,fy-430,62,0,7); ctx.stroke();
+  ctx.fillStyle=WHITE; ctx.fillRect(fx-70,fy-520,140,18); ctx.fillRect(fx-45,fy-600,90,85); // top hat
+  ctx.beginPath(); ctx.moveTo(fx,fy-368); ctx.lineTo(fx,fy-140); ctx.moveTo(fx,fy-140); ctx.lineTo(fx-60,fy); ctx.moveTo(fx,fy-140); ctx.lineTo(fx+60,fy);
+  const arm=Math.sin(t*3)*.15; ctx.moveTo(fx,fy-310); ctx.lineTo(fx-90,fy-200); ctx.moveTo(fx,fy-310); ctx.lineTo(fx+140,fy-360-60*arm); ctx.stroke();
+  ctx.restore();
+  label('Augustin Fresnel',W/2,410,62,YEL,seg(p,.2,.35));
+  // goal arrow
+  const g2=seg(p,.72,.9); ctx.save(); ctx.globalAlpha=g2; ray(860,600,860+200*g2,600,1,10);
+  label('+ LEJOS',870,470,64,YEL,g2,'left'); ctx.restore();
+}
+function s3(p,t){ // flame emits in all directions
+  sky(t,'#050b1d','#0c1b3a');
+  const cx=360, cy=880;
+  // labels
+  label('CIELO',cx,230,64,WHITE,seg(p,.2,.35));
+  label('ROCAS',cx,1310,64,WHITE,seg(p,.35,.5));
+  label('MAR →',880,760,64,YEL,seg(p,.55,.7));
+  ctx.fillStyle='#0a1222'; ctx.fillRect(0,1360,W,H-1360);
+  const grow=seg(p,0,.35), dim=seg(p,.55,.8);
+  for(let i=0;i<36;i++){
+    const ang=i*Math.PI*2/36; const toSea=Math.abs(Math.atan2(Math.sin(ang),Math.cos(ang)))<.2;
+    const len=1400*grow; const a=toSea?.95:lerp(.8,.18,dim);
+    ray(cx,cy,cx+Math.cos(ang)*len,cy+Math.sin(ang)*len,a,toSea?10:6);
+  }
+  flame(cx,cy,1.3,t);
+  if(dim>.5) label('solo un poco',800,1010,54,YEL,dim);
+}
+function s4(p,t){ // thick lens swallows light
+  sky(t,'#050b1d','#0c1b3a');
+  const a=seg(p,0,.2);
+  drawLens(0,a);
+  lensRays(160,0,.45,.12,seg(p,.15,.75));
+  flame(160,LY,1,t);
+  label('Gruesa y pesadísima',W/2,300,76,WHITE,seg(p,.05,.2));
+  label('la luz se pierde dentro',W/2,395,52,YEL,seg(p,.7,.85));
+}
+function s5(p,t){ // only the surface bends light; interior is useless
+  sky(t,'#050b1d','#0c1b3a');
+  const r=seg(p,.45,.6);
+  drawLens(0,1,r>0?`rgba(255,80,90,${.25+.35*r*(.6+.4*Math.sin(t*8))})`:null);
+  // glowing surface
+  const s=seg(p,.12,.35); ctx.save(); ctx.globalAlpha=s; ctx.shadowColor=CYAN; ctx.shadowBlur=40; ctx.strokeStyle='#e9fbff'; ctx.lineWidth=12;
+  ctx.beginPath(); for(let h=-LR;h<=LR;h+=2) h===-LR?ctx.moveTo(LX+Tm(h,0),LY+h):ctx.lineTo(LX+Tm(h,0),LY+h); ctx.stroke(); ctx.restore();
+  label('aquí se dobla la luz',W/2,300,62,CYAN,s);
+  if(r>0){ label('SOBRA',LX+90,LY,92,'#ff6b78',r); }
+  lensRays(160,0,.45,.3,1);
+  flame(160,LY,1,t);
+}
+function s6(p,t){ // cut into rings -> fresnel, front view beehive
+  sky(t,'#050b1d','#0c1b3a');
+  const m=seg(p,.05,.45), fv=seg(p,.55,.75);
+  if(fv<1){
+    ctx.save(); ctx.globalAlpha=1-fv;
+    drawLens(m); lensRays(160,m,.85,lerp(.3,.9,m),1); flame(160,LY,1,t); ctx.restore();
+    label('cortada en anillos',W/2,300,70,WHITE,seg(p,.05,.2)*(1-fv));
+  }
+  if(fv>0){ // front view: concentric rings
+    ctx.save(); ctx.globalAlpha=fv; const cx=W/2, cy=920;
+    glow(cx,cy,520,.35);
+    for(let k=NZ*2;k>=1;k--){const r=k*36*fv+20;
+      const g=ctx.createRadialGradient(cx-r*.3,cy-r*.3,r*.2,cx,cy,r); g.addColorStop(0,'rgba(230,250,255,.35)'); g.addColorStop(1,'rgba(143,227,255,.12)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.fill(); ctx.strokeStyle=`rgba(200,245,255,${.5+.3*Math.sin(t*3+k)})`; ctx.lineWidth=4; ctx.stroke();}
+    // hex hint
+    flame(cx,cy,.8,t);
+    ctx.restore();
+    label('una colmena de cristal',W/2,300,68,YEL,seg(p,.65,.8));
+  }
+}
+function s7(p,t){ // catadioptric: top/bottom prisms redirect light
+  sky(t,'#050b1d','#0c1b3a');
+  const cx=230, cy=900; flame(cx,cy,1,t);
+  // central lens (small fresnel)
+  ctx.save(); ctx.translate(500,cy); ctx.fillStyle='rgba(143,227,255,.35)'; ctx.strokeStyle=CYAN; ctx.lineWidth=5;
+  ctx.beginPath(); ctx.moveTo(0,-180); for(let h=-180;h<=180;h+=2){const u=Math.abs(h); const z=Math.floor(u/60); const T=60*(1-((u%60)/60))*(1-z*.25)+10; ctx.lineTo(T,h);} ctx.lineTo(0,180); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  for(let i=-2;i<=2;i++){const y=cy+i*65; ray(cx,cy,500,y,.85); ray(560,y,W+20,y,.9);}
+  // prisms
+  const pr=seg(p,.1,.3);
+  const prisms=[[420,cy-360],[520,cy-470],[420,cy+360],[520,cy+470]];
+  prisms.forEach(([x,y],k)=>{ctx.save(); ctx.globalAlpha=pr; ctx.translate(x,y); const up=y<cy?-1:1;
+    ctx.beginPath(); ctx.moveTo(-50,0); ctx.lineTo(60,-50*up); ctx.lineTo(60,50*up); ctx.closePath();
+    ctx.fillStyle='rgba(143,227,255,.4)'; ctx.fill(); ctx.strokeStyle=CYAN; ctx.lineWidth=5; ctx.stroke(); ctx.restore();
+    const q=seg(p,.3+k*.08,.55+k*.08);
+    if(q>0){ ray(cx,cy,lerp(cx,x,clamp(q*2)),lerp(cy,y,clamp(q*2)),.85);
+      if(q>.5) ray(x+40,y,lerp(x+40,W+20,(q-.5)*2),y,.95,8);}
+  });
+  label('atrapa la luz perdida',W/2,280,64,WHITE,seg(p,.1,.25));
+  label('→ al horizonte',W/2,380,64,YEL,seg(p,.7,.85));
+}
+function s8(p,t){ // Cordouan 1823, beam reaches ship
+  sky(t); sea(t);
+  tag('CORDOUAN · 1823',300,seg(p,0,.12));
+  const L=lighthouse(200,1210,560,1,t);
+  ship(900,1165,.55,t);
+  const b=seg(p,.12,.45);
+  const g=ctx.createLinearGradient(L.lx,0,W,0); g.addColorStop(0,'rgba(255,230,150,.85)'); g.addColorStop(1,'rgba(255,211,107,.35)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(L.lx,L.ly-12); ctx.lineTo(L.lx+(W-L.lx)*b,L.ly-60*b-12); ctx.lineTo(L.lx+(W-L.lx)*b,L.ly+120*b+12); ctx.lineTo(L.lx,L.ly+12); ctx.closePath(); ctx.fill();
+  const km=Math.round(30*seg(p,.2,.55));
+  label('+'+km+' km',W/2,520,140,YEL,seg(p,.18,.3));
+  label('menos cristal = más lejos',W/2,680,60,WHITE,seg(p,.75,.88));
+}
+function s9(p,t){ // card magnifier in your drawer
+  ctx.fillStyle='#1b1410'; ctx.fillRect(0,0,W,H);
+  // backlight window
+  const bl=seg(p,.45,.7); glow(W/2,860,900,.25+.55*bl,'255,240,200');
+  const cx=W/2, cy=880, cw=560, ch=760;
+  ctx.save(); ctx.translate(cx,cy+(1-seg(p,0,.2))*900); ctx.rotate(-.06+Math.sin(t)*.02);
+  roundRect(-cw/2,-ch/2,cw,ch,40); ctx.fillStyle='rgba(220,240,255,.22)'; ctx.fill(); ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=6; ctx.stroke();
+  ctx.save(); roundRect(-cw/2,-ch/2,cw,ch,40); ctx.clip();
+  for(let r=12;r<700;r+=14){ctx.strokeStyle=`rgba(255,255,255,${(.12+.25*bl)*(.6+.4*Math.sin(r*.05-t*3))})`; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.stroke();}
+  ctx.restore();
+  // hand
+  ctx.fillStyle='#d9a27c'; roundRect(-cw/2-30,ch/2-150,200,260,70); ctx.fill();
+  ctx.restore();
+  label('tu lupa plana',W/2,300,70,WHITE,seg(p,.08,.2)*(1-seg(p,.42,.5)));
+  label('un faro en miniatura',W/2,300,70,YEL,seg(p,.75,.88));
+}
+const SCENES=[s1,s2,s3,s4,s5,s6,s7,s8,s9];
+
+function captions(t){
+  let li=START.findIndex((s,i)=>t>=s&&t<s+DUR[i]); if(li<0) li=LINES.length-1;
+  const ch=CAP[li].find(c=>t>=c[0].t0&&t<c[c.length-1].t1)||CAP[li][CAP[li].length-1];
+  ctx.save(); ctx.font='800 76px Inter'; ctx.textBaseline='middle';
+  const words=ch.map(o=>o.w); const space=ctx.measureText(' ').width*1.7+8;
+  const widths=words.map(w=>ctx.measureText(w).width);
+  // wrap into max 2 rows of 900px
+  const rows=[[]]; let rw=0;
+  words.forEach((w,i)=>{ if(rw+widths[i]>900&&rows[rows.length-1].length){rows.push([]);rw=0;} rows[rows.length-1].push(i); rw+=widths[i]+space;});
+  const y0=1430-(rows.length-1)*48;
+  rows.forEach((r,ri)=>{const tw=r.reduce((a,i)=>a+widths[i],0)+space*(r.length-1); let x=W/2-tw/2;
+    r.forEach(i=>{const o=ch[i]; const on=t>=o.t0; const now=t>=o.t0&&t<o.t1;
+      const s=now?1.08:1; ctx.save(); ctx.translate(x+widths[i]/2,y0+ri*96); ctx.scale(s,s);
+      ctx.lineWidth=14; ctx.lineJoin='round'; ctx.strokeStyle='rgba(0,0,0,.9)'; ctx.textAlign='center'; ctx.strokeText(o.w,0,0);
+      ctx.fillStyle=now?YEL:(on?WHITE:'rgba(255,255,255,.55)'); ctx.fillText(o.w,0,0); ctx.restore(); x+=widths[i]+space;});
+  });
+  ctx.restore();
+}
+
+function draw(t){
+  ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=1;
+  let i=START.findIndex((s,k)=>t>=s&&t<s+DUR[k]); if(i<0) i=SCENES.length-1;
+  const p=(t-START[i])/DUR[i];
+  SCENES[i](p,t);
+  // crossfade from previous
+  const fade=clamp((t-START[i])/0.35);
+  if(i>0&&fade<1){ctx.fillStyle=`rgba(0,0,0,${1-fade})`; ctx.fillRect(0,0,W,H);}
+  captions(t);
+}
+window.draw=draw; window.TOTAL=TOTAL;
+// live preview when opened directly
+if(!window.__RENDER__){const t0=performance.now(); (function loop(){draw(((performance.now()-t0)/1000)%TOTAL); requestAnimationFrame(loop);})();}
+</script></body></html>
