@@ -9,7 +9,8 @@ src, sr0 = sf.read(f'{D}/src.wav'); assert sr0 == SR
 TR = [(s, e, w.strip()) for seg in json.load(open(f'{D}/tr.json')) for (s, e, w) in seg['w']]
 CUTS = json.load(open(f'{D}/cuts.json'))
 old = json.load(open('build/timing.json'))
-LINE_GAP, LEAD = 0.24, 0.15
+LINE_GAP, LEAD = 0.18, 0.15
+TEMPO = 1.05  # slight speed-up, pitch kept (atempo)
 # speech/silence from the signal: 10 ms RMS frames, silent = 30 dB under the loud speech level
 HOP = int(0.01 * SR); env = np.sqrt(np.convolve(src ** 2, np.ones(HOP) / HOP, 'same')[::HOP] + 1e-12)
 dB = 20 * np.log10(env); THR = np.percentile(dB, 95) - 30
@@ -35,7 +36,7 @@ for i in range(len(old['timing'])):
             prv = [w for w in TR if w[1] <= a + 0.005 and w[0] < a - 0.005]; nxt = [w for w in TR if w[0] >= b - 0.005 and w[1] > b + 0.005]
             a0 = snap(a, -1); b0 = snap(b, +1)
             if prv and a0 <= prv[-1][0] + 0.05: a0 = a - 0.04
-            if nxt and b0 >= nxt[0][1] - 0.05: b0 = b + 0.03
+            if nxt and b0 >= nxt[0][1] - 0.05: b0 = b + 0.08  # keep word-final consonants (e.g. the 's' of 'doors')
             seg = fade(src[int(a0 * SR):int(b0 * SR)]); out.append(seg)
             for (s, e, w) in TR:
                 if a - 0.01 <= s and e <= b + 0.01:
@@ -44,7 +45,7 @@ for i in range(len(old['timing'])):
                     words.append({'w': w, 's': round(t + s - a0, 3), 'e': round(t + e - a0, 3)})
             t += len(seg) / SR
             if k < len(rngs) - 1:
-                g = min(0.22, max(0.12, rngs[k + 1][0] - b - 0.15)); out.append(np.zeros(int(g * SR))); t += g
+                g = min(0.17, max(0.1, rngs[k + 1][0] - b - 0.15)); out.append(np.zeros(int(g * SR))); t += g
         src_kind = 'user'
     else:  # placeholder: previous edge-tts line
         x, s2 = sf.read(f'build/lines/p{i:02d}.wav'); assert s2 == SR
@@ -55,7 +56,13 @@ for i in range(len(old['timing'])):
     out.append(np.zeros(int(LINE_GAP * SR))); t += LINE_GAP
 y = np.concatenate(out).astype(np.float32)
 sf.write(f'{D}/raw.wav', y, SR)
-subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{D}/raw.wav', '-af', 'highpass=f=70,acompressor=threshold=-20dB:ratio=3:attack=5:release=80,loudnorm=I=-15:TP=-1.5', '-ar', str(SR), '-ac', '1', f'{D}/voice.wav'], check=True)
+subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{D}/raw.wav', '-af', f'atempo={TEMPO},highpass=f=70,acompressor=threshold=-20dB:ratio=3:attack=5:release=80,loudnorm=I=-15:TP=-1.5', '-ar', str(SR), '-ac', '1', f'{D}/voice.wav'], check=True)
+for tm in timing:  # timings follow the speed-up
+    tm['start'] = round(tm['start'] / TEMPO, 3); tm['end'] = round(tm['end'] / TEMPO, 3)
+    for w in tm['words']: w['s'] = round(w['s'] / TEMPO, 3); w['e'] = round(w['e'] / TEMPO, 3)
+t /= TEMPO
+for tm in timing:  # Whisper sometimes doubles a word ("Sophie. Sophie."): keep one for the captions
+    tm['words'] = [w for k, w in enumerate(tm['words']) if not (k and re.sub(r'\W', '', w['w']).lower() == re.sub(r'\W', '', tm['words'][k - 1]['w']).lower() and w['s'] - tm['words'][k - 1]['e'] < 0.05 and w['w'].lower().startswith('sophie'))]
 lines = [' '.join(w['w'] for w in tm['words']) for tm in timing]
 json.dump({'lines': lines, 'timing': timing, 'total': round(t + 0.8, 3)}, open(f'{D}/timing.json', 'w'), indent=1)
 print('total %.1fs  user lines %d  placeholder lines %d' % (t, sum(x['src'] == 'user' for x in timing), sum(x['src'] != 'user' for x in timing)))

@@ -129,20 +129,40 @@ for e in ev['events']:
     clip = {'bells': lambda: bells(d), 'birds': lambda: birds(d), 'night_amb': lambda: night_amb(d)}.get(i, lambda: SFX[i])()
     s = int(e['t'] * SR); clip = clip[:N - s]; sfx[s:s + len(clip)] += clip * GAIN[i]
 
-# music: slow, detuned music-box melody over a dark pad (A minor, 70 bpm)
-def musicbox(f, d=1.6):
-    t = t_(d); return (np.sin(2 * np.pi * f * t) + 0.3 * np.sin(2 * np.pi * 2 * f * t * 1.002) + 0.12 * np.sin(2 * np.pi * 3.97 * f * t)) * np.exp(-t / 0.5) * np.minimum(1, t / 0.004)
-A4 = 440; nt = lambda s: A4 * 2 ** (s / 12)
-melody = [0, 3, 7, 12, 10, 7, 3, 2, 0, 3, 7, 5, 3, 2, -2, 0]
-music = np.zeros(N); beat = 60 / 70 / 2
-k = 0
-for s in np.arange(0, TOTAL, beat):
-    n = musicbox(nt(melody[k % 16] + (0 if (k // 16) % 2 == 0 else -2)) * (1 - 0.004 * np.sin(k)), 1.6) * 0.18
-    j = int(s * SR); music[j:j + len(n)] += n[:N - j]; k += 1
-tt = np.arange(N) / SR
-pad = sum(np.sin(2 * np.pi * f * tt + i) for i, f in enumerate((110, 110.4, 130.8, 164.8, 55)))
-music += lp(pad, 800) * 0.035 * (0.7 + 0.3 * np.sin(2 * np.pi * 0.05 * tt))
-music = lp(music, 5000)
+# music: the USER-PROVIDED background track (music/user_bg.wav, not in git) looped with crossfades;
+# falls back to the synthesized music-box + pad if the file is missing. Keep this choice: the user asked for this track.
+def synth_music():
+    def musicbox(f, d=1.6):
+        t = t_(d); return (np.sin(2 * np.pi * f * t) + 0.3 * np.sin(2 * np.pi * 2 * f * t * 1.002) + 0.12 * np.sin(2 * np.pi * 3.97 * f * t)) * np.exp(-t / 0.5) * np.minimum(1, t / 0.004)
+    A4 = 440; nt = lambda s: A4 * 2 ** (s / 12)
+    melody = [0, 3, 7, 12, 10, 7, 3, 2, 0, 3, 7, 5, 3, 2, -2, 0]
+    music = np.zeros(N); beat = 60 / 70 / 2
+    k = 0
+    for s in np.arange(0, TOTAL, beat):
+        n = musicbox(nt(melody[k % 16] + (0 if (k // 16) % 2 == 0 else -2)) * (1 - 0.004 * np.sin(k)), 1.6) * 0.18
+        j = int(s * SR); music[j:j + len(n)] += n[:N - j]; k += 1
+    tt = np.arange(N) / SR
+    pad = sum(np.sin(2 * np.pi * f * tt + i) for i, f in enumerate((110, 110.4, 130.8, 164.8, 55)))
+    music += lp(pad, 800) * 0.035 * (0.7 + 0.3 * np.sin(2 * np.pi * 0.05 * tt))
+    music = lp(music, 5000)
+    
+    
+    return music
+import os
+if os.path.exists('music/user_bg.wav'):
+    import soundfile as _sf
+    bg, bsr = _sf.read('music/user_bg.wav'); bg = bg.mean(1) if bg.ndim > 1 else bg
+    if bsr != SR:
+        from scipy.signal import resample_poly; bg = resample_poly(bg, SR, bsr)
+    nz = np.where(np.abs(bg) > 1e-3)[0]; bg = bg[nz[0]:nz[-1]]          # trim silent edges
+    xf = int(2.0 * SR); ramp = np.linspace(0, 1, xf); music = bg.copy()
+    while len(music) < N:                                               # loop with 2 s equal-power crossfades
+        music = np.concatenate([music[:-xf], music[-xf:] * np.cos(ramp * np.pi / 2) + bg[:xf] * np.sin(ramp * np.pi / 2), bg[xf:]])
+    music = music[:N]; music *= 0.11 / (np.sqrt(np.mean(music ** 2)) + 1e-9)  # fixed loudness under the voice
+    fo = int(2.5 * SR); music[-fo:] *= np.linspace(1, 0, fo)            # fade out at the end
+    print('music: user track, looped', round(N / SR / (len(bg) / SR), 2), 'times')
+else:
+    music = synth_music()
 
 # narration + ducking of music/ambience under the voice
 v = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'build/voice.wav', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True, check=True).stdout

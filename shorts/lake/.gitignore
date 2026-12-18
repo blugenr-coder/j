@@ -4,3 +4,4 @@ out/
 voices/*.onnx
 voices/*.onnx.json
 assets/rbx/
+music/
