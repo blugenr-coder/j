@@ -44,13 +44,29 @@ const warm = new THREE.PointLight(0xffb060, 0, 18, 1.6); scene.add(warm);
 const red = new THREE.PointLight(0xff2020, 0, 30, 1.2); scene.add(red);
 
 // ---------- sky ----------
-const skyMat = new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() } },
-  vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: 'uniform vec3 top; uniform vec3 bot; varying vec3 p; void main(){ float h = clamp(p.y*1.6+0.15,0.,1.); gl_FragColor = vec4(mix(bot, top, h),1.); }'
-});
-const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat); scene.add(sky);
+function paintSky(top, mid, hor, cloud, n, seed) {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, top); gr.addColorStop(0.7, mid); gr.addColorStop(1, hor);
+  g.fillStyle = gr; g.fillRect(0, 0, 2048, 1024); g.fillStyle = hor; g.fillRect(0, 512, 2048, 512);
+  const r = rng(seed);
+  for (let i = 0; i < n; i++) { // soft cumulus: clusters of blurred puffs, lit from below
+    const cx = r() * 2048, cy = 180 + r() * 300, w = 80 + r() * 220;
+    for (let k = 0; k < 9; k++) {
+      const x = cx + (r() - 0.5) * w * 1.6, y = cy + (r() - 0.5) * w * 0.35, rad = w * (0.25 + r() * 0.3);
+      const rg = g.createRadialGradient(x, y, 0, x, y, rad); rg.addColorStop(0, cloud[0]); rg.addColorStop(0.6, cloud[1]); rg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = rg; g.beginPath(); g.ellipse(x, y, rad, rad * 0.55, 0, 0, 2 * PI); g.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const SKIES = {
+  day: paintSky('#5d8fd0', '#9cc0e8', '#f7cf98', ['rgba(255,244,228,0.95)', 'rgba(255,214,170,0.55)'], 46, 1),
+  dusk: paintSky('#2d2a5a', '#b0607a', '#f6a25c', ['rgba(255,190,150,0.8)', 'rgba(200,110,120,0.4)'], 36, 2),
+  night: paintSky('#03060f', '#0c1630', '#1e2c4e', ['rgba(60,75,110,0.5)', 'rgba(30,40,70,0.25)'], 24, 3),
+  fog: paintSky('#8e98a2', '#b4bec6', '#c8cfd4', ['rgba(220,226,230,0.6)', 'rgba(200,206,210,0.3)'], 30, 4),
+};
+const skyMat = new THREE.MeshBasicMaterial({ map: SKIES.day, side: THREE.BackSide, depthWrite: false, fog: false });
+const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), skyMat); scene.add(sky);
 const stars = (() => {
   const r = rng(7), pts = [];
   for (let i = 0; i < 900; i++) { const a = r() * PI * 2, b = r() * 0.5 * PI; pts.push(Math.cos(a) * Math.cos(b) * 450, Math.sin(b) * 450 + 10, Math.sin(a) * Math.cos(b) * 450); }
@@ -61,17 +77,17 @@ const moon = new THREE.Mesh(new THREE.SphereGeometry(14, 24, 16), new THREE.Mesh
 moon.position.set(-120, 170, -380); scene.add(moon);
 
 const LOOKS = {
-  day: { top: 0x4a9cf0, bot: 0xcfe9ff, fog: [0xcfe9ff, 60, 260], hemi: [0xffffff, 0x557755, 1.3], sun: [0xfff2dd, 2.6, v3(30, 50, 25)], exp: 1.0, night: false, water: 0x8fa3a8 },
-  night: { top: 0x050a1c, bot: 0x1b2a4a, fog: [0x18243e, 35, 170], hemi: [0x7090d0, 0x202030, 1.15], sun: [0xa8c0ff, 1.7, v3(-30, 50, -40)], exp: 1.25, night: true, water: 0xb0bccc },
-  dusk: { top: 0x26244d, bot: 0xd27a5a, fog: [0x6b4a5a, 40, 200], hemi: [0xffd0b0, 0x302030, 0.8], sun: [0xffa070, 1.6, v3(-50, 18, -40)], exp: 1.0, night: false, water: 0x7a7080 },
-  fog: { top: 0x8a96a0, bot: 0xb8c2c8, fog: [0xb0bac0, 6, 55], hemi: [0xdde4ea, 0x667066, 1.1], sun: [0xffffff, 0.6, v3(20, 40, 20)], exp: 1.0, night: false, water: 0x8a9498 },
-  indoor: { top: 0x050a1c, bot: 0x1b2a4a, fog: [0x000000, 200, 600], hemi: [0x90a0d0, 0x302418, 1.0], sun: [0x9ab4ff, 0.8, v3(-10, 40, 30)], exp: 1.3, night: true, water: 0xb0bccc },
-  office: { top: 0x4a9cf0, bot: 0xcfe9ff, fog: [0x000000, 200, 600], hemi: [0xfff4e0, 0x403020, 1.0], sun: [0xfff2dd, 1.2, v3(20, 40, 30)], exp: 1.0, night: false, water: 0x8fa3a8 },
+  day: { sky: 'day', fog: [0xf2d2a8, 70, 300], hemi: [0xffeedd, 0x6a5a40, 1.25], sun: [0xffd6a8, 3.2, v3(40, 32, 30)], exp: 1.0, night: false, water: 0x9fb0b4 },
+  night: { sky: 'night', fog: [0x18243e, 35, 170], hemi: [0x7090d0, 0x202030, 1.15], sun: [0xa8c0ff, 1.7, v3(-30, 50, -40)], exp: 1.25, night: true, water: 0xb0bccc },
+  dusk: { sky: 'dusk', fog: [0x6b4a5a, 40, 200], hemi: [0xffd0b0, 0x302030, 0.8], sun: [0xffa070, 1.6, v3(-50, 18, -40)], exp: 1.0, night: false, water: 0x7a7080 },
+  fog: { sky: 'fog', fog: [0xb0bac0, 6, 55], hemi: [0xdde4ea, 0x667066, 1.1], sun: [0xffffff, 0.6, v3(20, 40, 20)], exp: 1.0, night: false, water: 0x8a9498 },
+  indoor: { sky: 'night', fog: [0x000000, 200, 600], hemi: [0x90a0d0, 0x302418, 1.0], sun: [0x9ab4ff, 0.8, v3(-10, 40, 30)], exp: 1.3, night: true, water: 0xb0bccc },
+  office: { sky: 'day', fog: [0x000000, 200, 600], hemi: [0xfff0dc, 0x503828, 1.15], sun: [0xffd6a8, 1.4, v3(20, 40, 30)], exp: 1.0, night: false, water: 0x8fa3a8 },
 };
 let curLook = null;
 function look(name, focus = v3(0, 0, 0)) {
   const L = LOOKS[name]; curLook = L;
-  skyMat.uniforms.top.value.set(L.top); skyMat.uniforms.bot.value.set(L.bot);
+  skyMat.map = SKIES[L.sky]; skyMat.needsUpdate = true;
   scene.fog = new THREE.Fog(L.fog[0], L.fog[1], L.fog[2]);
   hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
   sun.color.set(L.sun[0]); sun.intensity = L.sun[1];
@@ -86,6 +102,15 @@ function look(name, focus = v3(0, 0, 0)) {
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const TL = new THREE.TextureLoader();
+function tex(file, rx, ry, tint) {
+  const t = TL.load(file); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function planks(base, seed) { // procedural wood floor
+  return canvasTex(512, 512, (g, w, h) => { const r = rng(seed); for (let i = 0; i < 8; i++) { const c = new THREE.Color(base).offsetHSL(0, 0, (r() - 0.5) * 0.08); g.fillStyle = '#' + c.getHexString(); g.fillRect(0, i * 64, w, 64);
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, i * 64, w, 3); const off = r() * w; g.fillRect(off, i * 64, 3, 64);
+    for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(0,0,0,0.06)'; g.fillRect(0, i * 64 + 10 + r() * 44, w, 2); } } });
 }
 function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
 const FACES = {};
@@ -123,11 +148,12 @@ function addBox(parent, size, pos, mat, rot = [0, 0, 0]) {
   m.castShadow = m.receiveShadow = true; parent.add(m); return m;
 }
 function place(name, pos, ry = 0, s = 1, recolor = null) {
-  const o = G[name].scene.clone(true); o.position.copy(pos); o.rotation.y = ry; o.scale.setScalar(s);
+  const o = (G[name] || RBX[name]).scene.clone(true);
+  if (name === 'm_pine') o.traverse(n => { if (n.isMesh) { const c = n.material.color; if (c.r > 0.75 && c.g > 0.75 && c.b > 0.75) { n.material = n.material.clone(); n.material.color.setHex(0x3f7a3a); } } }); o.position.copy(pos); o.rotation.y = ry; o.scale.setScalar(s);
   o.traverse(n => {
     if (!n.isMesh) return; n.castShadow = n.receiveShadow = true; n.material = n.material.clone();
     if (recolor && recolor[n.material.name]) n.material.color.set(recolor[n.material.name]);
-    if (n.material.name === 'Window' || n.material.name === 'LampGlass') windowMats.push(n.material);
+    if (n.material.name === 'Window' || n.material.name === 'LampGlass' || /glass|neon/i.test(n.material.name) || /_glass|_neon/.test(n.name)) windowMats.push(n.material);
   });
   world.add(o); return o;
 }
@@ -136,35 +162,43 @@ function buildOutdoor() {
   // ground with a hole for the lake
   const sh = new THREE.Shape(); sh.moveTo(-200, -200); sh.lineTo(200, -200); sh.lineTo(200, 200); sh.lineTo(-200, 200);
   const hole = new THREE.Path(); hole.absarc(LAKE.x, -LAKE.z, LR + 0.6, 0, 2 * PI, true); sh.holes.push(hole);
-  const ground = new THREE.Mesh(new THREE.ShapeGeometry(sh, 64), std(0x4f9a45, { roughness: 0.95 }));
+  const gtex = tex('../textures/grass_col.jpg', 0.12, 0.12);
+  const ground = new THREE.Mesh(new THREE.ShapeGeometry(sh, 64), new THREE.MeshStandardMaterial({ map: gtex, color: 0x9fbf78, roughness: 1 }));
   ground.rotation.x = -PI / 2; ground.receiveShadow = true; world.add(ground);
   const sand = new THREE.Mesh(new THREE.RingGeometry(LR - 0.2, LR + 1.8, 96), std(0xd8c690, { roughness: 1 }));
   sand.rotation.x = -PI / 2; sand.position.set(LAKE.x, 0.015, LAKE.z); sand.receiveShadow = true; world.add(sand);
   water = new Reflector(new THREE.CircleGeometry(LR + 0.3, 96), { textureWidth: W / 2, textureHeight: H / 2, color: 0x8fa3a8, clipBias: 0.003 });
   water.rotation.x = -PI / 2; water.position.set(LAKE.x, 0.03, LAKE.z); world.add(water);
   hookReflector(water);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(140, 3.2), std(0x6d6a66, { roughness: 1 }));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(160, 4), new THREE.MeshStandardMaterial({ map: tex('../textures/asphalt_col.jpg', 40, 1), color: 0x9a9690, roughness: 1 }));
   road.rotation.x = -PI / 2; road.position.set(0, 0.02, 4); road.receiveShadow = true; world.add(road);
-  // houses (scaled to the avatars)
-  const HS = 1.6;
-  const houses = [[8, 12, 0xe9dcc3, 0x9a2b22], [-4, 15, 0xf0c8d8, 0x6a3a8a], [20, 13, 0xcfe0f0, 0x2c4c7a], [-30, 12, 0xe0e8c8, 0x7a3a22],
-  [30, 6, 0xf5e0b0, 0x8a2b2b], [-40, 4, 0xd8d0f0, 0x3a3a6a], [40, 1, 0xe8d8c8, 0x4a6a3a], [2, 30, 0xe9dcc3, 0x9a2b22], [-16, 30, 0xcfe0f0, 0x7a3a22], [18, 30, 0xf0c8d8, 0x2c4c7a]];
-  houses.forEach(([x, z, w, r]) => place('house', v3(x, 0, z), PI, HS, { Wall: w, Roof: r }));
+  for (const z of [1.3, 6.7]) { const sw = new THREE.Mesh(new THREE.BoxGeometry(160, 0.16, 1.5), new THREE.MeshStandardMaterial({ map: tex('../textures/concrete_col.jpg', 60, 0.6), color: 0xd8d2c8, roughness: 1 })); sw.position.set(0, 0.08, z); sw.receiveShadow = true; world.add(sw); }
+  // houses: Roblox Creator Store free model "Small House", fronts facing the lake
+  const HX = [-44, -31, -5, 8, 21, 34, 47];
+  HX.forEach((x, i) => { place('m_house_small', v3(x, 0, 13), 0, 0.36); });
+  [-24, -10, 4, 18, 32].forEach(x => place('m_house_small', v3(x, 0, 30), 0, 0.36));
   place('townhall', v3(-17, 0, 15), PI, 1.6);
-  place('house', v3(14, 0, -1.5), PI * 0.9, 1.1, { Wall: 0xb9c8b0, Roof: 0x30403a }); // inspector's office
+  place('m_house_small', v3(14.5, 0, -1.2), PI * 0.02, 0.24); // inspector's office
+  HX.forEach((x, i) => {
+    place('m_fence', v3(x - 4.2, 0, 8.6), 0, 0.3); place('m_fence', v3(x + 4.2, 0, 8.6), 0, 0.3);
+    place(i % 2 ? 'm_bush' : 'm_flower_bush', v3(x - 5.4, 0, 10.2), i, 0.32);
+    place('m_mailbox', v3(x + 2.0, 0, 8.4), PI, 0.36);
+  });
   // dock in front of the office
   const dock = new THREE.Group(); world.add(dock);
   addBox(dock, [1.8, 0.2, 7], [13, 0.35, -7.5], std(0x7a5534));
   for (const z of [-5, -8, -10.8]) for (const x of [12.2, 13.8]) addBox(dock, [0.25, 1.2, 0.25], [x, -0.1, z], std(0x5a3d22));
   place('bridge', v3(-6, 0, -13), 0, 1);
-  for (let x = -40; x <= 40; x += 10) place('lamp', v3(x, 0, 2.2), 0, 1.1);
+  for (let x = -40; x <= 40; x += 10) place('m_lamp', v3(x, 0, 1.0), PI / 2, 0.28);
+  for (const x of [-12, 10]) place('m_bench', v3(x, 0, -4.4), PI, 0.36);
+  place('m_trash', v3(-9, 0, -4.2), 0, 0.36); place('m_picnic', v3(20, 0, -6), 0.4, 0.34);
   const r = rng(3);
   for (let i = 0; i < 60; i++) {
     const a = r() * PI * 2, d = LR + 4 + r() * 22; const p = v3(LAKE.x + Math.cos(a) * d, 0, LAKE.z + Math.sin(a) * d);
     if (p.z > -9 && Math.abs(p.x) < 30) continue; // keep the town shore open
-    place('tree', p, r() * PI, 1.4 + r() * 0.9);
+    place('m_pine', p, r() * PI, 0.2 + r() * 0.1);
   }
-  for (let i = 0; i < 18; i++) { const x = -60 + i * 7 + r() * 3; if (Math.abs(x) < 46) continue; place('tree', v3(x, 0, 8 + r() * 25), r() * 3, 1.5 + r()); }
+  for (let i = 0; i < 18; i++) { const x = -60 + i * 7 + r() * 3; if (Math.abs(x) < 46) continue; place('m_pine', v3(x, 0, 8 + r() * 25), r() * 3, 0.22 + r() * 0.1); }
   for (let i = 0; i < 10; i++) { const a = PI * 0.2 + r() * PI * 0.6; place('rock', v3(LAKE.x + Math.cos(a) * (LR + 1), 0, LAKE.z - Math.sin(a) * (LR + 1)), r() * 3, 0.6 + r() * 0.8); }
   // shoes on the shore (Sophie)
   shoes = new THREE.Group(); world.add(shoes);
@@ -189,7 +223,7 @@ const BED = v3(300, 0, 0), HALL = v3(340, 0, 0), OFF = v3(380, 0, 0);
 let porchLight, curtainL, curtainR, hallCurtL, hallCurtR, frontDoor, handbell, mirror, mirrorWet, photo1Mat, photo2Mat, calendar, bellTower;
 function room(o, wallCol, floorCol, wx) {
   const g = new THREE.Group(); g.position.copy(o); world.add(g);
-  addBox(g, [12, 0.2, 10], [0, -0.1, 0], std(floorCol, { roughness: 0.8 }));
+  addBox(g, [12, 0.2, 10], [0, -0.1, 0], new THREE.MeshStandardMaterial({ map: planks(floorCol, floorCol % 97), roughness: 0.7 }));
   const ww = 2.4, wy0 = 1.4, wy1 = 3.6;
   if (wx === undefined) addBox(g, [12, 6, 0.3], [0, 3, -4.6], std(wallCol));
   else {
@@ -216,6 +250,7 @@ function buildInteriors() {
   // bedroom
   const b = room(BED, 0x8fb2d6, 0x9a6b42, 1.5);
   windowIn(b, 1.5); outsideBackdrop(b, 1.5);
+  place('m_bookshelf', v3(BED.x - 5.0, 0, 2.6), PI / 2, 0.33); place('m_clock', v3(BED.x - 5.4, 3.6, -1), PI / 2, 0.4);
   curtainL = addBox(b, [1.4, 2.6, 0.12], [0.8, 2.5, -4.3], std(0x3f5fa0));
   curtainR = addBox(b, [1.4, 2.6, 0.12], [2.2, 2.5, -4.3], std(0x3f5fa0));
   addBox(b, [2.6, 0.7, 4], [-3.4, 0.35, -2.4], std(0x6b4a2b));
@@ -250,6 +285,7 @@ function buildInteriors() {
   // mayor's office
   const o = room(OFF, 0xc9b48a, 0x6b4a2b);
   addBox(o, [3.6, 1.1, 1.6], [0, 0.55, -2.2], std(0x5a3a1e));
+  place('m_bookshelf', v3(OFF.x - 4.6, 0, -3.9), 0, 0.33); place('m_clock', v3(OFF.x, 4.6, -4.4), -PI / 2, 0.45);
   const f1 = place('frame', v3(OFF.x - 2.2, 3.0, -4.38), 0, 1.25), f2 = place('frame', v3(OFF.x + 2.2, 3.0, -4.38), 0, 1.25);
   f1.traverse(n => { if (n.isMesh && n.material.name === 'Photo') { photo1Mat = n.material = new THREE.MeshBasicMaterial(); } });
   f2.traverse(n => { if (n.isMesh && n.material.name === 'Photo') { photo2Mat = n.material = new THREE.MeshBasicMaterial(); } });
@@ -280,25 +316,30 @@ function hookReflector(r) {
 
 // ---------- characters ----------
 const CH = {}; const allChars = [];
+const RBX = {}; let RMETA = {};
+const AV_SCALE = 0.407; // studs -> scene units
+const HEADS = {};
+function headTex(skin, kind) {
+  const key = skin + kind; if (HEADS[key]) return HEADS[key];
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = skin; g.fillRect(0, 0, 256, 256); g.drawImage(face(kind).image, 0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return HEADS[key] = t;
+}
 function makeChar(id, o) {
-  const g = (o.kid ? G.avatar_kid : G.avatar).scene.clone(true);
-  const P = {};
-  g.traverse(n => {
-    P[n.name] = n;
+  const inner = RBX['av_' + o.av].scene.clone(true);
+  const m = RMETA[o.av] || { skin: [0.9, 0.75, 0.6], height: 1 }; inner.scale.setScalar(AV_SCALE * (m.height || 1));
+  const g = new THREE.Group(); g.add(inner);
+  const find = sfx => { let r = null; inner.traverse(n => { if (!r && n.name.endsWith(sfx)) r = n; }); return r; };
+  const P = { Torso: find('_Torso_joint'), Head: find('_Head_joint'), ArmL: find('_Left_Arm_joint'), ArmR: find('_Right_Arm_joint'), LegL: find('_Left_Leg_joint'), LegR: find('_Right_Leg_joint'), HeadMesh: find('_Head') };
+  const skin = '#' + new THREE.Color().setRGB(...m.skin, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace);
+  inner.traverse(n => {
     if (!n.isMesh) return; n.castShadow = n.receiveShadow = true; n.material = n.material.clone();
-    const c = { Skin: o.skin || 0xf5cd30, Shirt: o.shirt, Pants: o.pants, Hair: o.hair }[n.material.name];
-    if (c !== undefined) n.material.color.set(c);
-    if (o.pale) { n.material.color.lerp(new THREE.Color(0xd8e2ea), 0.7); n.material.emissive = new THREE.Color(0x203040); }
+    if (o.pale) { n.material.color = new THREE.Color(0xaabccc); n.material.emissive = new THREE.Color(0x1c2a38); }
   });
-  P.Face.scale.multiplyScalar(1.4);
-  P.Face.material = new THREE.MeshStandardMaterial({ map: face(o.face || 'normal'), transparent: true, alphaTest: 0.5, roughness: 0.6 });
-  if (o.hat) { const hat = addBox(P.Head, [0.62, 0.7, 0.62], [0, 0.95, 0], std(0x111114)); addBox(P.Head, [0.95, 0.06, 0.95], [0, 0.62, 0], std(0x111114)); P.Hat = hat; }
-  if (o.tie) addBox(P.Torso, [0.16, 0.6, 0.04], [0, 0.05, 0.27], std(0xb01818));
-  if (o.pigtails) { addBox(P.Head, [0.18, 0.4, 0.18], [-0.42, 0.25, 0], std(o.hair)); addBox(P.Head, [0.18, 0.4, 0.18], [0.42, 0.25, 0], std(o.hair)); }
-  if (o.clipboard) P.Clip = addBox(P.ArmL, [0.5, 0.65, 0.05], [0, -0.75, 0.3], std(0xc89a5a));
-  if (o.bald) P.Hair.visible = false;
-  const ch = { id, g, P, o, face: o.face || 'normal' };
-  ch.setFace = k => { if (ch.face !== k) { P.Face.material.map = face(k); P.Face.material.needsUpdate = true; ch.face = k; } };
+  P.HeadMesh.material = new THREE.MeshStandardMaterial({ roughness: 0.6, color: o.pale ? 0xb8c6d2 : 0xffffff, emissive: o.pale ? 0x1c2a38 : 0x000000 });
+  const ch = { id, g, P, o, face: null };
+  ch.setFace = k => { if (ch.face !== k) { P.HeadMesh.material.map = headTex(o.pale ? '#c8d4de' : skin, k); P.HeadMesh.material.needsUpdate = true; ch.face = k; } };
+  ch.setFace(o.face || 'normal');
   g.visible = false; g.userData = { active: false }; world.add(g); tagged.push(g); allChars.push(ch);
   if (o.reflOnly) g.userData.reflOnly = true;
   CH[id] = ch; return ch;
@@ -311,8 +352,7 @@ function resetChar(ch) {
 }
 function setOpacity(ch, a) {
   if (ch._op === a) return; ch._op = a;
-  ch.g.traverse(n => { if (n.isMesh && n !== ch.P.Face) { n.material.transparent = a < 1; n.material.opacity = a; n.material.depthWrite = a >= 1; } });
-  ch.P.Face.material.opacity = a; ch.P.Face.material.transparent = true;
+  ch.g.traverse(n => { if (n.isMesh) { n.material.transparent = a < 1; n.material.opacity = a; n.material.depthWrite = a >= 1; } });
 }
 // show a character: pos, facing angle, pose options
 function S(id, pos, ry = 0, p = {}) {
@@ -350,22 +390,22 @@ function walk(id, a, b, u, t, o = {}) {
   const pos = a.clone().lerp(b, u); return S(id, pos, face2(a, b), { walk: t * (o.speed || 9), amp: o.amp ?? 0.75, t, ...o });
 }
 
+const EXTRAS = ['grandma', 'gary', 'fogg', 'doctor', 'dex', 'ben', 'lunchlady', 'ivy', 'remy', 'red', 'pizza_guy', 'rosa', 'tess', 'teacher', 'skye', 'zoe'];
 function buildCast() {
-  makeChar('dan', { kid: true, shirt: 0x2f6fde, pants: 0x263a63, hair: 0x5a3a1c });
-  makeChar('danT', { kid: true, shirt: 0x2f6fde, pants: 0x263a63, hair: 0x5a3a1c, reflOnly: true, face: 'smile' });
-  makeChar('danI', { kid: true, shirt: 0x2f6fde, pants: 0x263a63, hair: 0x5a3a1c, face: 'smile' }); // the impostor
-  makeChar('dad', { shirt: 0x3d8c40, pants: 0x3b3b3b, hair: 0x3a2510, clipboard: true });
-  makeChar('dadT', { shirt: 0x3d8c40, pants: 0x3b3b3b, hair: 0x3a2510, clipboard: true, reflOnly: true, face: 'smile' });
-  makeChar('dadU', { shirt: 0x3d8c40, pants: 0x3b3b3b, hair: 0x3a2510, reflOnly: true, face: 'sad' }); // dad under the water
-  makeChar('mayor', { shirt: 0x1e1e24, pants: 0x1e1e24, hair: 0x9a9a9a, hat: true, tie: true });
-  makeChar('sophie', { kid: true, shirt: 0xff6fae, pants: 0xffffff, hair: 0xf7d34a, pigtails: true });
-  makeChar('sophieT', { kid: true, shirt: 0xff6fae, pants: 0xffffff, hair: 0xf7d34a, pigtails: true, reflOnly: true, face: 'blank' });
-  makeChar('ghost', { shirt: 0x223344, pants: 0x223344, bald: true, pale: true, face: 'hollow', reflOnly: true });
-  makeChar('mom', { shirt: 0xb5487a, pants: 0x3a3a5a, hair: 0x7a3d1c });
-  makeChar('friend', { kid: true, shirt: 0xe0472d, pants: 0x333333, hair: 0x111111 });
-  const r = rng(42), shirts = [0xe23b3b, 0xffd23f, 0x3b8de2, 0x8e44ad, 0x16a085, 0xe67e22, 0x2c3e50, 0xf06292, 0x7cb342, 0x8d6e63];
+  makeChar('dan', { av: 'daniel' });
+  makeChar('danT', { av: 'daniel', reflOnly: true, face: 'smile' });
+  makeChar('danI', { av: 'daniel', face: 'smile' }); // the impostor
+  makeChar('dad', { av: 'dad' });
+  makeChar('dadT', { av: 'dad', reflOnly: true, face: 'smile' });
+  makeChar('dadU', { av: 'dad', reflOnly: true, face: 'sad' }); // dad under the water
+  makeChar('mayor', { av: 'mayor' });
+  makeChar('sophie', { av: 'sophie' });
+  makeChar('sophieT', { av: 'sophie', reflOnly: true, face: 'blank' });
+  makeChar('ghost', { av: 'teacher', pale: true, face: 'hollow', reflOnly: true });
+  makeChar('mom', { av: 'mom' });
+  makeChar('friend', { av: 'friend' });
   for (let i = 0; i < 18; i++) {
-    const o = { kid: r() < 0.3, shirt: shirts[i % 10], pants: [0x333344, 0x4a3a2a, 0x22334a][i % 3], hair: [0x3a2510, 0x111111, 0xd8b040, 0x8a4a20][i % 4], skin: [0xf5cd30, 0xe0ac69, 0xc68642, 0xf1c27d][i % 4] };
+    const o = { av: EXTRAS[i % EXTRAS.length] };
     makeChar('c' + i, o);
     makeChar('p' + i, { ...o, pale: true, face: 'black' }); // their reflections, climbing out
     makeChar('r' + i, { ...o, reflOnly: true, face: 'black' }); // reflection-only copies for the final shot
@@ -490,7 +530,7 @@ const SHOTS = [
   },
   /*9 the mayor*/ (u, t) => {
     look('office', OF(0, 0, 0)); warm.position.copy(OF(0, 4.5, 0)); warm.intensity = 4;
-    S('mayor', OF(0, 0, -3.3), 0, { t, talk: true });
+    S('mayor', OF(0, 0, -3.3), PI, { t, talk: true });
     S('dan', OF(0.8, 0, 0.6), PI - 0.15, { t, headX: -0.1, face: 'sad' });
     cam(OF(2.6, 2.6, 2.6), OF(1.8, 2.5, 1.4), OF(0, 2.2, -3.1), OF(0, 2.3, -3.2), u, 40, 0, t);
   },
@@ -509,7 +549,7 @@ const SHOTS = [
   /*13 knock knock knock*/ (u, t, d, ln) => {
     look('indoor', HALL); warm.position.copy(HL(-2, 4, -1)); warm.intensity = 3; hallCurtains(0);
     frontDoor.position.z = -4.4 + knockShake(ln) * 0.05;
-    S('dan', HL(1.2, 0, -0.6), PI + 0.35, { t, face: u > 0.4 ? 'scared' : 'worried' });
+    S('dan', HL(1.2, 0, -0.6), 0.35, { t, face: u > 0.4 ? 'scared' : 'worried' });
     cam(HL(-1.2, 2.1, -3.6), HL(-0.9, 2.0, -3.3), HL(1.2, 1.6, -0.6), HL(1.2, 1.6, -0.6), u, 55, knockShake(ln) * 0.04, t);
   },
   /*14 ring the bell, it's Sophie*/ (u, t) => {
@@ -521,17 +561,17 @@ const SHOTS = [
       cam(HL(1.8, 2.4, 3.4), HL(1.0, 2.3, 2.6), HL(-2.6, 1.7, -1.8), HL(-2.6, 1.7, -1.9), seg(u, 0, 0.5), 50, 0, t);
     } else {
       hallCurtains(0.25); look('indoor', HALL);
-      S('sophie', HL(2.2, 0.2, -6.6), 0, { t, face: 'normal' }); porchLight.intensity = 6;
+      S('sophie', HL(2.2, 0.2, -6.6), PI, { t, face: 'normal' }); porchLight.intensity = 6;
       cam(HL(2.2, 2.4, -1.4), HL(2.2, 2.2, -2.9), HL(2.2, 1.5, -6.6), HL(2.2, 1.5, -6.6), seg(u, 0.5, 1), 45, 0, t);
     }
   },
   /*15 dry, smiling, floating*/ (u, t) => {
     look('indoor', HALL); hallCurtains(0.25);
     if (u < 0.55) {
-      S('sophie', HL(2.2, 0.2, -6.6), 0, { t, face: 'smile' }); porchLight.intensity = 6;
+      S('sophie', HL(2.2, 0.2, -6.6), PI, { t, face: 'smile' }); porchLight.intensity = 6;
       cam(HL(2.2, 2.3, -2.2), HL(2.2, 2.0, -3.6), HL(2.2, 2.0, -6.6), HL(2.2, 2.1, -6.6), seg(u, 0, 0.55), 42, 0, t);
     } else {
-      S('sophie', HL(2.2, 0.2, -6.6), 0, { t, face: 'smile', float: 0.6 }); porchLight.intensity = 6;
+      S('sophie', HL(2.2, 0.2, -6.6), PI, { t, face: 'smile', float: 0.6 }); porchLight.intensity = 6;
       cam(HL(4.2, 0.9, -9.2), HL(3.7, 0.8, -8.6), HL(2.2, 0.7, -6.6), HL(2.2, 0.8, -6.6), seg(u, 0.55, 1), 45, 0, t);
       red.position.copy(HL(2.2, 2, -5)); red.intensity = 6 * seg(u, 0.9, 1);
     }
@@ -551,7 +591,7 @@ const SHOTS = [
   },
   /*18 since the beginning*/ (u, t) => {
     look('office', OFF); warm.position.copy(OF(0, 4.5, 0)); warm.intensity = 3.5;
-    S('mayor', OF(0, 0, -3.3), 0, { t, talk: u > 0.45, face: u > 0.5 ? 'blank' : 'normal' });
+    S('mayor', OF(0, 0, -3.3), PI, { t, talk: u > 0.45, face: u > 0.5 ? 'blank' : 'normal' });
     cam(OF(0, 2.4, 1.6), OF(0, 2.35, 0.1), OF(0, 2.3, -3.3), OF(0, 2.35, -3.3), u, 40, 0, t);
   },
   /*19 photo of dad*/ (u, t) => {
@@ -563,7 +603,7 @@ const SHOTS = [
     const fall = seg(u, 0.62, 0.85);
     S('dad', v3(13, 0.45 - fall * 3.2, -10.2), PI, { t, headX: 0.5, noRefl: true, reach: fall, face: u > 0.45 ? 'scared' : 'normal' });
     S('dadT', v3(13, 0.45, -10.2), PI, { t, headX: 0.5, face: 'smile', reach: snap(u, 0.4) });
-    cam(v3(19, 3.4, -16.5), v3(18, 3.0, -15.6), v3(13, 0.6, -10.6), v3(13, 0.2, -10.8), u, 48, fall * 0.06, t);
+    cam(v3(19, 3.4, -16.5), v3(18, 3.0, -15.6), v3(13, 1.3, -10.6), v3(13, 0.9, -10.8), u, 48, fall * 0.06, t);
   },
   /*21 festival, breaking the rule*/ (u, t) => {
     if (u < 0.4) { look('office', OFF); warm.position.copy(OF(0, 4.5, 0)); warm.intensity = 4; cam(OF(3, 2.7, -1), OF(3.6, 2.8, -2.6), OF(4.2, 2.8, -4.4), OF(4.2, 2.8, -4.4), seg(u, 0, 0.4), 40, 0, t); }
@@ -595,7 +635,7 @@ const SHOTS = [
   },
   /*26 black eyes*/ (u, t, d) => {
     look('night', v3(0, 0, -6)); warm.position.set(0, 2.8, -3.6); warm.intensity = 7;
-    S('mayor', v3(0, 0, -6), 0, { t, face: u > 0.25 ? 'black' : 'smile', headX: 0.1 });
+    S('mayor', v3(0, 0, -6), PI, { t, face: u > 0.25 ? 'black' : 'smile', headX: 0.1 });
     cam(v3(0, 2.15, -1.6), v3(0, 2.2, -3.6), v3(0, 2.3, -6), v3(0, 2.32, -6), u, 45, u < 0.3 ? 0 : 0.01, t);
   },
   /*27 my reflection waves*/ (u, t) => {
@@ -724,12 +764,15 @@ async function boot() {
   const loader = new GLTFLoader();
   const names = ['avatar', 'avatar_kid', 'house', 'tree', 'bridge', 'townhall', 'handbell', 'lamp', 'frame', 'rock'];
   await Promise.all(names.map(async n => G[n] = await loader.loadAsync(`../assets/${n}.glb`)));
+  RMETA = await (await fetch('../assets/rbx/meta.json')).json();
+  const rb = ['daniel', 'dad', 'mayor', 'sophie', 'mom', 'friend', ...EXTRAS].map(a => 'av_' + a).concat(['m_house_small', 'm_lamp', 'm_fence', 'm_bush', 'm_flower_bush', 'm_mailbox', 'm_bench', 'm_trash', 'm_picnic', 'm_pine', 'm_bookshelf', 'm_clock']);
+  await Promise.all(rb.map(async n => RBX[n] = await loader.loadAsync(`../assets/rbx/${n}.glb`)));
   await document.fonts.load('900 40px Cap'); await document.fonts.load('700 40px Fred'); await loadFaces();
   TIMING = await (await fetch('../build/timing.json')).json(); TOTAL = TIMING.total + 1.6;
   buildOutdoor(); buildInteriors(); buildCast();
   // misc props
   clipboardOnDock = addBox(world, [0.5, 0.05, 0.65], [13.3, 0.48, -9.6], std(0xc89a5a), [0, 0.4, 0]);
-  bellInHand = place('handbell', v3(0, 0, 0), 0, 0.8); CH.dan.P.ArmR.add(bellInHand); bellInHand.position.set(0, -1.05, 0.1); bellInHand.rotation.x = PI;
+  bellInHand = place('handbell', v3(0, 0, 0), 0, 1.6); CH.dan.P.ArmR.add(bellInHand); bellInHand.position.set(0, -2.1, 0); bellInHand.rotation.x = PI;
   // the town-hall bell pivot
   world.traverse(n => { if (n.isMesh && n.material.name === 'Bell' && n.parent && n.parent !== world && !bellTower && n.position.y > 4) bellTower = n; });
   if (!bellTower) bellTower = new THREE.Object3D();
