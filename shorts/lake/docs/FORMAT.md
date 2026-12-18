@@ -2,6 +2,13 @@
 
 Reuse this format for every new video. **Only the story changes.**
 
+## Fixed rules from the user
+- **The main character is ALWAYS the same: Daniel** (`assets/rbx/av2_daniel.glb`, his face in `faces/`, glasses and blue hoodie).
+  He is the first-person kid narrator in every video, and the stories are written for him.
+- **The user records the voice LAST.** Order: approved story -> animation and edit timed with a provisional voice
+  (`src/tts_edge.py`, same script) -> the user records -> `voice_user.py` re-times the user's voice to the same words -> final render.
+  The cuts are tied to words, not seconds, so the edit carries over to the real voice.
+
 ## Pipeline (same commands)
 1. Narration: the user records their own voice -> `build/user/src.wav` (+ `tr.json` from faster-whisper small.en).
    `src/cut_user_voice.py` maps the script's phrases onto the words -> `cuts.json`;
