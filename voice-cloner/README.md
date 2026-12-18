@@ -1,6 +1,6 @@
 # Voice Cloner
 
-A private, free voice cloning website. Upload a 10–20 second audio file of your voice and it can:
+A private, free voice cloning website. Upload a 10–20 second audio file **or a screen recording** (MP4, MOV, WEBM…) of your voice and it can:
 
 - **Text → voice**: read any text aloud in your voice, in 23 languages (English, Spanish, French, German, Italian, Portuguese, Japanese, Chinese…). Long texts are split into sentences automatically.
 - **Voice → voice**: re-voice any recording so it sounds like the saved voice, keeping its timing and intonation.
@@ -31,7 +31,7 @@ Free Colab has daily usage limits, and anything saved there disappears when the 
 ## Getting a great clone
 
 1. **Quiet room, one voice, no music**, phone or mic 15–30 cm from your mouth.
-2. Upload **10–20 seconds** of natural speech (any common audio format; a phone voice memo is fine).
+2. Upload **10–20 seconds** of natural speech: any audio file, or a screen recording with sound (MP4, MOV, WEBM). The audio is extracted and silent parts are cut out automatically.
 3. Speak **in the style you want back**: a calm sample gives a calm clone.
 4. Record your sample **in the language you'll mostly generate**. To use it in another language, set *Pace / accent control* to around 0 if your accent carries over.
 5. Save 2–3 different files as different voices and keep the one that sounds most like you.

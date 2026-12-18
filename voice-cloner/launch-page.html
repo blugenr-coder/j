@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Voice Cloner</title>
-<meta name="claude:search" content="Launch page for a free, private voice cloning app. Upload a short audio file of a voice, then type text to hear it in that voice or re-voice another recording, in 23 languages. Links open the app on a free Google Colab GPU or download it to run on your own computer. Dark studio look with a waveform illustration.">
+<meta name="claude:search" content="Launch page for a free, private voice cloning app. Upload a short audio file of a voice, then type text to hear it in that voice or re-voice another recording, in 23 languages. Screen recordings (MP4, MOV, WEBM) work too. Links open the app on a free Google Colab GPU or download it to run on your own computer. Dark studio look with a waveform illustration.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -68,20 +68,20 @@ footer{padding:28px 0 40px;color:var(--mute);font-size:14px}
 <header>
  <div class="wrap top">
   <div>
-   <h1>Clone a voice from one audio file</h1>
-   <p class="lead">Upload 10–20 seconds of a voice. Then type anything and hear it said in that voice, or re-voice another recording. Free, private, no account.</p>
+   <h1>Clone a voice from one audio file or screen recording</h1>
+   <p class="lead">Upload 10–20 seconds of a voice, as an audio file or a screen recording with sound. Then type anything and hear it said in that voice, or re-voice another recording. Free, private, no account.</p>
    <div class="cta">
     <a class="btn p" href="https://colab.research.google.com/github/blugenr-coder/j/blob/claude/exciting-newton-yfd540/voice-cloner/VoiceCloner_Colab.ipynb">Open free in Colab</a>
     <a class="btn s" href="https://github.com/blugenr-coder/j/tree/claude/exciting-newton-yfd540/voice-cloner">Get the app files</a>
    </div>
-   <div class="facts"><span><b>23</b> languages</span><span><b>MP3 · WAV · M4A</b> and more</span><span><b>€0</b> per use</span></div>
+   <div class="facts"><span><b>23</b> languages</span><span><b>MP3 · MP4 · MOV</b> and more</span><span><b>€0</b> per use</span></div>
   </div>
   <svg class="wave" viewBox="0 0 600 300" role="img" aria-label="An uploaded audio file turns into a new waveform in the same voice">
    <rect x="20" y="70" width="150" height="160" rx="18" fill="#163a36" stroke="#3e6660"/>
    <path d="M70 110h44l22 22v58a8 8 0 0 1-8 8H70a8 8 0 0 1-8-8v-72a8 8 0 0 1 8-8z" fill="#e9f6f2"/>
    <path d="M114 110v22h22" fill="#b9d6cf"/>
    <g fill="#0f2b28"><rect x="76" y="150" width="6" height="22" rx="3"/><rect x="88" y="142" width="6" height="38" rx="3"/><rect x="100" y="154" width="6" height="14" rx="3"/><rect x="112" y="146" width="6" height="30" rx="3"/></g>
-   <text x="95" y="220" fill="#9cc4bb" font-family="Inter" font-size="14" text-anchor="middle">my-voice.mp3</text>
+   <text x="95" y="220" fill="#9cc4bb" font-family="Inter" font-size="14" text-anchor="middle">screen-rec.mp4</text>
    <path d="M186 150h56" stroke="#ff6b4a" stroke-width="4" stroke-linecap="round"/><path d="M234 138l14 12-14 12" fill="none" stroke="#ff6b4a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
    <g id="bars"></g>
    <text x="420" y="268" fill="#9cc4bb" font-family="Inter" font-size="14" text-anchor="middle">"Hola, this is my cloned voice."</text>
@@ -151,9 +151,9 @@ footer{padding:28px 0 40px;color:var(--mute);font-size:14px}
 <script>
 {
 const steps=[
- ["Create a voice","Upload an audio file of the voice, give it a name and save it. Keep several takes and use the best."],
+ ["Create a voice","Upload an audio file or screen recording. The sound is extracted and silences are cut out. Name it and save it."],
  ["Text → voice","Type or paste any length of text, choose the language, press Generate, and download the result."],
- ["Voice → voice","Upload any speech recording and get it back in the saved voice, with the same timing."]];
+ ["Voice → voice","Upload any speech or screen recording and get its sound back in the saved voice, with the same timing."]];
 document.getElementById('steps').innerHTML=steps.map((s,i)=>`<div class="step"><div class="n">${i+1}</div><h3>${s[0]}</h3><p>${s[1]}</p></div>`).join('');
 
 const tips=[
@@ -162,7 +162,7 @@ const tips=[
  ["Close and dry","A phone voice memo 20 cm from the mouth, in a room with soft furnishings."],
  ["Same mood you want back","A calm sample gives a calm clone; an energetic one gives energy."],
  ["Same language","Sample in the language you'll generate most. For others, lower Pace / accent control."],
- ["Any common format","MP3, WAV, M4A, FLAC, OGG and WEBM all work."]];
+ ["Screen recordings work","MP4, MOV and WEBM are fine, as are MP3, WAV and M4A. Turn the microphone on when recording, or the video has no voice."]];
 document.getElementById('tips').innerHTML=tips.map(t=>`<li><b>${t[0]}</b>${t[1]}</li>`).join('');
 
 const why=[

@@ -13,6 +13,8 @@ Run:  python app.py            -> opens http://127.0.0.1:7860
 import argparse
 import re
 import shutil
+import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -29,6 +31,7 @@ OUTPUT_DIR = HERE / "outputs"     # every generated file is kept here too
 VOICES_DIR.mkdir(exist_ok=True)
 OUTPUT_DIR.mkdir(exist_ok=True)
 
+MEDIA_TYPES = ["audio", "video", ".mp4", ".mov", ".m4a", ".webm", ".mkv"]  # screen recordings welcome
 AUDIO_EXT = (".wav", ".mp3", ".flac", ".ogg", ".m4a", ".webm")
 MAX_CHUNK_CHARS = 280   # the model gets unstable past ~40 s of speech per pass
 
@@ -79,6 +82,49 @@ def voice_path(name):
     return None
 
 
+# --------------------------------------------------------------------------- #
+# Any audio or video file (screen recordings included) -> clean WAV
+# --------------------------------------------------------------------------- #
+def to_wav(path, sr=24000):
+    """Pull the sound out of any audio/video file with the ffmpeg bundled by imageio-ffmpeg."""
+    import imageio_ffmpeg
+    out = tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
+    r = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(path),
+                        "-vn", "-ac", "1", "-ar", str(sr), out], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise gr.Error("This file has no sound track I can read. Did the screen recording capture audio "
+                       "(microphone on / system audio on)?")
+    return out
+
+
+def prep_sample(file):
+    """For a voice sample: extract the audio, then cut out the silent gaps.
+    The model only listens to the first ~10 s, so a recording that starts with
+    clicking around in silence would otherwise give a weak clone."""
+    if not file:
+        return None, ""
+    import librosa
+    import soundfile as sf
+    wav, sr = librosa.load(to_wav(file), sr=24000)
+    parts = [wav[a:b] for a, b in librosa.effects.split(wav, top_db=35)]
+    if not parts:
+        raise gr.Error("No speech found in this file: it seems to be silent.")
+    pad = np.zeros(int(sr * 0.15), dtype=np.float32)
+    speech = np.concatenate([x for p in parts for x in (p, pad)])[: sr * 30]
+    secs = len(speech) / sr
+    out = tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
+    sf.write(out, speech, sr)
+    note = f"Found **{secs:.0f} s** of speech (silences removed)."
+    if secs < 6:
+        note += " That's short: 10–20 s gives a much closer clone."
+    return out, note
+
+
+def prep_source(file):
+    """For voice → voice: extract the audio but keep the timing untouched."""
+    return to_wav(file) if file else None
+
+
 def clean_name(name: str) -> str:
     name = re.sub(r"[^\w\- ]", "", (name or "").strip())[:40].strip()
     return name or f"voice-{time.strftime('%Y%m%d-%H%M%S')}"
@@ -90,14 +136,14 @@ def save_voice(sample, name, consent):
     if not sample:
         raise gr.Error("Upload a voice sample file first.")
     name = clean_name(name)
-    dest = VOICES_DIR / f"{name}{Path(sample).suffix.lower() or '.wav'}"
+    dest = VOICES_DIR / f"{name}.wav"
     for p in VOICES_DIR.glob(f"{name}.*"):   # replace an older clip with the same name
         p.unlink()
     shutil.copy(sample, dest)
     choices = list_voices()
     msg = f"Saved **{name}**. It is now in the voice list on both tabs."
     return (gr.update(choices=choices, value=name), gr.update(choices=choices, value=name),
-            gr.update(choices=choices, value=name), msg)
+            gr.update(choices=choices, value=name), msg, voice_path(name))
 
 
 def delete_voice(name):
@@ -107,7 +153,8 @@ def delete_voice(name):
     choices = list_voices()
     first = choices[0] if choices else None
     return (gr.update(choices=choices, value=first), gr.update(choices=choices, value=first),
-            gr.update(choices=choices, value=first), f"Deleted **{name}**." if p else "Nothing to delete.")
+            gr.update(choices=choices, value=first), f"Deleted **{name}**." if p else "Nothing to delete.",
+            voice_path(first))
 
 
 def preview_voice(name):
@@ -199,8 +246,8 @@ def convert(source, voice_name, progress=gr.Progress()):
 LANG_CHOICES = [f"{code} · {name}" for code, name in SUPPORTED_LANGUAGES.items()]
 
 READ_ALOUD = (
-    "Upload an audio file of the voice: WAV, MP3, M4A, FLAC, OGG or WEBM, ideally 10–20 seconds of one "
-    "person talking clearly, with no music. A voice memo from your phone works well."
+    "Upload an audio file or a screen recording of the voice (MP3, WAV, M4A, MP4, MOV, WEBM…), ideally "
+    "10–20 seconds of one person talking clearly, with no music. Silent parts are cut out automatically."
 )
 
 CSS = """
@@ -231,8 +278,11 @@ def build_ui():
                 gr.Markdown(READ_ALOUD, elem_classes="tip")
                 with gr.Row():
                     with gr.Column(scale=3):
-                        sample = gr.Audio(sources=["upload"], type="filepath",
-                                          label="Voice sample file (10–20 s is ideal)")
+                        sample_file = gr.File(file_types=MEDIA_TYPES, type="filepath",
+                                              label="Audio file or screen recording (10–20 s of speech is ideal)")
+                        sample = gr.Audio(type="filepath", interactive=False,
+                                          label="Speech that will be cloned (listen before saving)")
+                        sample_note = gr.Markdown()
                     with gr.Column(scale=2):
                         new_name = gr.Textbox(label="Name this voice", placeholder="e.g. Me - calm")
                         consent = gr.Checkbox(label="This is my voice, or I have the speaker's permission")
@@ -273,11 +323,13 @@ def build_ui():
 
             # ---------------- 3. Voice to voice ----------------
             with gr.Tab("③ Voice → voice"):
-                gr.Markdown("Upload any speech recording and hear it re-voiced as the chosen voice. "
+                gr.Markdown("Upload any speech recording or screen recording and hear it re-voiced as the chosen voice. "
                             "Keeps your timing and intonation; changes who it sounds like.", elem_classes="tip")
                 with gr.Row():
                     with gr.Column():
-                        src = gr.Audio(sources=["upload"], type="filepath", label="Audio file to convert")
+                        src_file = gr.File(file_types=MEDIA_TYPES, type="filepath",
+                                           label="Audio file or screen recording to convert")
+                        src = gr.Audio(type="filepath", interactive=False, label="Its sound")
                         vc_voice = gr.Dropdown(voices, value=default_voice, label="Turn it into")
                         vc_btn = gr.Button("Convert", variant="primary", size="lg")
                     with gr.Column():
@@ -289,8 +341,10 @@ def build_ui():
             "Use it for your own voice, or with consent.</div>")
 
         dropdowns = [manage_voice, tts_voice, vc_voice]
-        save_btn.click(save_voice, [sample, new_name, consent], dropdowns + [status])
-        del_btn.click(delete_voice, [manage_voice], dropdowns + [status])
+        sample_file.change(prep_sample, sample_file, [sample, sample_note])
+        src_file.change(prep_source, src_file, src)
+        save_btn.click(save_voice, [sample, new_name, consent], dropdowns + [status, manage_preview])
+        del_btn.click(delete_voice, [manage_voice], dropdowns + [status, manage_preview])
         manage_voice.change(preview_voice, manage_voice, manage_preview)
         tts_btn.click(synthesize, [text, tts_voice, language, emotion, pace, variety, seed], tts_out)
         vc_btn.click(convert, [src, vc_voice], vc_out)
