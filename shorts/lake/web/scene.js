@@ -457,25 +457,35 @@ function bakePhotos() {
 }
 
 // ---------- camera ----------
+const NOANGLE = new Set([1, 3, 4, 6, 19, 20, 22, 27, 32]);
 const NOVAR = new Set([0, 11, 17, 19, 26]), PUSHONLY = new Set([7, 8, 13, 14, 15, 22, 28]);
+// Camera grammar measured on the reference (124 shots, frame-to-frame feature tracking):
+// cuts every ~1.3 s; 77% constant-speed push-ins (median +7% image zoom, often 10-20%),
+// ~18% lateral pans with a slight roll, ~8% slow pull-outs, rare crash-zooms; motion is
+// linear through the shot (half of it done at 49% of the time), almost no shake.
+function hash(a, b) { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); }
 function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
-  const e = ease(clamp(u));
+  const e = clamp(u);
   camera.position.copy(p0).lerp(p1, e);
   const L = l0.clone().lerp(l1, e);
-  // cut rhythm: split the line into sub-shots of ~1.3 s, alternating framings
-  const n = Math.max(1, Math.round(CUR.d / 1.3)), sd = CUR.d / n, k = Math.min(n - 1, Math.floor(CUR.lt / sd)), tau = CUR.lt - k * sd;
-  const off = camera.position.clone().sub(L);
-  let v = NOVAR.has(CUR.i) ? 0 : (CUR.i + k) % 3; if (v === 2 && PUSHONLY.has(CUR.i)) v = 1;
+  const n = Math.max(1, Math.round(CUR.d / 1.3)), sd = CUR.d / n, k = Math.min(n - 1, Math.floor(CUR.lt / sd)), tau = (CUR.lt - k * sd) / sd;
+  const off = camera.position.clone().sub(L), dist = off.length();
+  // framing per sub-shot: authored, closer, low angle (looking up), high angle (looking down)
+  let v = NOVAR.has(CUR.i) || k === 0 ? 0 : 1 + Math.floor(hash(CUR.i, k) * 3);
+  if ((PUSHONLY.has(CUR.i) || NOANGLE.has(CUR.i) || L.x > 200) && v > 1) v = 1; // angle changes only in the open town
+  const right = v3(0, 1, 0).cross(off).normalize();
   if (v === 1) off.multiplyScalar(0.62);
-  if (v === 2) { off.applyAxisAngle(v3(0, 1, 0), (k % 2 ? 0.32 : -0.32)); off.multiplyScalar(0.82); }
-  // each sub-shot starts already moving: 18% wider, eases out (x0.85 per frame), then a slow push
-  off.multiplyScalar((1 + 0.18 * Math.pow(0.85, tau * 30)) * (1 - 0.035 * tau));
+  if (v === 2) { off.y = Math.max(0.35 - L.y, off.y * 0.2); off.multiplyScalar(0.72); off.addScaledVector(right, dist * 0.1 * (k % 2 ? 1 : -1)); }
+  if (v === 3) { off.y += dist * 0.35; off.addScaledVector(right, dist * 0.18 * (k % 2 ? -1 : 1)); off.multiplyScalar(0.8); }
+  // movement per sub-shot, linear in time
+  const r = hash(k + 7, CUR.i + 3), dir = hash(CUR.i, k + 11) < 0.5 ? -1 : 1;
+  let roll = 0;
+  if (r < 0.72) { const z = 0.08 + hash(CUR.i + 5, k) * 0.16; off.multiplyScalar(1 - z * tau); roll = dir * 0.012 * tau; }
+  else if (r < 0.9) { off.applyAxisAngle(v3(0, 1, 0), dir * 0.22 * (tau - 0.5)); off.multiplyScalar(1 - 0.05 * tau); roll = dir * 0.035 * (tau - 0.3); }
+  else { off.multiplyScalar(1 + 0.08 * tau); }
   camera.position.copy(L).add(off);
-  // gentle hand-held drift, plus optional scare shake
-  const d = 0.04 + shake;
-  camera.position.x += Math.sin(t * 0.9) * d + (shake ? Math.sin(t * 47) * shake : 0);
-  camera.position.y += Math.sin(t * 1.3 + 1) * d * 0.7 + (shake ? Math.cos(t * 53) * shake : 0);
-  camera.lookAt(L); camera.fov = fov; camera.updateProjectionMatrix();
+  if (shake) { camera.position.x += Math.sin(t * 47) * shake; camera.position.y += Math.cos(t * 53) * shake; }
+  camera.lookAt(L); camera.rotateZ(roll); camera.fov = fov; camera.updateProjectionMatrix();
 }
 
 // ---------- shots: one per narration line ----------
@@ -718,21 +728,14 @@ function buildCaptions() {
 }
 function drawCaption(t) {
   const c = CAPS.find(c => t >= c.s && t < c.e + 0.12); if (!c) return;
-  const txt = c.words.map(o => o.w).join(' ').toLowerCase().replace(/[^a-z0-9' ]/g, '');
-  const sc = 0.55 + 0.45 * spr(t - c.s, 7, 0.4);
-  ctx.save(); ctx.translate(W / 2, H * 0.61); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  let fs = Math.round(W * 0.15); ctx.font = `700 ${fs}px Fred`;
-  while (ctx.measureText(txt).width > W * 0.88 && fs > 40) { fs -= 4; ctx.font = `700 ${fs}px Fred`; }
-  ctx.lineJoin = 'round'; ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowOffsetY = fs * 0.06; ctx.shadowBlur = fs * 0.08;
-  ctx.lineWidth = fs * 0.22; ctx.strokeStyle = '#000'; ctx.strokeText(txt, 0, 0);
+  const txt = c.words.map(o => o.w).join(' ').replace(/[^A-Za-z0-9' ]/g, '');
+  const sc = 0.85 + 0.15 * spr(t - c.s, 9, 0.5);
+  ctx.save(); ctx.translate(W / 2, H * 0.66); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  let fs = Math.round(W * 0.085); ctx.font = `800 ${fs}px Cap`;
+  while (ctx.measureText(txt).width > W * 0.8 && fs > 30) { fs -= 3; ctx.font = `800 ${fs}px Cap`; }
+  ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.12; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+  ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = fs * 0.15; ctx.shadowOffsetY = fs * 0.04; ctx.strokeText(txt, 0, 0);
   ctx.shadowColor = 'transparent'; ctx.fillStyle = '#fff'; ctx.fillText(txt, 0, 0);
-  ctx.restore();
-}
-function drawTitle(t) {
-  const a = 1;
-  ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const fs = Math.round(W * 0.062); ctx.font = `700 ${fs}px Fred`; ctx.lineJoin = 'round';
-  ['NEVER LOOK AT THE', 'LAKE AFTER DARK'].forEach((s, i) => { const y = H * 0.2 - fs * 0.6 + i * fs * 1.12; ctx.lineWidth = fs * 0.24; ctx.strokeStyle = '#000'; ctx.strokeText(s, W / 2, y); ctx.fillStyle = i ? '#ff3b3b' : '#fff'; ctx.fillText(s, W / 2, y); });
   ctx.restore();
 }
 function grade(t, shot, u) {
@@ -755,8 +758,8 @@ function renderFrame(t) {
   bellTower.rotation.z = 0; frontDoor.position.z = -4.4; mirror.position.x = BED.x + 5.36;
   SHOTS[i](u, lt, d, i);
   renderer.render(scene, camera);
-  ctx.filter = curLook.night ? 'saturate(1.4) contrast(1.1)' : 'saturate(1.12)'; ctx.drawImage(glCanvas, 0, 0); ctx.filter = 'none';
-  grade(t, i, u); drawTitle(t); drawCaption(t);
+  ctx.filter = curLook.night ? 'saturate(1.35) contrast(1.12)' : 'saturate(1.28) contrast(1.1) sepia(0.1)'; ctx.drawImage(glCanvas, 0, 0); ctx.filter = 'none';
+  grade(t, i, u); drawCaption(t);
 }
 
 // ---------- boot ----------
