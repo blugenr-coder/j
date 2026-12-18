@@ -4,7 +4,7 @@ Voice Cloner - a free, private voice cloning website that runs on your own machi
 Engine: Chatterbox (Resemble AI, MIT licence), multilingual model, 23 languages.
 Two tools:
   1. Text -> your voice   (type anything, hear it in the cloned voice)
-  2. Voice -> your voice  (record/upload speech, re-voice it as the cloned voice)
+  2. Voice -> your voice  (upload speech, re-voice it as the cloned voice)
 
 Run:  python app.py            -> opens http://127.0.0.1:7860
       python app.py --share    -> also prints a temporary public link (needed on Colab)
@@ -88,7 +88,7 @@ def save_voice(sample, name, consent):
     if not consent:
         raise gr.Error("Tick the consent box first: only clone your own voice, or one you have permission to use.")
     if not sample:
-        raise gr.Error("Record or upload a sample first.")
+        raise gr.Error("Upload a voice sample file first.")
     name = clean_name(name)
     dest = VOICES_DIR / f"{name}{Path(sample).suffix.lower() or '.wav'}"
     for p in VOICES_DIR.glob(f"{name}.*"):   # replace an older clip with the same name
@@ -182,7 +182,7 @@ def synthesize(text, voice_name, language, emotion, pace, variety, seed, progres
 # --------------------------------------------------------------------------- #
 def convert(source, voice_name, progress=gr.Progress()):
     if not source:
-        raise gr.Error("Record or upload the speech you want to re-voice.")
+        raise gr.Error("Upload the audio file you want to re-voice.")
     ref = voice_path(voice_name)
     if not ref:
         raise gr.Error("Pick a saved voice first (tab ① Create a voice).")
@@ -199,10 +199,8 @@ def convert(source, voice_name, progress=gr.Progress()):
 LANG_CHOICES = [f"{code} · {name}" for code, name in SUPPORTED_LANGUAGES.items()]
 
 READ_ALOUD = (
-    "Read this aloud in your normal voice, in a quiet room, about 15 seconds: "
-    "\"The morning light came through the window as I made a cup of coffee. "
-    "I'm not sure what today will bring, but honestly, I'm looking forward to it. "
-    "Let's see how this sounds when it's my voice reading it back.\""
+    "Upload an audio file of the voice: WAV, MP3, M4A, FLAC, OGG or WEBM, ideally 10–20 seconds of one "
+    "person talking clearly, with no music. A voice memo from your phone works well."
 )
 
 CSS = """
@@ -233,8 +231,8 @@ def build_ui():
                 gr.Markdown(READ_ALOUD, elem_classes="tip")
                 with gr.Row():
                     with gr.Column(scale=3):
-                        sample = gr.Audio(sources=["microphone", "upload"], type="filepath",
-                                          label="Your voice sample (10–20 s is ideal)")
+                        sample = gr.Audio(sources=["upload"], type="filepath",
+                                          label="Voice sample file (10–20 s is ideal)")
                     with gr.Column(scale=2):
                         new_name = gr.Textbox(label="Name this voice", placeholder="e.g. Me - calm")
                         consent = gr.Checkbox(label="This is my voice, or I have the speaker's permission")
@@ -248,7 +246,7 @@ def build_ui():
                 status = gr.Markdown()
                 gr.Markdown(
                     "**For the best clone:** one speaker only · no music or echo · phone close to "
-                    "your mouth · speak the way you want the clone to sound (calm, energetic…). "
+                    "the mouth · speak the way you want the clone to sound (calm, energetic…). "
                     "Save several takes as different voices and keep the best one.",
                     elem_classes="tip")
 
@@ -275,11 +273,11 @@ def build_ui():
 
             # ---------------- 3. Voice to voice ----------------
             with gr.Tab("③ Voice → voice"):
-                gr.Markdown("Say something (or upload any speech) and hear it re-voiced as the chosen voice. "
+                gr.Markdown("Upload any speech recording and hear it re-voiced as the chosen voice. "
                             "Keeps your timing and intonation; changes who it sounds like.", elem_classes="tip")
                 with gr.Row():
                     with gr.Column():
-                        src = gr.Audio(sources=["microphone", "upload"], type="filepath", label="Speech to convert")
+                        src = gr.Audio(sources=["upload"], type="filepath", label="Audio file to convert")
                         vc_voice = gr.Dropdown(voices, value=default_voice, label="Turn it into")
                         vc_btn = gr.Button("Convert", variant="primary", size="lg")
                     with gr.Column():
