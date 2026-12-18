@@ -26,12 +26,15 @@ def bell(f=196, d=5.0, partials=(0.5, 1, 1.183, 1.506, 2.0, 2.514, 2.662, 3.011)
         x += np.sin(2 * np.pi * f * p * t + i) * np.exp(-t / (d * 0.5 / (1 + i * 0.35))) / (1 + i * 0.4)
     return norm(x * np.minimum(1, t / 0.003))
 
+def wav(name):  # real recorded effects (Kenney CC0 / BigSoundBank, see sfx/LICENSES.md)
+    a = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'sfx/{name}.wav', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
+    return np.frombuffer(a, np.int16).astype(np.float64) / 32768
 SFX = {}
 SFX['bell'] = bell(196, 6) * 0.9
 def fit(x, n): return np.pad(x, (0, max(0, n - len(x))))[:n]
 SFX['handbell'] = sum(fit(np.pad(bell(1046, 0.7, (1, 2.01, 2.76, 3.9)), (int(i * 0.11 * SR), 0)), int(1.6 * SR)) * (0.8 - i * 0.05) for i in range(9))
 SFX['handbell'] = norm(SFX['handbell'], 0.7)
-SFX['curtain'] = norm(bp(noise(0.7), 1500, 6000) * np.sin(np.linspace(0, np.pi, int(0.7 * SR))) ** 2, 0.35)
+SFX['curtain_synth'] = norm(bp(noise(0.7), 1500, 6000) * np.sin(np.linspace(0, np.pi, int(0.7 * SR))) ** 2, 0.35)
 def click(): return norm(hp(noise(0.03), 2000) * env(0.03, 0.0005, 0.006), 0.6)
 SFX['lock'] = np.concatenate([click(), np.zeros(int(0.09 * SR)), click() * 0.8])
 def knock(gain=1.0, f=110):
@@ -39,7 +42,8 @@ def knock(gain=1.0, f=110):
     body = np.sin(2 * np.pi * f * t * (1 + 0.4 * np.exp(-t / 0.01))) * np.exp(-t / 0.05)
     snap = bp(noise(0.25), 400, 3000) * np.exp(-t / 0.012)
     return norm(body + snap * 0.6, 0.95 * gain)
-SFX['knock'] = knock(1.0); SFX['knock_in'] = knock(1.0, 80)
+KN = [norm(wav(f'wood_knock_{i}'), 0.95) for i in range(4)]
+SFX['knock'] = KN[0]; SFX['knock_in'] = norm(KN[2], 1.0)
 def sting(d=2.2):
     t = t_(d); x = np.zeros_like(t)
     for f in (110, 116.5, 164.8, 233, 246.9, 698, 740):  # clustered, dissonant
@@ -53,7 +57,9 @@ def boom(d=2.5):
     t = t_(d); f = 55 * np.exp(-t / 1.2) + 28
     return norm(np.sin(np.cumsum(2 * np.pi * f / SR)) * env(d, 0.004, 0.9) + lp(noise(d), 200) * env(d, 0.002, 0.3) * 0.6, 0.95)
 SFX['boom'] = boom()
-SFX['whoosh'] = norm(np.concatenate([bp(noise(0.9), 300, 3000)]) * np.sin(np.linspace(0, np.pi, int(0.9 * SR))) ** 3, 0.5)
+SFX['curtain'] = norm(wav('cloth_0'), 0.6)
+SFX['whoosh_synth'] = norm(np.concatenate([bp(noise(0.9), 300, 3000)]) * np.sin(np.linspace(0, np.pi, int(0.9 * SR))) ** 3, 0.5)
+SFX['whoosh'] = norm(wav('whoosh_1'), 0.6)
 SFX['whisper'] = norm(bp(noise(1.4), 2500, 7000) * (0.5 + 0.5 * np.sin(2 * np.pi * 3.3 * t_(1.4))) * np.sin(np.linspace(0, np.pi, int(1.4 * SR))), 0.25)
 def splash(d=1.6):
     t = t_(d); x = bp(noise(d), 300, 5000) * env(d, 0.003, 0.25)
@@ -97,7 +103,15 @@ def bells(d):
     for i, s in enumerate(np.arange(0, d, 0.55)):
         b = bell([196, 233, 175, 262, 147][i % 5], 4) * (0.5 + 0.3 * rng.random()); j = int(s * SR); x[j:j + len(b)] += b[:len(x) - j]
     return norm(x, 0.8)
-def night_amb(d):
+def loop(x, d):
+    n = int(d * SR); r = np.tile(x, n // len(x) + 1)[:n]; f = int(0.5 * SR); r[:f] *= np.linspace(0, 1, f); r[-f:] *= np.linspace(1, 0, f); return r
+def night_amb(d): return norm(loop(wav('amb_night'), d), 0.35)
+def birds_synth(d):
+    x = loop(wav('amb_suburb'), d) * 0.5; b = [wav(f'bird_{i}') for i in range(3)]
+    for k, s in enumerate(np.arange(0.2, d - 1, 1.3)):
+        c = b[k % 3]; j = int(s * SR); x[j:j + len(c)] += c[:len(x) - j] * 0.6
+    return norm(x, 0.5)
+def night_amb_synth(d):
     wind = lp(noise(d), 400) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.07 * t_(d)))
     cr = np.zeros(int(d * SR))
     for s in np.arange(0, d, 0.9):
@@ -111,6 +125,7 @@ GAIN = {'bell': 0.55, 'bells': 0.5, 'handbell': 0.45, 'curtain': 0.5, 'lock': 0.
 sfx = np.zeros(N)
 for e in ev['events']:
     i, d = e['id'], e.get('dur')
+    if i == 'knock': kn_i = globals().get('kn_i', -1) + 1; globals()['kn_i'] = kn_i; SFX['knock'] = KN[kn_i % 4]
     clip = {'bells': lambda: bells(d), 'birds': lambda: birds(d), 'night_amb': lambda: night_amb(d)}.get(i, lambda: SFX[i])()
     s = int(e['t'] * SR); clip = clip[:N - s]; sfx[s:s + len(clip)] += clip * GAIN[i]
 
@@ -135,7 +150,7 @@ voice = np.frombuffer(v, np.int16).astype(np.float32) / 32768
 voice = np.pad(voice, (0, max(0, N - len(voice))))[:N]
 venv = lp(np.abs(voice), 6)
 duck = 1 - 0.55 * np.clip(venv / (np.percentile(venv, 95) + 1e-6), 0, 1)
-mix = voice * 1.0 + sfx * 0.8 + music * 0.55 * duck
+mix = voice * 1.0 + sfx * 0.75 + music * 0.3 * duck
 # fade out the very end
 fo = int(1.2 * SR); end = int(TOTAL * SR); mix[end - fo:end] *= np.linspace(1, 0, fo); mix[end:] = 0
 mix = mix[:end]

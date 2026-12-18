@@ -13,6 +13,13 @@ const lerp = (a, b, u) => a + (b - a) * u;
 const ease = u => u * u * (3 - 2 * u);
 const seg = (u, a, b) => clamp((u - a) / (b - a)); // 0..1 inside [a,b]
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+// damped spring step response, 0 -> 1 with overshoot (6 Hz, zeta 0.45: ~15% overshoot, still after ~0.2 s)
+function spr(x, f = 6, z = 0.45) {
+  if (x <= 0) return 0; const w = 2 * Math.PI * f, wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * x) * (Math.cos(wd * x) + z * w / wd * Math.sin(wd * x));
+}
+const CUR = { i: 0, lt: 0, d: 1 };
+const snap = (u, a, f, z) => spr((u - a) * CUR.d, f, z);
 function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
 // ---------- renderer ----------
@@ -82,6 +89,11 @@ function canvasTex(w, h, draw) {
 }
 function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
 const FACES = {};
+const FACE_PNG = { normal: 'neutral', blank: 'blank', scared: 'terror', sad: 'sad', closed: 'sleep', smile: 'evil', worried: 'worried', grin: 'grin', happy: 'happy', talk: 'talk', shock: 'shock' };
+async function loadFaces() {
+  const L = new THREE.TextureLoader();
+  await Promise.all(Object.entries(FACE_PNG).map(async ([k, f]) => { const t = await L.loadAsync(`../faces/${f}.png`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; FACES[k] = t; }));
+}
 function face(kind) {
   if (FACES[kind]) return FACES[kind];
   return FACES[kind] = canvasTex(256, 256, (g) => {
@@ -278,6 +290,7 @@ function makeChar(id, o) {
     if (c !== undefined) n.material.color.set(c);
     if (o.pale) { n.material.color.lerp(new THREE.Color(0xd8e2ea), 0.7); n.material.emissive = new THREE.Color(0x203040); }
   });
+  P.Face.scale.multiplyScalar(1.4);
   P.Face.material = new THREE.MeshStandardMaterial({ map: face(o.face || 'normal'), transparent: true, alphaTest: 0.5, roughness: 0.6 });
   if (o.hat) { const hat = addBox(P.Head, [0.62, 0.7, 0.62], [0, 0.95, 0], std(0x111114)); addBox(P.Head, [0.95, 0.06, 0.95], [0, 0.62, 0], std(0x111114)); P.Hat = hat; }
   if (o.tie) addBox(P.Torso, [0.16, 0.6, 0.04], [0, 0.05, 0.27], std(0xb01818));
@@ -326,7 +339,7 @@ function pose(ch, p) {
   if (p.reach) { P.ArmL.rotation.x = -2.6 * p.reach; P.ArmR.rotation.x = -2.6 * p.reach; P.ArmL.rotation.z = 0.15; P.ArmR.rotation.z = -0.15; }
   if (p.point) { P.ArmR.rotation.x = -1.55 * p.point; }
   if (p.hold) { P.ArmL.rotation.x = -1.2 * p.hold; P.ArmR.rotation.x = -1.2 * p.hold; }
-  if (p.ring) { P.ArmR.rotation.x = -1.3 + Math.sin(t * 22) * 0.35; }
+  if (p.ring) { P.ArmR.rotation.z = 1.7 + Math.sin(t * 22) * 0.3; P.ArmR.rotation.x = -0.5; }
   if (p.knock) { P.ArmR.rotation.x = -1.7 + Math.max(0, Math.sin(t * 9)) * 0.5; }
   if (p.cower) { P.Torso.rotation.x = 0; P.ArmL.rotation.x = -2.2; P.ArmR.rotation.x = -2.2; P.ArmL.rotation.z = 0.5; P.ArmR.rotation.z = -0.5; P.Head.rotation.x = 0.25; }
   if (p.talk) { P.Head.rotation.x += Math.sin(t * 9) * 0.04; P.ArmR.rotation.x = -0.4 - Math.sin(t * 3) * 0.25; }
@@ -404,10 +417,20 @@ function bakePhotos() {
 }
 
 // ---------- camera ----------
+const NOVAR = new Set([0, 11, 17, 19, 26]), PUSHONLY = new Set([7, 8, 13, 14, 15, 22, 28]);
 function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
   const e = ease(clamp(u));
   camera.position.copy(p0).lerp(p1, e);
   const L = l0.clone().lerp(l1, e);
+  // cut rhythm: split the line into sub-shots of ~1.3 s, alternating framings
+  const n = Math.max(1, Math.round(CUR.d / 1.3)), sd = CUR.d / n, k = Math.min(n - 1, Math.floor(CUR.lt / sd)), tau = CUR.lt - k * sd;
+  const off = camera.position.clone().sub(L);
+  let v = NOVAR.has(CUR.i) ? 0 : (CUR.i + k) % 3; if (v === 2 && PUSHONLY.has(CUR.i)) v = 1;
+  if (v === 1) off.multiplyScalar(0.62);
+  if (v === 2) { off.applyAxisAngle(v3(0, 1, 0), (k % 2 ? 0.32 : -0.32)); off.multiplyScalar(0.82); }
+  // each sub-shot starts already moving: 18% wider, eases out (x0.85 per frame), then a slow push
+  off.multiplyScalar((1 + 0.18 * Math.pow(0.85, tau * 30)) * (1 - 0.035 * tau));
+  camera.position.copy(L).add(off);
   // gentle hand-held drift, plus optional scare shake
   const d = 0.04 + shake;
   camera.position.x += Math.sin(t * 0.9) * d + (shake ? Math.sin(t * 47) * shake : 0);
@@ -424,7 +447,7 @@ const SHOTS = [
   /*1 someone behind you*/ (u, t) => {
     look('night', v3(2, 0, -6));
     const turned = u > 0.62;
-    S('dan', v3(2, 0, -5.4), turned ? 0 : PI, { t, face: turned ? 'scared' : 'normal', headX: turned ? 0 : 0.35 });
+    S('dan', v3(2, 0, -5.4), PI * (1 - snap(u, 0.62, 4, 0.5)), { t, face: turned ? 'scared' : 'normal', headX: turned ? 0 : 0.35 });
     if (!turned) S('ghost', v3(3.5, 0, -3.4), PI, { t });
     cam(v3(0.5, 4.6, -16), v3(1.2, 3.8, -12.8), v3(2.2, 0, -8.2), v3(2.2, 0.4, -7.2), u, 45, 0, t);
   },
@@ -457,7 +480,7 @@ const SHOTS = [
   /*7 dad calling at the window*/ (u, t) => {
     look('indoor', BED); warm.position.copy(BL(-2, 4, 0)); warm.intensity = 3;
     curtains(0.45); porchLight.position.copy(BL(1.5, 3.2, -6)); porchLight.intensity = 5; S('dan', BL(-3.4, 1.05, -1.3), 0, { lie: true, face: u > 0.35 ? 'scared' : 'closed', t });
-    S('dad', BL(1.5, 0.7, -7.6), 0, { face: 'blank', t, waveR: seg(u, 0.4, 0.55) * 0.5 });
+    S('dad', BL(1.5, 0.7, -7.6), 0, { face: 'blank', t, waveR: snap(u, 0.4) * 0.5 });
     cam(BL(1.0, 3.4, 3.8), BL(0.2, 3.1, 2.6), BL(-0.6, 1.6, -3), BL(-0.2, 1.8, -3.4), u, 55, 0, t);
   },
   /*8 didn't open the curtains*/ (u, t) => {
@@ -486,16 +509,16 @@ const SHOTS = [
   /*13 knock knock knock*/ (u, t, d, ln) => {
     look('indoor', HALL); warm.position.copy(HL(-2, 4, -1)); warm.intensity = 3; hallCurtains(0);
     frontDoor.position.z = -4.4 + knockShake(ln) * 0.05;
-    S('dan', HL(2.4, 0, 0.2), PI + 0.55, { t, face: u > 0.4 ? 'scared' : 'normal' });
-    cam(HL(-1.6, 2.5, 4.4), HL(-1.0, 2.2, 3.0), HL(-0.6, 1.6, -3.5), HL(0, 1.5, -3), u, 50, knockShake(ln) * 0.04, t);
+    S('dan', HL(1.2, 0, -0.6), PI + 0.35, { t, face: u > 0.4 ? 'scared' : 'worried' });
+    cam(HL(-1.2, 2.1, -3.6), HL(-0.9, 2.0, -3.3), HL(1.2, 1.6, -0.6), HL(1.2, 1.6, -0.6), u, 55, knockShake(ln) * 0.04, t);
   },
   /*14 ring the bell, it's Sophie*/ (u, t) => {
     look('indoor', HALL); warm.position.copy(HL(-2, 4, -1)); warm.intensity = 3;
     if (u < 0.5) {
       hallCurtains(0); handbell.visible = false;
-      S('dan', HL(-2.6, 0, -1.8), -0.4, { t, ring: true, face: 'scared' });
+      S('dan', HL(-2.6, 0, -1.8), 0.5, { t, ring: true, face: 'scared' });
       bellInHand.visible = true;
-      cam(HL(0.4, 2.1, 1.6), HL(-0.4, 2.0, 0.8), HL(-2.6, 1.6, -1.8), HL(-2.6, 1.6, -1.9), seg(u, 0, 0.5), 42, 0, t);
+      cam(HL(1.8, 2.4, 3.4), HL(1.0, 2.3, 2.6), HL(-2.6, 1.7, -1.8), HL(-2.6, 1.7, -1.9), seg(u, 0, 0.5), 50, 0, t);
     } else {
       hallCurtains(0.25); look('indoor', HALL);
       S('sophie', HL(2.2, 0.2, -6.6), 0, { t, face: 'normal' }); porchLight.intensity = 6;
@@ -506,7 +529,7 @@ const SHOTS = [
     look('indoor', HALL); hallCurtains(0.25);
     if (u < 0.55) {
       S('sophie', HL(2.2, 0.2, -6.6), 0, { t, face: 'smile' }); porchLight.intensity = 6;
-      cam(HL(2.2, 2.3, -2.2), HL(2.2, 2.0, -3.6), HL(2.2, 1.6, -6.6), HL(2.2, 1.7, -6.6), seg(u, 0, 0.55), 42, 0, t);
+      cam(HL(2.2, 2.3, -2.2), HL(2.2, 2.0, -3.6), HL(2.2, 2.0, -6.6), HL(2.2, 2.1, -6.6), seg(u, 0, 0.55), 42, 0, t);
     } else {
       S('sophie', HL(2.2, 0.2, -6.6), 0, { t, face: 'smile', float: 0.6 }); porchLight.intensity = 6;
       cam(HL(4.2, 0.9, -9.2), HL(3.7, 0.8, -8.6), HL(2.2, 0.7, -6.6), HL(2.2, 0.8, -6.6), seg(u, 0.55, 1), 45, 0, t);
@@ -539,7 +562,7 @@ const SHOTS = [
     look('dusk', v3(13, 0, -9));
     const fall = seg(u, 0.62, 0.85);
     S('dad', v3(13, 0.45 - fall * 3.2, -10.2), PI, { t, headX: 0.5, noRefl: true, reach: fall, face: u > 0.45 ? 'scared' : 'normal' });
-    S('dadT', v3(13, 0.45, -10.2), PI, { t, headX: 0.5, face: 'smile', reach: seg(u, 0.4, 0.62) });
+    S('dadT', v3(13, 0.45, -10.2), PI, { t, headX: 0.5, face: 'smile', reach: snap(u, 0.4) });
     cam(v3(19, 3.4, -16.5), v3(18, 3.0, -15.6), v3(13, 0.6, -10.6), v3(13, 0.2, -10.8), u, 48, fall * 0.06, t);
   },
   /*21 festival, breaking the rule*/ (u, t) => {
@@ -548,7 +571,7 @@ const SHOTS = [
   },
   /*22 dad under the water with a note*/ (u, t) => {
     look('night', v3(-6, 0, -16));
-        S('dadU', v3(-6, 0.05, -24), 0, { t, hold: 0.55, face: 'sad', point: seg(u, 0.15, 0.3) * (1 - seg(u, 0.35, 0.45)) });
+        S('dadU', v3(-6, 0.05, -24), 0, { t, hold: 0.55, face: 'sad', point: snap(u, 0.15) * (1 - seg(u, 0.35, 0.45)) });
     note.position.set(-6, 0.95, -23.3); note.rotation.set(0, 0, 0); note.userData.active = u > 0.4;
     porchLight.position.set(-6, 3.5, -21); porchLight.intensity = 9;
     cam(v3(-6.4, 3.4, -18.2), v3(-6.2, 3.1, -18.7), v3(-6, -1.2, -23.2), v3(-6, -1.7, -23.5), u, 55, 0, t);
@@ -561,7 +584,7 @@ const SHOTS = [
   /*24 the festival has begun*/ (u, t) => {
     look('night', v3(0, 0, -4)); banners.visible = true; warm.position.set(0, 4, -3); warm.intensity = 6;
     for (let i = 0; i < 18; i++) { const x = -10 + (i % 9) * 2.4, z0 = 6 + Math.floor(i / 9) * 2; walk('c' + i, v3(x, 0, z0), v3(x * 0.8, 0, -4.2 - Math.floor(i / 9) * 1.5), seg(u, 0, 0.6), t + i, { speed: 8 }); }
-    S('mayor', v3(0, 0, -6), 0, { t, armsUp: seg(u, 0.6, 0.75), face: 'smile' });
+    S('mayor', v3(0, 0, -6), 0, { t, armsUp: snap(u, 0.6), face: 'smile' });
     cam(v3(0, 5, -15), v3(0, 3.5, -12.5), v3(0, 1.5, 0), v3(0, 2.5, -6), u, 55, 0, t);
   },
   /*25 reflections climbing out*/ (u, t) => {
@@ -608,7 +631,7 @@ const SHOTS = [
   /*31 the person in my house isn't me*/ (u, t) => {
     look('night', DAN_HOUSE_DOOR); warm.position.set(8, 2.5, 8.4); warm.intensity = 5;
     houseDoorOpen(true);
-    S('danI', v3(8, 0, 8.9), PI, { t, face: u > 0.55 ? 'black' : 'smile', waveR: seg(u, 0.1, 0.25) });
+    S('danI', v3(8, 0, 8.9), PI, { t, face: u > 0.55 ? 'black' : 'smile', waveR: snap(u, 0.1) });
     cam(v3(5, 2.2, -1), v3(7.2, 1.8, 4.2), v3(8, 1.3, 9), v3(8, 1.6, 9), u, 42, 0, t);
   },
   /*32 never look at the lake after dark*/ (u, t) => {
@@ -631,9 +654,17 @@ let curT = 0;
 function knockShake(ln) { let s = 0; for (const k of knockTimes) { const dt = curT - k; if (dt >= 0 && dt < 0.25) s = Math.max(s, 1 - dt / 0.25); } return s; }
 
 // ---------- captions ----------
-let CAPS = [], TIMING, TOTAL;
+let CAPS = [], TIMING, TOTAL, FLASHES = [];
 function buildCaptions() {
   CAPS = []; knockTimes = [];
+  if (TIMING.timing[0].words) {
+    TIMING.timing.forEach((tm, i) => tm.words.forEach((o, j) => {
+      const nx = tm.words[j + 1] ? tm.words[j + 1].s : tm.end + 0.15;
+      CAPS.push({ words: [{ w: o.w, s: o.s, e: nx }], s: o.s, e: nx - 0.12, line: i });
+      if (/^knock/i.test(o.w)) knockTimes.push(o.s);
+    }));
+    return;
+  }
   TIMING.timing.forEach((tm, i) => {
     const words = TIMING.lines[i].split(/\s+/);
     const weights = words.map(w => w.replace(/[^\w']/g, '').length + 2 + (/[.?!:]$/.test(w) ? 5 : /,$/.test(w) ? 2 : 0));
@@ -646,37 +677,29 @@ function buildCaptions() {
   });
 }
 function drawCaption(t) {
-  const c = CAPS.find(c => t >= c.s && t < c.e + 0.12) || null; if (!c) return;
-  const pop = clamp((t - c.s) / 0.12); const sc = 0.82 + 0.18 * (1 - Math.pow(1 - pop, 3)) + (pop < 1 ? 0.06 * Math.sin(pop * PI) : 0);
-  ctx.save(); ctx.translate(W / 2, H * 0.66); ctx.scale(sc, sc);
-  const fs = Math.round(W * 0.082); ctx.font = `900 ${fs}px Cap`; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  const words = c.words.map(o => ({ ...o, txt: o.w.toUpperCase().replace(/[“”]/g, '"') }));
-  // wrap to 2 lines if needed
-  const space = fs * 0.28, maxW = W * 0.86; let lines = [[]], lw = 0;
-  words.forEach(o => { const ww = ctx.measureText(o.txt).width; if (lw + ww > maxW && lines[lines.length - 1].length) { lines.push([]); lw = 0; } lines[lines.length - 1].push({ ...o, ww }); lw += ww + space; });
-  lines.forEach((ln, li) => {
-    const total = ln.reduce((a, o) => a + o.ww, 0) + space * (ln.length - 1); let x = -total / 2; const y = (li - (lines.length - 1) / 2) * fs * 1.08;
-    ln.forEach(o => {
-      const active = t >= o.s && t < o.e; const quote = /["“”]/.test(o.w) || c.words[0].w.startsWith('"');
-      ctx.lineWidth = fs * 0.2; ctx.strokeStyle = '#000'; ctx.strokeText(o.txt, x, y);
-      ctx.fillStyle = active ? '#ffd400' : '#ffffff'; ctx.fillText(o.txt, x, y); x += o.ww + space;
-    });
-  });
+  const c = CAPS.find(c => t >= c.s && t < c.e + 0.12); if (!c) return;
+  const txt = c.words.map(o => o.w).join(' ').toLowerCase().replace(/[^a-z0-9' ]/g, '');
+  const sc = 0.55 + 0.45 * spr(t - c.s, 7, 0.4);
+  ctx.save(); ctx.translate(W / 2, H * 0.61); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  let fs = Math.round(W * 0.15); ctx.font = `700 ${fs}px Fred`;
+  while (ctx.measureText(txt).width > W * 0.88 && fs > 40) { fs -= 4; ctx.font = `700 ${fs}px Fred`; }
+  ctx.lineJoin = 'round'; ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowOffsetY = fs * 0.06; ctx.shadowBlur = fs * 0.08;
+  ctx.lineWidth = fs * 0.22; ctx.strokeStyle = '#000'; ctx.strokeText(txt, 0, 0);
+  ctx.shadowColor = 'transparent'; ctx.fillStyle = '#fff'; ctx.fillText(txt, 0, 0);
   ctx.restore();
 }
 function drawTitle(t) {
-  if (t > 3.2) return; const a = clamp(Math.min(t / 0.2, (3.2 - t) / 0.3));
+  const a = 1;
   ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const fs = Math.round(W * 0.066); ctx.font = `900 ${fs}px Cap`; ctx.lineJoin = 'round';
-  ['NEVER LOOK AT THE', 'LAKE AFTER DARK'].forEach((s, i) => { const y = H * 0.16 + i * fs * 1.15; ctx.lineWidth = fs * 0.22; ctx.strokeStyle = '#000'; ctx.strokeText(s, W / 2, y); ctx.fillStyle = i ? '#ff3b3b' : '#fff'; ctx.fillText(s, W / 2, y); });
+  const fs = Math.round(W * 0.062); ctx.font = `700 ${fs}px Fred`; ctx.lineJoin = 'round';
+  ['NEVER LOOK AT THE', 'LAKE AFTER DARK'].forEach((s, i) => { const y = H * 0.2 - fs * 0.6 + i * fs * 1.12; ctx.lineWidth = fs * 0.24; ctx.strokeStyle = '#000'; ctx.strokeText(s, W / 2, y); ctx.fillStyle = i ? '#ff3b3b' : '#fff'; ctx.fillText(s, W / 2, y); });
   ctx.restore();
 }
 function grade(t, shot, u) {
   const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, H * 0.62);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   // short fade-in at every cut, flashes on scares
-  const lt = t - shotStart(shot); if (lt < 0.12) { ctx.fillStyle = `rgba(0,0,0,${1 - lt / 0.12})`; ctx.fillRect(0, 0, W, H); }
-  if ([15, 26].includes(shot) && u > 0.25 && u < 0.32) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(0, 0, W, H); }
+  for (const e of FLASHES) { const dt = t - e; if (dt >= 0 && dt < 0.4) { ctx.fillStyle = `rgba(255,255,255,${Math.pow(0.5, dt * 30 / 3) * 0.85})`; ctx.fillRect(0, 0, W, H); } }
   const end = TOTAL - t; if (end < 1.2) { ctx.fillStyle = `rgba(0,0,0,${clamp(1 - end / 1.2)})`; ctx.fillRect(0, 0, W, H); }
 }
 
@@ -686,13 +709,13 @@ function shotAt(t) { let i = 0; for (let k = 0; k < TIMING.timing.length; k++) i
 function renderFrame(t) {
   curT = t;
   const i = shotAt(t), s0 = shotStart(i), s1 = i + 1 < TIMING.timing.length ? shotStart(i + 1) : TOTAL;
-  const d = s1 - s0, lt = t - s0, u = clamp(lt / d);
+  const d = s1 - s0, lt = t - s0, u = clamp(lt / d); CUR.i = i; CUR.lt = lt; CUR.d = d;
   allChars.forEach(resetChar); dog.visible = false; shoes.visible = false; porchLight.intensity = 0; banners.visible = false; note.userData.active = false;
   clipboardOnDock.visible = false; bellInHand.visible = false; handbell.visible = true; mirrorWet.visible = false; houseDoorOpen(false);
   bellTower.rotation.z = 0; frontDoor.position.z = -4.4; mirror.position.x = BED.x + 5.36;
   SHOTS[i](u, lt, d, i);
   renderer.render(scene, camera);
-  ctx.drawImage(glCanvas, 0, 0);
+  ctx.filter = curLook.night ? 'saturate(1.4) contrast(1.1)' : 'saturate(1.12)'; ctx.drawImage(glCanvas, 0, 0); ctx.filter = 'none';
   grade(t, i, u); drawTitle(t); drawCaption(t);
 }
 
@@ -701,7 +724,7 @@ async function boot() {
   const loader = new GLTFLoader();
   const names = ['avatar', 'avatar_kid', 'house', 'tree', 'bridge', 'townhall', 'handbell', 'lamp', 'frame', 'rock'];
   await Promise.all(names.map(async n => G[n] = await loader.loadAsync(`../assets/${n}.glb`)));
-  await document.fonts.load('900 40px Cap');
+  await document.fonts.load('900 40px Cap'); await document.fonts.load('700 40px Fred'); await loadFaces();
   TIMING = await (await fetch('../build/timing.json')).json(); TOTAL = TIMING.total + 1.6;
   buildOutdoor(); buildInteriors(); buildCast();
   // misc props
@@ -717,7 +740,7 @@ async function boot() {
   houseDoorHole = addBox(world, [1.3, 2.4, 0.1], [8, 1.2, 9.35], new THREE.MeshBasicMaterial({ color: 0x2a1a0a }));
   bakePhotos();
   buildCaptions();
-  window.EVENTS = buildEvents();
+  window.EVENTS = buildEvents(); FLASHES = window.EVENTS.filter(e => e.id === 'sting').map(e => e.t);
   window.TOTAL = TOTAL; window.renderFrame = renderFrame; window.READY = true;
   if (Q.get('t')) renderFrame(+Q.get('t'));
 }
