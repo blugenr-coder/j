@@ -1,0 +1,68 @@
+# Builds the narration from the USER's own recording, cut down to the condensed script.
+# In:  build/user/src.wav (their recording), build/user/tr.json (Whisper words), build/user/cuts.json (src/cut_user_voice.py)
+#      lines without a cut fall back to the edge-tts processed lines build/lines/pNN.wav (+ their word times)
+# Out: build/user/voice.wav, build/user/timing.json (same format as build/timing.json)
+import json, subprocess, os, re
+import numpy as np, soundfile as sf
+D = 'build/user'; SR = 44100
+src, sr0 = sf.read(f'{D}/src.wav'); assert sr0 == SR
+TR = [(s, e, w.strip()) for seg in json.load(open(f'{D}/tr.json')) for (s, e, w) in seg['w']]
+CUTS = json.load(open(f'{D}/cuts.json'))
+old = json.load(open('build/timing.json'))
+LINE_GAP, LEAD = 0.18, 0.15
+TEMPO = 1.05  # slight speed-up, pitch kept (atempo)
+# speech/silence from the signal: 10 ms RMS frames, silent = 30 dB under the loud speech level
+HOP = int(0.01 * SR); env = np.sqrt(np.convolve(src ** 2, np.ones(HOP) / HOP, 'same')[::HOP] + 1e-12)
+dB = 20 * np.log10(env); THR = np.percentile(dB, 95) - 30
+def snap(t0, d, reach=0.45, need=0.05):
+    # walk from t0 in direction d until 'need' seconds of continuous silence are found; cut in the middle of that silence
+    i = int(t0 / 0.01); run = 0; lim = int(reach / 0.01)
+    for k in range(lim):
+        j = i + d * k
+        if j < 0 or j >= len(dB): break
+        run = run + 1 if dB[j] < THR else 0
+        if run >= int(need / 0.01): return (j - d * run // 2) * 0.01
+    return t0 + d * 0.05
+def fade(x, n=int(0.012 * SR)):
+    x = x.copy(); r = np.linspace(0, 1, n); x[:n] *= r; x[-n:] *= r[::-1]; return x
+out = [np.zeros(int(LEAD * SR))]; t = LEAD; timing = []
+for i in range(len(old['timing'])):
+    start = t; words = []
+    rngs = CUTS[i] if i < len(CUTS) else []
+    if rngs:
+        for k, (a, b, _) in enumerate(rngs):
+            # snap to real silence, but never swallow a whole neighbouring (unwanted) word:
+            # Whisper often stretches word ends, so only the neighbour's START/END are trusted here
+            prv = [w for w in TR if w[1] <= a + 0.005 and w[0] < a - 0.005]; nxt = [w for w in TR if w[0] >= b - 0.005 and w[1] > b + 0.005]
+            a0 = snap(a, -1); b0 = snap(b, +1)
+            if prv and a0 <= prv[-1][0] + 0.05: a0 = a - 0.04
+            if nxt and b0 >= nxt[0][1] - 0.05: b0 = b + 0.08  # keep word-final consonants (e.g. the 's' of 'doors')
+            seg = fade(src[int(a0 * SR):int(b0 * SR)]); out.append(seg)
+            for (s, e, w) in TR:
+                if a - 0.01 <= s and e <= b + 0.01:
+                    # merge whisper's split "p" ".m." tokens
+                    if words and re.fullmatch(r"\.?m\.?[,.]?", w) and words[-1]['w'].lower() == 'p': words[-1]['w'] = 'PM'; words[-1]['e'] = round(t + e - a0, 3); continue
+                    words.append({'w': w, 's': round(t + s - a0, 3), 'e': round(t + e - a0, 3)})
+            t += len(seg) / SR
+            if k < len(rngs) - 1:
+                g = min(0.17, max(0.1, rngs[k + 1][0] - b - 0.15)); out.append(np.zeros(int(g * SR))); t += g
+        src_kind = 'user'
+    else:  # placeholder: previous edge-tts line
+        x, s2 = sf.read(f'build/lines/p{i:02d}.wav'); assert s2 == SR
+        o = old['timing'][i]; out.append(x)
+        words = [{'w': w['w'], 's': round(t + w['s'] - o['start'], 3), 'e': round(t + w['e'] - o['start'], 3)} for w in o['words']]
+        t += len(x) / SR; src_kind = 'placeholder'
+    timing.append({'i': i, 'start': round(start, 3), 'end': round(t, 3), 'words': words, 'src': src_kind})
+    out.append(np.zeros(int(LINE_GAP * SR))); t += LINE_GAP
+y = np.concatenate(out).astype(np.float32)
+sf.write(f'{D}/raw.wav', y, SR)
+subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{D}/raw.wav', '-af', f'atempo={TEMPO},highpass=f=70,acompressor=threshold=-20dB:ratio=3:attack=5:release=80,loudnorm=I=-15:TP=-1.5', '-ar', str(SR), '-ac', '1', f'{D}/voice.wav'], check=True)
+for tm in timing:  # timings follow the speed-up
+    tm['start'] = round(tm['start'] / TEMPO, 3); tm['end'] = round(tm['end'] / TEMPO, 3)
+    for w in tm['words']: w['s'] = round(w['s'] / TEMPO, 3); w['e'] = round(w['e'] / TEMPO, 3)
+t /= TEMPO
+for tm in timing:  # Whisper sometimes doubles a word ("Sophie. Sophie."): keep one for the captions
+    tm['words'] = [w for k, w in enumerate(tm['words']) if not (k and re.sub(r'\W', '', w['w']).lower() == re.sub(r'\W', '', tm['words'][k - 1]['w']).lower() and w['s'] - tm['words'][k - 1]['e'] < 0.05 and w['w'].lower().startswith('sophie'))]
+lines = [' '.join(w['w'] for w in tm['words']) for tm in timing]
+json.dump({'lines': lines, 'timing': timing, 'total': round(t + 0.8, 3)}, open(f'{D}/timing.json', 'w'), indent=1)
+print('total %.1fs  user lines %d  placeholder lines %d' % (t, sum(x['src'] == 'user' for x in timing), sum(x['src'] != 'user' for x in timing)))

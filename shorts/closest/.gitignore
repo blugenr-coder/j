@@ -1,0 +1,7 @@
+node_modules/
+build/
+out/
+voices/*.onnx
+voices/*.onnx.json
+assets/rbx/
+music/
