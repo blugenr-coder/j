@@ -1,4 +1,4 @@
-// "In this town, never look at the lake after dark" — three.js animation engine.
+// "In this town, never be the closest" — three.js animation engine.
 // Every frame is computed statelessly from time t, so rendering is deterministic.
 // Assets come from Blender (assets/*.glb). Timing comes from build/timing.json (narration).
 import * as THREE from 'three';
@@ -127,7 +127,7 @@ function paintSky(o) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 // key-light directions (also used by LOOKS below: keep in step)
-const SUN_DAY = v3(40, 22, 30), SUN_DUSK = v3(-50, 13, -40), MOON_AT = v3(-120, 150, -380);
+const SUN_DAY = v3(40, 22, 30), SUN_DUSK = v3(-50, 13, -40), MOON_AT = v3(-120, 150, -380), SUN_MORN = v3(-46, 17, -40); // morning: low gold sun behind the square (south-west of frame)
 const SKIES = {
   // golden hour: deep saturated blue overhead, peach at the horizon, big lit cumulus
   day: paintSky({ seed: 11, sunAt: SUN_DAY, below: '#e9c99c', haze: 'rgba(255,214,160,0.85)',
@@ -148,9 +148,18 @@ const SKIES = {
     glow: [[360, 'rgba(90,120,190,0.35)'], [90, 'rgba(170,190,240,0.45)']],
     clouds: { n: 22, shade: 'rgba(8,12,28,0.9)', body: 'rgba(22,32,58,0.85)', rim: 'rgba(84,104,150,0.6)', alpha: 0.8 },
     hills: [['rgba(14,22,40,0.85)', 24, 22, 3], ['rgba(6,10,22,0.95)', 14, 12, 7]] }),
-  fog: paintSky({ seed: 41, below: '#c0c8cc', haze: 'rgba(200,208,212,1)',
-    grad: [[0, '#7f8b96'], [0.6, '#aab4bc'], [1, '#c6cdd2']],
-    clouds: { n: 30, shade: 'rgba(150,158,166,0.6)', body: 'rgba(214,220,224,0.6)', rim: 'rgba(230,234,236,0.4)' } }),
+  // dawn mist (the twins): a warm, milky sky, the sun a soft blur low behind the square
+  fog: paintSky({ seed: 41, sunAt: SUN_MORN, below: '#dac6ac', haze: 'rgba(238,214,182,1)',
+    grad: [[0, '#8c93a4'], [0.55, '#c8bcb0'], [0.85, '#e6cfb2'], [1, '#f0d6b4']],
+    glow: [[520, 'rgba(255,196,130,0.35)'], [140, 'rgba(255,226,180,0.55)'], [40, 'rgba(255,246,226,0.9)']],
+    clouds: { n: 30, shade: 'rgba(170,160,156,0.55)', body: 'rgba(236,222,206,0.6)', rim: 'rgba(255,226,186,0.5)' } }),
+  // golden morning (the mayor's book): warm peach horizon, the low sun and its glow where the key light comes from
+  dawn: paintSky({ seed: 53, sunAt: SUN_MORN, below: '#e8b88a', haze: 'rgba(255,200,140,0.9)',
+    grad: [[0, '#2a5cae'], [0.45, '#4f86cf'], [0.75, '#8fb0d8'], [0.9, '#f2c9a0'], [0.965, '#ffc07a'], [1, '#ffaa5c']],
+    glow: [[700, 'rgba(255,170,90,0.55)'], [240, 'rgba(255,206,140,0.8)'], [52, 'rgba(255,246,220,1)'], [28, 'rgba(255,255,248,1)']],
+    clouds: { n: 34, shade: 'rgba(150,130,150,0.9)', body: 'rgba(255,236,214,0.96)', rim: 'rgba(255,196,120,1)' },
+    cirrus: [30, 'rgba(255,214,170,0.45)'],
+    hills: [['rgba(130,120,120,0.55)', 26, 22, 3], ['rgba(90,92,80,0.75)', 15, 12, 7]] }),
 };
 const skyMat = new THREE.MeshBasicMaterial({ map: SKIES.day, side: THREE.BackSide, depthWrite: false, fog: false });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), skyMat); sky.renderOrder = -1; scene.add(sky);
@@ -164,11 +173,12 @@ const moon = new THREE.Mesh(new THREE.CircleGeometry(13, 32), new THREE.MeshBasi
 moon.position.copy(MOON_AT).setLength(440); moon.lookAt(0, 0, 0); sky.add(moon);
 
 const LOOKS = { // fog colours match the painted horizon; hemi = cool sky fill over warm ground bounce
-  day: { sky: 'day', fog: [0xeccaa0, 60, 290], hemi: [0xb8d2ff, 0x8a6a48, 1.0], sun: [0xffc58a, 3.9, SUN_DAY], exp: 1.02, night: false, water: 0x9fb0b4 },
-  night: { sky: 'night', fog: [0x16233f, 32, 165], hemi: [0x7088b8, 0x221d26, 1.05], sun: [0xb2c4ea, 1.95, v3(-30, 50, -40)], exp: 1.2, night: true, water: 0xb0bccc },
+  day: { sky: 'day', fog: [0xeccaa0, 60, 290], hemi: [0xb8d2ff, 0x8a6a48, 1.0], sun: [0xffc58a, 3.9, v3(15, 60, -25)], exp: 1.02, night: false, water: 0x9fb0b4 },
+  night: { sky: 'night', fog: [0x16233f, 32, 165], hemi: [0x7490c4, 0x2a2228, 1.12], sun: [0xa9c2f2, 2.15, v3(-30, 50, -40)], exp: 1.26, night: true, water: 0xb0bccc },
   dusk: { sky: 'dusk', fog: [0x7a5260, 40, 200], hemi: [0xb0a0e0, 0x4a2c30, 0.85], sun: [0xffa874, 2.2, SUN_DUSK], exp: 1.02, night: false, water: 0x7a7080 },
-  fog: { sky: 'fog', fog: [0xb4bec4, 6, 55], hemi: [0xdde4ea, 0x667066, 1.1], sun: [0xfff4e4, 0.7, v3(20, 40, 20)], exp: 1.0, night: false, water: 0x8a9498 },
+  fog: { sky: 'fog', fog: [0xd6c4ac, 9, 62], hemi: [0xeee4d8, 0x7a6a58, 1.12], sun: [0xffd6a0, 1.15, SUN_MORN], exp: 1.02, night: false, water: 0x8a9498 },
   indoor: { sky: 'night', fog: [0x000000, 200, 600], hemi: [0x7a8cc0, 0x3a2818, 0.85], sun: [0x9ab4ff, 0.9, v3(-10, 40, 30)], exp: 1.3, night: true, indoor: true, water: 0xb0bccc },
+  morning: { sky: 'dawn', fog: [0xf4c494, 55, 260], hemi: [0xc6d2f4, 0x9a7048, 1.15], sun: [0xffae62, 4.3, SUN_MORN], exp: 1.08, night: false, water: 0x9fb0b4 },
   office: { sky: 'day', fog: [0x000000, 200, 600], hemi: [0xfff0dc, 0x5a3c26, 0.85], sun: [0xffcf98, 1.8, v3(20, 40, 30)], exp: 1.05, night: false, indoor: true, water: 0x8fa3a8 },
 };
 let curLook = null, curLookName = 'day';
@@ -296,7 +306,7 @@ function lampFx(on, focus, indoor) {
   if (best && bd < 100) { prac.position.copy(best.glass); prac.intensity = on ? 3.2 : 1.2; }
 }
 // ground height: the sidewalks are 0.16 kerbs (z 0.55..2.05 and 5.95..7.45)
-const gy = (x, z) => (Math.abs(z - 1.3) < 0.75 || Math.abs(z - 6.7) < 0.75) && Math.abs(x) < 80 ? 0.16 : 0;
+const gy = (x, z) => (Math.abs(z - 1.3) < 0.75 || Math.abs(z - 6.7) < 0.75) && x > -80 && x < 60 && (x < -29 || x > -5) ? 0.16 : 0; // no kerb across the square
 // one hand-typed prop: P('st_trashcan', x, z, ry, s, opts) sits on the ground at (x, z); opts.y overrides the height
 function P(name, x, z, ry = 0, s = 1, o = {}) { return place(name, v3(x, o.y ?? gy(x, z), z), ry, s, o.rc || null, o); }
 // many copies of a small prop as instanced meshes (still hand-placed: every entry is typed in): [x, z, ry, s, y?]
@@ -313,67 +323,6 @@ function inst(name, list, o = {}) {
   (o.parent || world).add(g); return g;
 }
 
-function buildOutdoor() {
-  // ground with a hole for the lake
-  const sh = new THREE.Shape(); sh.moveTo(-200, -200); sh.lineTo(200, -200); sh.lineTo(200, 200); sh.lineTo(-200, 200);
-  const hole = new THREE.Path(); hole.absarc(LAKE.x, -LAKE.z, LR + 0.6, 0, 2 * PI, true); sh.holes.push(hole);
-  const gtex = tex('../textures/grass_col.jpg', 0.12, 0.12);
-  const ground = new THREE.Mesh(new THREE.ShapeGeometry(sh, 64), new THREE.MeshStandardMaterial({ map: gtex, color: 0x9fbf78, roughness: 1 }));
-  ground.rotation.x = -PI / 2; ground.receiveShadow = true; world.add(ground);
-  world.add(makeShore());
-  water = makeWater();
-  water.rotation.x = -PI / 2; water.position.set(LAKE.x, 0.03, LAKE.z); world.add(water);
-  hookReflector(water);
-  buildShoreDressing();
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(160, 4), new THREE.MeshStandardMaterial({ map: tex('../textures/asphalt_col.jpg', 40, 1), color: 0x9a9690, roughness: 1 }));
-  road.rotation.x = -PI / 2; road.position.set(0, 0.02, 4); road.receiveShadow = true; world.add(road);
-  for (const z of [1.3, 6.7]) { const sw = new THREE.Mesh(new THREE.BoxGeometry(160, 0.16, 1.5), new THREE.MeshStandardMaterial({ map: tex('../textures/concrete_col.jpg', 60, 0.6), color: 0xd8d2c8, roughness: 1 })); sw.position.set(0, 0.08, z); sw.receiveShadow = true; world.add(sw); }
-  // houses: four original Roblox-Studio-style designs (assets/house_a..d.glb, authored at scene scale,
-  // front on +Z, so they are turned by PI to face the lake). Neighbours always differ; some are mirrored
-  // and get a slightly different wall / shutter / door paint so the street does not repeat.
-  const HX = [-44, -31, -5, 8, 21, 34, 47];
-  const HV = [ // design, mirrored, wall tint, shutter colour, door colour
-    ['house_c', 1, 0xfff4ea, null, 0x2f4a6a], ['house_b', 0, 0xf6ffee, 0x7a3a2a, null], ['house_d', 1, 0xf2f8ff, null, null],
-    ['house_a', 0, null, null, null], // Daniel's house (8, 13): the door-open trick needs its 'Door'
-    ['house_c', 0, 0xffeedd, 0x3a4a6a, 0x8a2a20], ['house_b', 1, 0xfff0f0, 0x2a4a6a, 0x6a2a2a], ['house_d', 0, 0xfffaf0, 0x5a2a1a, 0x2a4a3a],
-  ];
-  // the louver texture is already painted (avg colour below), so it is re-tinted by the ratio new / old
-  const LOUVER = { house_a: [132, 24, 20], house_b: [44, 82, 55], house_c: [93, 117, 93], house_d: [22, 22, 24] };
-  const house = (x, z, v) => {
-    const rc = {}; if (v[2]) rc.Wall = v[2]; if (v[3]) rc.Shutter = v[3]; if (v[4]) rc.DoorPaint = v[4];
-    const o = place(v[0], v3(x, 0, z), PI, 1, rc, { clone: true, shadow: true }); if (v[1]) o.scale.x = -1;
-    if (v[3]) {
-      const c = new THREE.Color(v[3]), a = LOUVER[v[0]]; c.convertLinearToSRGB();
-      const k = [c.r * 255 / Math.max(a[0], 18), c.g * 255 / Math.max(a[1], 18), c.b * 255 / Math.max(a[2], 18)].map(q => Math.pow(Math.min(q, 6), 2.2));
-      o.traverse(n => { if (n.isMesh && n.material.name === 'Louver') n.material.color.setRGB(k[0], k[1], k[2]); });
-    }
-    return o;
-  };
-  HX.forEach((x, i) => { const o = house(x, 13, HV[i]); if (x === 8) danHouse = o; });
-  const BV = [['house_b', 1, 0xfff6e8], ['house_a', 1, 0xf4fff4, 0x2a4a3a, 0x2a3a5a], ['house_c', 1, 0xfff0e6], ['house_d', 0, 0xfff8f0, 0x6a2a20], ['house_a', 0, 0xfff4f4, 0x1a1a1a, 0x1a2a4a]];
-  [-24, -10, 4, 18, 32].forEach((x, i) => house(x, 30, BV[i]));
-  townhall = place('townhall', v3(-17, 0, 15), PI, 1.6, null, { shadow: true });
-  place('m_house_small', v3(14.5, 0, -1.2), PI * 0.02, 0.24); // inspector's office (the new houses are too deep for the lot by the dock)
-  place('bridge', v3(-6, 0, -13), 0, 1, null, { shadow: true });
-  dressStreet(); dressSquare(); dressShore(); buildFestival();
-  const r = rng(3); // far tree line (background only: never framed close)
-  for (let i = 0; i < 60; i++) {
-    const a = r() * PI * 2, d = LR + 4 + r() * 22; const p = v3(LAKE.x + Math.cos(a) * d, 0, LAKE.z + Math.sin(a) * d);
-    if (p.z > -9 && Math.abs(p.x) < 30) continue; // keep the town shore open
-    place('m_pine', p, r() * PI, 0.2 + r() * 0.1);
-  }
-  for (let i = 0; i < 18; i++) { const x = -60 + i * 7 + r() * 3; if (Math.abs(x) < 46) continue; place('m_pine', v3(x, 0, 8 + r() * 25), r() * 3, 0.22 + r() * 0.1); }
-  for (let i = 0; i < 10; i++) { const a = PI * 0.2 + r() * PI * 0.6; place('rock', v3(LAKE.x + Math.cos(a) * (LR + 1), 0, LAKE.z - Math.sin(a) * (LR + 1)), r() * 3, 0.6 + r() * 0.8); }
-  // the note the father holds under the water (drawn flipped vertically: it reads the right way round in the reflection)
-  note = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.08), new THREE.MeshBasicMaterial({
-    side: THREE.DoubleSide, map: canvasTex(512, 280, (g, w, h) => {
-      g.fillStyle = '#f2ead8'; g.fillRect(0, 0, w, h); g.translate(w / 2, h / 2); g.scale(1, -1); g.fillStyle = '#7a0a0a';
-      g.font = '900 58px Cap'; g.textAlign = 'center'; g.fillText("DON'T LET THEM", 0, -18); g.fillText('RING THE BELL', 0, 56);
-    })
-  }));
-  note.userData = { reflOnly: true, active: false }; note.visible = false; world.add(note); tagged.push(note);
-}
-let shoes, banners, note, danHouse, townhall, memorial, danGate, sophieGate, rowboat;
 
 // ---------- set dressing: every prop is typed in by hand (position, turn, scale), nothing on a fixed-step loop ----------
 // Sizes / pivots are the kit contracts (reports.json). House fronts are at z 9.35 (porches reach 7.8), the fence line is
@@ -388,150 +337,6 @@ function poster(lines, col = '#c0392b', w = 200, h = 280) {
     g.fillStyle = '#d9cfb8'; g.fillRect(w * 0.2, h * 0.24, w * 0.6, h * 0.42); g.fillStyle = '#6a5a48'; g.beginPath(); g.arc(w / 2, h * 0.4, w * 0.12, 0, 2 * PI); g.fill(); g.fillRect(w * 0.32, h * 0.5, w * 0.36, h * 0.16);
     g.fillStyle = '#222'; g.font = `800 ${w * 0.11}px Cap`; lines.slice(1).forEach((l, i) => g.fillText(l, w / 2, h * (0.78 + i * 0.1)));
   }) });
-}
-function dressStreet() {
-  // street lamps: irregular spacing, one old pole leaning
-  for (const [x, z, ry, rz] of [[-38.5, 1.0, 0.1, 0], [-27.0, 1.0, -0.05, 0], [-16.4, 1.1, 0.02, 0], [-9.5, 1.0, 0.12, 0], [1.2, 1.0, -0.08, 0], [12.8, 1.0, 0.04, 0],
-    [25.0, 1.0, 0.3, 0.07], [37.6, 1.0, -0.15, 0], [-22.0, 6.9, PI + 0.06, 0], [-0.7, 6.9, PI - 0.1, 0], [29.0, 6.9, PI + 0.2, 0]]) P('st_lamp_classic', x, z, ry, 1, { rz });
-  P('st_sign', -11.2, 1.5, 0.12); P('st_stopsign', -10.8, 6.95, PI - 0.08);
-  P('st_hydrant', 19.4, 1.9, 0.6); P('st_hydrant', -29.5, 6.6, 2.1);
-  // trees: behind the rows (above the roofs), by the town hall, along the lake side of the road
-  P('nt_oak', -17.8, 22, 0.4, 1.15); P('nt_pine_tall', 40.5, 20, 0.3, 1.1); P('nt_pine_tall', -38, 21.5, 2.0, 1.1);
-  P('nt_oak2', 14.4, 18.5, 1.1, 0.92); P('nt_birch', 27.4, 19.6, 1.3); P('nt_oak2', -23.9, 9.3, 2.2, 0.78);
-  P('nt_oak', -30.0, -2.0, 0.9, 0.9); P('nt_oak2', -21.5, -1.6, 2.6, 1.0); P('nt_oak', 24.5, -2.4, 4.1, 1.0); P('nt_birch', 33.0, -1.2, 0.2, 0.95);
-  // --- x -44 "the old widower": the right fence is broken off, the gate hangs open, overgrown
-  fence(-48.9, 7.62, 0, 0.7); fence(-46.1, 7.62, 0.02, 0.68, { rz: 0.07 }); gate(-44, 7.62, 1.25);
-  P('st_picket_fence', -41.4, 8.4, 0.2, 1, { sx: 0.7, rx: -PI / 2, y: 0.07 }); // lying in the grass
-  P('nt_log', -47.7, 8.7, 0.08, 0.8); P('nt_mushrooms', -46.2, 9.0, 0.7); P('nt_mushrooms', -48.9, 9.05, 2.4, 0.8);
-  P('st_trashcan', -40.4, 8.75, 0.5, 1, { rz: 0.04 });
-  P('nt_bush_round', -38.6, 8.6, 1.4, 0.75);
-  // --- x -31 "tidy family": hedges, a closed gate, flowerbed, planters on the porch
-  P('st_hedge', -33.7, 8.2, 0, 0.98); P('st_hedge', -36.7, 8.2, 0.02, 0.9); P('st_hedge', -28.3, 8.2, -0.01, 0.98); P('st_hedge', -25.7, 8.25, 0.03, 0.75);
-  gate(-31, 7.62, 0); P('st_flowerbed', -34.0, 8.95, 0, 0.8); P('st_planter', -32.9, 8.35, 0.04, 0.85, { y: 0.45 }); P('st_planter', -29.1, 8.3, -0.06, 0.85, { y: 0.45 });
-  // --- x -5 Sophie's house: the gate is open (she went through it), chalk on the sidewalk, her toys on the lawn
-  fence(-8.1, 7.62, 0, 0.7); fence(-10.9, 7.62, -0.01, 0.65); fence(-1.9, 7.62, 0, 0.7); fence(0.6, 7.62, 0.01, 0.55);
-  sophieGate = gate(-5, 7.62, 0.5);
-  decal(chalk(256, 512, (g, w, h) => { g.strokeStyle = 'rgba(255,240,250,0.85)'; g.lineWidth = 7; const b = [[0, 0], [0, 1], [-0.5, 2], [0.5, 2], [0, 3], [-0.5, 4], [0.5, 4], [0, 5]];
-    b.forEach(([x, y], i) => { g.strokeRect(w / 2 - 40 + x * 80, h - 70 - y * 64, 80, 62); g.fillStyle = ['#ff8fc8', '#8fd0ff', '#fff07a'][i % 3]; g.font = '800 40px Cap'; g.textAlign = 'center'; g.fillText(String(i + 1), w / 2 + x * 80, h - 24 - y * 64); }); }),
-    -4.4, 0.165, 6.45, 0.75, 1.5, PI / 2 + 0.05);
-  const rope = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v3(-7.3, 0.03, 8.1), v3(-6.8, 0.03, 8.6), v3(-6.1, 0.03, 8.4), v3(-5.9, 0.03, 8.9), v3(-6.5, 0.03, 9.1)]), 24, 0.025, 5), std(0xff5aa8));
-  world.add(rope); addBox(world, [0.07, 0.07, 0.22], [-7.35, 0.04, 8.0], std(0xffe066), [0, 0.6, 0]); addBox(world, [0.07, 0.07, 0.22], [-6.55, 0.04, 9.2], std(0xffe066), [0, -0.3, 0]);
-  P('st_flowerbed', -8.5, 8.9, -0.1, 0.85); P('st_bicycle', -2.3, 8.75, 1.25, 0.72, { rz: 1.45, y: 0.26, rc: { BikeRed: 0xff7ab8 } }); P('nt_bush_flower', -10.4, 8.7, 0.3, 0.7);
-  // memorial by her gate (from line 11 on) + MISSING posters around town
-  memorial = new THREE.Group(); world.add(memorial);
-  const cand = (x, z, h) => { addBox(memorial, [0.1, h, 0.1], [x, 0.16 + h / 2, z], std(0xf6efe0)); const f = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.09, 6), new THREE.MeshBasicMaterial({ color: 0xffc860 })); f.position.set(x, 0.16 + h + 0.05, z); memorial.add(f); };
-  cand(-4.15, 7.2, 0.22); cand(-3.9, 7.3, 0.15); cand(-4.4, 7.32, 0.28);
-  for (const [x, z, c] of [[-3.6, 7.25, 0xff5a7a], [-3.5, 7.1, 0xffffff], [-3.7, 7.05, 0xffd84a]]) {
-    const f = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), std(c)); f.position.set(x, 0.26, z); memorial.add(f); addBox(memorial, [0.02, 0.14, 0.02], [x, 0.2, z], std(0x3f7a3a));
-  }
-  addBox(memorial, [0.36, 0.48, 0.02], [-4.1, 1.15, 7.53], poster(['MISSING', 'SOPHIE', 'AGE 7']), [0, 0, 0.03]); // taped to the fence
-  addBox(world, [0.42, 0.58, 0.02], [-9.5, 1.75, 1.24], poster(['MISSING', 'SOPHIE', 'AGE 7']), [0, 0.1, -0.04]); // on the lamp post
-  addBox(memorial, [0.42, 0.58, 0.02], [12.8, 1.6, 1.13], poster(['MISSING', 'SOPHIE', 'CALL 555-0108']), [0, 0, 0.05]);
-  // --- x 8 Daniel's house: fence both sides, his gate, bike, mailbox, hose, ball, boots on the porch
-  fence(5.95, 7.62, 0, 0.7); fence(3.1, 7.62, 0.01, 0.68); fence(10.05, 7.62, 0, 0.7); fence(12.85, 7.62, -0.01, 0.62);
-  danGate = gate(8, 7.62, 0);
-  P('st_bicycle', 10.4, 7.95, 0.05, 1, { rz: 0.22, y: 0.04 });
-  place('m_mailbox', v3(9.6, 0.16, 7.1), PI + 0.06, 0.36);
-  P('st_trashcan', 11.9, 8.75, 0.3); P('st_flowerbed', 4.6, 8.85, 0.04, 0.82);
-  const hose = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.045, 6, 18), std(0x2f8a3a)); hose.rotation.x = -PI / 2; hose.position.set(11.0, 0.05, 8.5); world.add(hose);
-  const hose2 = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.045, 6, 18), std(0x2f8a3a)); hose2.rotation.set(-PI / 2 + 0.15, 0, 0); hose2.position.set(11.05, 0.12, 8.55); world.add(hose2);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), new THREE.MeshStandardMaterial({ roughness: 0.6, map: canvasTex(64, 32, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 32); g.fillStyle = '#111'; for (const [x, y] of [[8, 10], [30, 6], [52, 12], [20, 24], [42, 26]]) { g.beginPath(); g.arc(x, y, 5, 0, 2 * PI); g.fill(); } }) }));
-  ball.position.set(5.3, 0.13, 8.3); ball.castShadow = true; world.add(ball);
-  addBox(world, [1.2, 0.02, 0.7], [8, 0.46, 8.75], std(0x7a2424, { roughness: 1 })); // welcome mat
-  P('shoe', 9.0, 9.05, 0.4, 1.2, { y: 0.45, rc: { ShoeUpper: 0x3a6ad8 } }); P('shoe', 9.35, 8.95, -0.2, 1.2, { y: 0.45, rc: { ShoeUpper: 0x3a6ad8 }, rz: 0.15 });
-  // --- x 21 neighbour: hedge, round bush, a garden bench
-  P('st_hedge', 17.9, 8.2, 0.02); fence(23.3, 7.62, 0, 0.7); fence(26.0, 7.62, 0.02, 0.55); gate(21, 7.62, 0.12);
-  P('nt_bush_round', 24.6, 8.85, 0.8, 0.6); P('nt_bush_flower', 18.4, 9.0, 1.1, 0.55);
-  // --- x 34 "the handyman": crates, a ladder against the porch, planter, no gate
-  P('st_crates', 37.6, 8.6, 0.2, 0.62); P('st_crates', 36.4, 8.75, -0.15, 0.45); P('st_planter', 31.2, 8.35, 0.1, 0.85, { y: 0.45 }); P('nt_bush_round', 28.6, 8.4, 2.0, 0.6);
-  const lad = new THREE.Group(); const lw = std(0xb08a58); addBox(lad, [0.08, 3.6, 0.08], [-0.3, 1.8, 0], lw); addBox(lad, [0.08, 3.6, 0.08], [0.3, 1.8, 0], lw);
-  for (let i = 0; i < 9; i++) addBox(lad, [0.6, 0.05, 0.06], [0, 0.35 + i * 0.38, 0], lw);
-  lad.position.set(32.6, 0, 8.25); lad.rotation.set(0.24, 0.1, 0); world.add(lad);
-  fence(41.6, 7.62, 0.01, 0.6);
-  // --- x 47: hedge, flowers, trash
-  P('st_hedge', 44.0, 8.2, 0); P('nt_bush_flower', 49.9, 8.7, 2.2, 0.7); P('st_trashcan', 50.6, 8.8, -0.4);
-  // sidewalk clutter
-  P('st_bench_park', -6.8, 6.6, PI); P('st_trashcan', -8.4, 6.9, 0.3);
-  addBox(world, [0.14, 0.03, 0.18], [14.2, 0.175, 6.5], std(0xb02a2a), [0, 0.7, 0]); // a lost glove
-  // grass tufts in clumps (lawns, fence feet, lake path)
-  inst('nt_grass_tuft', [[-45.4, 8.0, 0.3, 1.2], [-45.0, 8.2, 2.1, 0.9], [-43.1, 9.0, 1.0, 1.3], [-42.6, 8.9, 4.0, 1.1], [-42.0, 8.0, 0.4, 0.9], [-49.6, 8.0, 3.3, 1.4], [-49.1, 8.3, 5.1, 1.0],
-    [-6.9, 8.0, 0.2, 0.8], [-3.1, 7.9, 1.3, 0.7], [2.3, 7.95, 4.4, 0.8], [6.9, 8.0, 0.6, 0.6], [13.2, 8.0, 2.2, 0.8], [19.6, 7.95, 0.9, 0.7], [27.4, 8.0, 3.7, 0.9], [39.8, 8.1, 1.2, 1.0], [45.6, 8.0, 5.0, 0.8],
-    [-3.3, -3.6, 0.5, 1.0], [-1.6, -3.9, 2.6, 0.9], [-2.9, -4.5, 4.4, 1.2], [-7.9, -3.0, 1.1, 0.9], [-13.0, -4.2, 0.2, 1.1], [-12.5, -4.6, 3.0, 0.8], [-16.2, -4.8, 1.7, 1.0],
-    [4.8, -4.9, 2.0, 1.0], [5.3, -5.2, 0.4, 0.8], [7.5, -4.4, 3.9, 1.1], [10.5, -5.3, 1.3, 1.0], [11.3, -5.9, 4.8, 0.8], [15.1, -6.4, 2.4, 1.2], [16.0, -5.9, 0.7, 0.9],
-    [-19.8, -5.8, 2.9, 1.1], [-21.4, -4.9, 0.8, 1.0], [-23.2, -6.6, 5.5, 1.2], [19.4, -7.1, 1.6, 1.0], [21.6, -6.2, 3.4, 1.1], [0.8, -4.1, 0.1, 0.7]]);
-}
-function dressSquare() { // town hall square: cobbles, benches, notice board, bells waiting to be handed out, pigeons
-  const cob = tex('../textures/cobble_col.jpg', 13 / 2.5, 3.2 / 2.5);
-  const sq = new THREE.Mesh(new THREE.PlaneGeometry(13, 3.2), new THREE.MeshStandardMaterial({ map: cob, roughness: 0.95, color: 0xd8cfc0 }));
-  sq.rotation.x = -PI / 2; sq.position.set(-17.6, 0.012, 9.0); sq.receiveShadow = true; world.add(sq);
-  const sq2 = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.6), new THREE.MeshStandardMaterial({ map: tex('../textures/cobble_col.jpg', 3.6 / 2.5, 1.6 / 2.5), roughness: 0.95, color: 0xd8cfc0 }));
-  sq2.rotation.set(-PI / 2, 0, 0.18); sq2.position.set(-23.4, 0.011, 8.4); sq2.receiveShadow = true; world.add(sq2); // ragged west edge
-  P('st_postbox', -13.4, 8.0, -0.2); P('st_bench_park', -21.6, 8.2, 0.3); P('st_bench_park', -12.3, 9.15, -0.5);
-  P('st_flowerbed', -20.9, 9.5, 0, 0.8); P('st_flowerbed', -13.3, 9.75, 0.08, 0.75);
-  P('st_planter', -19.9, 9.95, 0.03, 0.8); P('st_planter', -14.2, 10.05, -0.05, 0.8);
-  P('st_lamp_classic', -23.0, 6.2, 0.4);
-  // notice board on two posts: CURFEW 8 PM (+ the MISSING posters on the corkboard itself)
-  const nb = new THREE.Group(); nb.position.set(-11.7, 0, 8.3); nb.rotation.y = -0.3; world.add(nb);
-  addBox(nb, [0.12, 2.3, 0.12], [-0.85, 1.15, -0.05], std(0x5a3d22)); addBox(nb, [0.12, 2.3, 0.12], [0.85, 1.15, -0.05], std(0x5a3d22));
-  place('in_corkboard', v3(0, 1.55, 0), 0, 1, null, { parent: nb });
-  addBox(nb, [0.6, 0.38, 0.01], [-0.48, 2.0, 0.1], poster(['CURFEW', '8 PM', 'BY ORDER'], '#1a3a6a', 240, 150), [0, 0, -0.04]);
-  // bell distribution (line 12): a crate of hand bells by the steps
-  P('st_crates', -15.3, 8.75, 0.1, 0.5);
-  for (const [x, z, ry] of [[-15.55, 8.8, 0.3], [-15.1, 8.7, 1.2], [-15.35, 8.55, 2.0]]) place('handbell', v3(x, 0.8, z), ry, 0.32);
-  // pigeons on the cobbles
-  const pg = std(0x8a8c94), pk = std(0xe0a040);
-  for (const [x, z, ry] of [[-16.2, 8.6, 0.4], [-17.9, 8.2, 2.2], [-15.6, 7.95, -0.8], [-18.6, 8.95, 1.1], [-16.9, 7.8, 3.0]]) {
-    const b = new THREE.Group(); b.position.set(x, 0.01, z); b.rotation.y = ry; world.add(b);
-    addBox(b, [0.14, 0.13, 0.26], [0, 0.12, 0], pg); addBox(b, [0.1, 0.1, 0.1], [0, 0.23, 0.12], pg); addBox(b, [0.03, 0.03, 0.06], [0, 0.22, 0.2], pk);
-    addBox(b, [0.12, 0.03, 0.12], [0, 0.12, -0.17], std(0x6a6c74), [0.3, 0, 0]);
-  }
-}
-function dressShore() { // dock, bridge abutments, the lake path; Sophie's shoes
-  // dock.glb: deck top 0.45, ladder end on the lake side. It runs out into the water: its root is on the grass at
-  // z -6.6, the lake starts at z -12.2 at x 13, the ladder end is at z -13.8.
-  place('dock', v3(13, 0, -10.2), 0, 1, null, { shadow: true });
-  P('fs_bell_post', 14.6, -6.5, -PI / 2 + 0.08); P('fs_lifebuoy_post', 15.1, -9.0, -0.35);
-  P('st_crates', 13.5, -8.0, 0.3, 0.32, { y: 0.45 }); // tackle box
-  rowboat = P('fs_rowboat', 10.95, -13.6, PI / 2 - 0.25, 1, { y: 0.0 });
-  const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v3(11.5, 0.45, -12.0), v3(11.7, 0.15, -11.7), v3(12.1, 0.5, -10.8)]), 12, 0.02, 4), std(0xc8b48a)); world.add(line);
-  inst('nt_reeds', [[-8.3, -7.4, 0.4, 1.0], [-7.6, -7.0, 2.2, 0.8], [-3.9, -6.9, 2.0, 1.1], [-4.6, -6.6, 0.9, 0.8], [6.4, -7.6, 1.4, 0.9], [7.1, -8.0, 3.0, 1.1],
-    [-12.8, -9.6, 0.6, 1.0], [-13.5, -9.0, 2.7, 0.9], [16.4, -11.2, 1.9, 1.0], [15.9, -10.7, 4.1, 0.8], [11.8, -10.3, 0.2, 0.9]], { shadow: true });
-  // shore path
-  P('fs_warning_sign', -2.5, -4.0, 0.06, 1, { shadow: true });
-  P('st_bench_park', -11.6, -3.6, PI - 0.1); P('st_trashcan', -9.6, -3.4, 0.4);
-  const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1, map: canvasTex(128, 96, (g) => { g.fillStyle = '#ece6d6'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#333'; g.font = '900 16px Cap'; g.fillText('LAKE GAZETTE', 6, 18); for (let i = 0; i < 7; i++) g.fillRect(6, 28 + i * 9, 50 + (i * 37) % 60, 3); }) }));
-  paper.rotation.set(-PI / 2, 0, 0.5); paper.position.set(-11.0, 0.02, -2.9); world.add(paper); // dropped newspaper
-  P('nt_log', -15.4, -5.4, 0.3, 0.9); P('nt_mushrooms', -14.6, -5.0, 1.0, 0.7);
-  P('nt_rocks_shore', 8.4, -8.4, 1.1, 0.8); P('nt_rocks_shore', -13.0, -10.6, 0.4, 0.9);
-  P('nt_birch', -24.5, -6.0, 0.7); P('nt_birch', 20.2, -8.5, 2.4, 0.9);
-  // far shore: birches and oaks breaking up the pine ring; lily pads well away from the story reflections
-  P('nt_birch', -14, -41, 1.0); P('nt_birch', 12, -42, 2.2, 1.1); P('nt_birch', 22, -30, 0.5, 0.95); P('nt_oak2', -24, -34, 0.3, 0.95); P('nt_oak2', 4, -43, 1.8, 1.1);
-  for (const [x, z, ry] of [[-9, -34, 0.4], [9.5, -32, 2.1]]) { const lp = P('nt_lilypads', x, z, ry, 1, { y: 0.03 }); lp.userData = { noRefl: true }; tagged.push(lp); }
-  // Sophie's pink shoes at the waterline (line 11)
-  shoes = new THREE.Group(); world.add(shoes);
-  place('shoe', v3(2.6, 0.03, -6.4), 0.3, 1.05, null, { parent: shoes });
-  place('shoe', v3(3.12, 0.11, -6.25), -1.9, 1.05, null, { parent: shoes, rz: 1.4 });
-}
-function buildFestival() { // everything here is only visible in the festival shots (banners.visible)
-  banners = new THREE.Group(); world.add(banners);
-  const F = (n, x, z, ry, s = 1, o = {}) => P(n, x, z, ry, s, { parent: banners, ...o });
-  F('fs_banner_pole', -3.6, 0.3, 0.05); F('fs_banner_pole', 3.4, 0.5, PI - 0.08); F('fs_banner_pole', -8.2, -5.6, 0.4, 0.9);
-  // lantern strings between the poles / lamp heads (endpoints at local y 4, x = +-5 * sx); they sag by different amounts
-  F('fs_lantern_string', -0.1, 0.4, 0.03, 1, { sx: 0.7, y: 0.65 });
-  F('fs_lantern_string', -12.95, 1.05, 0.02, 1, { sx: 0.69, y: 0.15 });
-  F('fs_lantern_string', 7.0, 1.0, -0.01, 1, { sx: 1.16, y: 0.1 });
-  F('fs_lantern_string', -8.85, -2.3, 1.376, 1, { sx: 0.67, y: 0.2 });
-  // stalls (the counter faces the town); crates and a trash can beside each, never the same count
-  F('fs_stall', -12.4, -2.0, 0.06); F('fs_stall', -16.6, -2.7, 0.22); F('fs_stall', 10.4, -2.5, -0.12);
-  F('st_crates', -10.3, -2.5, 0.2, 0.5); F('st_trashcan', -14.4, -1.5, 0.6); F('st_crates', -18.6, -2.2, -0.3, 0.45); F('st_crates', -18.9, -3.2, 0.9, 0.4);
-  F('st_crates', 12.5, -3.3, 0.5, 0.45); F('st_trashcan', 8.5, -1.9, -0.2);
-  F('fs_picnic_table', -19.0, -4.8, 0.25); F('fs_picnic_table', 18.4, -3.0, -0.6);
-  // tiki torches along the shore path, leaning a little, not evenly spaced
-  for (const [x, z, rz, rx] of [[-13.5, -4.6, 0.05, 0], [-9.1, -4.9, -0.06, 0.03], [-4.6, -5.2, 0.04, -0.05], [4.4, -5.0, -0.08, 0.02], [9.6, -4.7, 0.03, 0.06], [11.8, -5.5, -0.05, 0], [14.3, -5.6, 0.06, -0.03]]) F('fs_torch', x, z, rz * 7, 1, { rz, rx });
-  // a low stage at the dock root with bunting
-  addBox(banners, [3, 0.44, 2], [13, 0.22, -5.4], new THREE.MeshStandardMaterial({ map: planks(0x8a6a44, 5), roughness: 0.8 }));
-  for (let i = 0; i < 9; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 3), std([0xe23b3b, 0xffd23f, 0x3b8de2, 0xffffff][(i * 3) % 4], { side: THREE.DoubleSide })); f.rotation.z = PI; f.position.set(11.6 + i * 0.35, 1.85 - Math.sin(i / 8 * PI) * 0.25, -4.45); banners.add(f); }
-  const lan = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffb060, emissive: 0xff9a40, emissiveIntensity: 1.4 })); lan.position.set(-3.55, 1.95, -3.82); banners.add(lan); // someone hung a lantern on the warning sign
 }
 
 // ---------- the lake: rippled reflective water, foam line, wet sand, reeds, rocks, lily pads ----------
@@ -625,83 +430,17 @@ function makeWater() {
   w.material.fog = true; w.name = 'water'; return w;
 }
 function waterLook(name, L) { // called from look(): tint, palette, light for glints, and the clock
-  const u = water.material.uniforms, P = WATER_LOOKS[name] || WATER_LOOKS.day;
+  if (!water) return; const u = water.material.uniforms, P = WATER_LOOKS[name] || WATER_LOOKS.day;
   u.color.value.set(L.water); u.uDeep.value.set(P.deep); u.uShallow.value.set(P.shallow); u.uFoam.value.set(P.foam);
   u.uGlint.value = P.glint; u.uFmin.value = P.fmin; u.uFmax.value = P.fmax; u.uTime.value = curT;
   if (L.night) { u.uLightDir.value.copy(moon.position).normalize(); u.uLightCol.value.set(0xdfe8ff); }
   else { u.uLightDir.value.copy(L.sun[2]).normalize(); u.uLightCol.value.set(L.sun[0]); }
 }
 // sand ring: wet and dark at the waterline, dry further up, ragged outer edge
-function makeShore() {
-  const geo = new THREE.RingGeometry(LR - 0.2, LR + 1.8, 160, 6), pos = geo.attributes.position, cols = [];
-  const wet = new THREE.Color(0x8c7652), damp = new THREE.Color(0xb8a272), dry = new THREE.Color(0xe0cf98), c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), a = Math.atan2(y, x); let r = Math.hypot(x, y);
-    if (r > LR + 1.7) { r += 0.45 * Math.sin(a * 23) + 0.3 * Math.sin(a * 57 + 1.3) - 0.2; pos.setXY(i, Math.cos(a) * r, Math.sin(a) * r); }
-    const k = r - LR; // 0 at the waterline
-    if (k < 0.75) c.copy(wet).lerp(damp, clamp((k - 0.35) / 0.4)); else c.copy(damp).lerp(dry, clamp((k - 0.75) / 0.6));
-    cols.push(c.r, c.g, c.b);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
-  m.rotation.x = -PI / 2; m.position.set(LAKE.x, 0.015, LAKE.z); m.receiveShadow = true; return m;
-}
-// reeds + cattails, rocks and lily pads, kept off the town shore (where the story happens)
-function buildShoreDressing() {
-  const r = rng(41), M = new THREE.Matrix4(), Qt = new THREE.Quaternion(), E = new THREE.Euler(), one = v3(1, 1, 1), c = new THREE.Color();
-  const offTown = a => Math.sin(a) < 0.15; // z = LAKE.z + sin(a) * R: positive sin is the town side
-  const reedGeo = new THREE.CylinderGeometry(0.012, 0.04, 1, 4, 1).translate(0, 0.5, 0);
-  const reeds = new THREE.InstancedMesh(reedGeo, std(0xffffff, { roughness: 0.8, flatShading: true }), 420);
-  const tails = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.24, 6), std(0x5a3a1e, { roughness: 0.9 }), 160);
-  let nr = 0, nt = 0;
-  for (let k = 0; k < 30 && nr < 400; k++) {
-    let a; do a = r() * PI * 2; while (!offTown(a));
-    const rr = LR + 0.1 + (r() - 0.5) * 1.0, cx = LAKE.x + Math.cos(a) * rr, cz = LAKE.z + Math.sin(a) * rr, n = 9 + Math.floor(r() * 9);
-    for (let j = 0; j < n && nr < 420; j++) {
-      const p = v3(cx + (r() - 0.5) * 1.3, 0, cz + (r() - 0.5) * 1.3), h = 0.7 + r() * 1.0;
-      E.set((r() - 0.5) * 0.35, r() * PI, (r() - 0.5) * 0.35); Qt.setFromEuler(E);
-      M.compose(p, Qt, v3(1, h, 1)); reeds.setMatrixAt(nr, M);
-      reeds.setColorAt(nr, c.set(r() < 0.25 ? 0xa89a52 : 0x4f8a3a).offsetHSL((r() - 0.5) * 0.04, 0, (r() - 0.5) * 0.08)); nr++;
-      if (r() < 0.35 && nt < 160) { const top = v3(0, h * 0.92, 0).applyQuaternion(Qt).add(p); M.compose(top, Qt, one); tails.setMatrixAt(nt++, M); }
-    }
-  }
-  reeds.count = nr; tails.count = nt; reeds.castShadow = tails.castShadow = true; world.add(reeds, tails);
-  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.5, 0), std(0xffffff, { roughness: 0.95, flatShading: true }), 60);
-  let nk = 0;
-  for (let k = 0; k < 16; k++) {
-    let a; do a = r() * PI * 2; while (!offTown(a));
-    const rr = LR + 0.3 + (r() - 0.5) * 0.8;
-    for (let j = 0; j < 2 + Math.floor(r() * 3); j++) {
-      const s = 0.35 + r() * 0.6, p = v3(LAKE.x + Math.cos(a) * rr + (r() - 0.5) * 1.2, s * 0.12, LAKE.z + Math.sin(a) * rr + (r() - 0.5) * 1.2);
-      E.set(r() * 3, r() * 3, r() * 3); Qt.setFromEuler(E); M.compose(p, Qt, v3(s * 1.2, s * 0.6, s)); rocks.setMatrixAt(nk, M);
-      rocks.setColorAt(nk++, c.set(0x8e8a82).offsetHSL(0, 0, (r() - 0.5) * 0.14));
-    }
-  }
-  rocks.count = nk; rocks.castShadow = rocks.receiveShadow = true; world.add(rocks);
-  // lily pads on the far side only (never over the reflections the story shows)
-  const padGeo = new THREE.CircleGeometry(0.5, 14, 0.35, 2 * PI - 0.55).rotateX(-PI / 2);
-  const pads = new THREE.InstancedMesh(padGeo, std(0xffffff, { roughness: 0.6, side: THREE.DoubleSide }), 40);
-  const flowers = new THREE.InstancedMesh(new THREE.ConeGeometry(0.13, 0.16, 6), std(0xf06aa8, { roughness: 0.7 }), 12);
-  let np = 0, nf = 0;
-  for (const [a0, d0] of [[-PI * 0.62, 3.2], [-PI * 0.3, 2.4], [-PI * 0.08, 2.6], [-PI * 0.86, 2.2]]) {
-    for (let j = 0; j < 9; j++) {
-      const a = a0 + (r() - 0.5) * 0.35, d = LR - d0 + (r() - 0.5) * 2.2, s = 0.6 + r() * 0.7;
-      const p = v3(LAKE.x + Math.cos(a) * d, 0.045, LAKE.z + Math.sin(a) * d);
-      Qt.setFromAxisAngle(v3(0, 1, 0), r() * PI * 2); M.compose(p, Qt, v3(s, 1, s)); pads.setMatrixAt(np, M);
-      pads.setColorAt(np++, c.set(0x3f8f3a).offsetHSL((r() - 0.5) * 0.05, 0, (r() - 0.5) * 0.1));
-      if (r() < 0.3 && nf < 12) { M.compose(p.clone().setY(0.12), Qt, one); flowers.setMatrixAt(nf++, M); }
-    }
-  }
-  pads.count = np; flowers.count = nf; pads.receiveShadow = true; world.add(pads, flowers);
-  for (const o of [pads, flowers]) { o.userData = { noRefl: true }; tagged.push(o); } // they float on the mirror: no mirrored copy
-}
 
-// ---------- interiors (far away from the town) ----------
-const BED = v3(300, 0, 0), HALL = v3(340, 0, 0), OFF = v3(380, 0, 0);
-let porchLight, curtainL, curtainR, hallCurtL, hallCurtR, frontDoor, handbell, mirror, mirrorWet, photo1Mat, photo2Mat, calendar, bellTower;
 function room(o, wallCol, floorCol, wx) {
   const g = new THREE.Group(); g.position.copy(o); world.add(g);
-  addBox(g, [12, 0.2, 10], [0, -0.1, 0], new THREE.MeshStandardMaterial({ map: planks(floorCol, floorCol % 97), roughness: 0.7 }));
+  addBox(g, [12, 0.2, 10], [0, -0.092, 0], new THREE.MeshStandardMaterial({ map: planks(floorCol, floorCol % 97), roughness: 0.7 })); // 8 mm above the town ground: no z-fight (grass through the floor)
   const ww = 2.4, wy0 = 1.4, wy1 = 3.6;
   if (wx === undefined) addBox(g, [12, 6, 0.3], [0, 3, -4.6], std(wallCol));
   else {
@@ -727,100 +466,6 @@ function outsideBackdrop(g, x) { // night garden seen through a window
   I('st_lamp_classic', x + 4.4, -12.4, 0.3); I('nt_oak', x - 4.8, -13.5, 0.7, 0.85); I('nt_pine_tall', x + 7.5, -14.5, 1.2, 0.8);
   I('nt_bush_round', x - 1.2, -10.5, 0.4, 0.7); I('st_trashcan', x + 2.9, -10.6, 0.5, 1, { rz: 0.03 }); I('nt_grass_tuft', x + 0.6, -9.4, 1.1, 1.2);
 }
-function buildInteriors() {
-  // room-local helper: I(group, name, x, y, z, ry, s, opts)
-  const I = (g, n, x, y, z, ry = 0, s = 1, o = {}) => place(n, v3(x, y, z), ry, s, o.rc || null, { parent: g, ...o });
-  // ---------- bedroom: a kid's room, lived in ----------
-  const b = room(BED, 0x8fb2d6, 0x9a6b42, 1.5);
-  windowIn(b, 1.5); outsideBackdrop(b, 1.5);
-  I(b, 'bed', -3.4, 0, -2.4, 0, 1, { rc: { Blanket: 0x2f6fde } });
-  I(b, 'nightstand', -1.5, 0, -4.02, 0.03); I(b, 'in_lamp_table', -1.62, 1.0, -4.12, 0.4);
-  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.18, 10), new THREE.MeshStandardMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.55, roughness: 0.1 }));
-  glass.position.set(-1.15, 1.09, -3.85); b.add(glass);
-  const clk = addBox(b, [0.22, 0.2, 0.1], [-1.25, 1.1, -4.2], std(0xd23a3a), [0, -0.35, 0]);
-  addBox(clk, [0.15, 0.13, 0.01], [0, 0.0, 0.055], new THREE.MeshBasicMaterial({ map: canvasTex(64, 48, (g) => { g.fillStyle = '#101010'; g.fillRect(0, 0, 64, 48); g.fillStyle = '#ff4030'; g.font = '700 22px Cap'; g.fillText('8:00', 6, 32); }) }));
-  I(b, 'in_toy_box', -4.6, 0, 1.4, PI / 2 + 0.1);
-  for (const [x, z, ry, c] of [[-3.5, 2.2, 0.5, 0xe23b3b], [-3.2, 2.45, 1.3, 0x3b8de2]]) addBox(b, [0.22, 0.22, 0.22], [x, 0.11, z], std(c), [0, ry, 0]);
-  I(b, 'in_poster', -5.44, 3.1, -0.6, PI / 2); I(b, 'in_poster', -5.44, 3.4, 1.4, PI / 2, 0.8, { rz: 0.04 });
-  const ward = I(b, 'in_wardrobe', 4.7, 0, -3.4, -PI / 2); const dr = ward.getObjectByName('Door_R'); if (dr) dr.rotation.y += 0.25;
-  addBox(b, [0.1, 2.9, 1.9], [5.42, 2.4, 1.2], std(0x4a3020)); // mirror frame
-  addBox(b, [0.06, 0.32, 0.14], [5.3, 3.72, 2.08], std(0xf4f4f4), [0, 0, 0.3]); // a sock hanging off the frame corner
-  I(b, 'in_rug', 0.6, 0, 0.4, 0.12); I(b, 'in_bookshelf_full', -5.12, 0, 3.4, PI / 2); I(b, 'in_lamp_floor', 4.6, 0, 3.8, 0.6);
-  place('m_clock', v3(BED.x - 3.4, 4.4, -4.42), -PI / 2, 0.36);
-  curtainL = I(b, 'curtain', 0.8, 2.5, -4.3, 0, 1, { rc: { Curtain: 0x3f5fa0 } });
-  curtainR = I(b, 'curtain', 2.2, 2.5, -4.3, PI, 1, { rc: { Curtain: 0x3f5fa0 } });
-  // clutter: backpack by the bed, a kicked-off sneaker, a t-shirt on the rug, a comic on the duvet
-  const bp = new THREE.Group(); bp.position.set(-1.65, 0, 0.15); bp.rotation.y = 0.7; b.add(bp);
-  addBox(bp, [0.6, 0.72, 0.32], [0, 0.36, 0], std(0xd04a2a)); addBox(bp, [0.46, 0.3, 0.1], [0, 0.26, 0.2], std(0xb03a20)); addBox(bp, [0.07, 0.5, 0.05], [-0.18, 0.45, -0.18], std(0x222222)); addBox(bp, [0.07, 0.5, 0.05], [0.18, 0.45, -0.18], std(0x222222));
-  I(b, 'shoe', 0.4, 0, 1.6, 2.3, 1.2, { rc: { ShoeUpper: 0x3a6ad8 } }); I(b, 'shoe', -0.9, 0, -0.2, 0.9, 1.2, { rc: { ShoeUpper: 0x3a6ad8 }, rz: 1.5, y: 0.13 });
-  decal(new THREE.MeshStandardMaterial({ color: 0x2a9a5a, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }), 1.4, 0.03, 1.1, 0.9, 0.7, 0.6, b);
-  addBox(b, [0.42, 0.02, 0.58], [-2.75, 1.05, -0.9], new THREE.MeshStandardMaterial({ roughness: 0.8, map: canvasTex(64, 88, (g) => { g.fillStyle = '#ffd23f'; g.fillRect(0, 0, 64, 88); g.fillStyle = '#e23b3b'; g.font = '900 16px Cap'; g.fillText('SPACE', 6, 18); g.fillStyle = '#3b8de2'; g.beginPath(); g.arc(32, 52, 18, 0, 2 * PI); g.fill(); }) }), [0, 0.4, 0]);
-  mirror = new Reflector(new THREE.PlaneGeometry(1.6, 2.6), { textureWidth: 512, textureHeight: 832, color: 0xb8c4cc, clipBias: 0.003 });
-  mirror.position.set(BED.x + 5.36, 2.4, 1.2); mirror.rotation.y = -PI / 2; world.add(mirror); hookReflector(mirror);
-  mirrorWet = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.6), new THREE.MeshStandardMaterial({
-    transparent: true, roughness: 0.05, metalness: 0.2, map: canvasTex(256, 416, (g, w, h) => {
-      const r = rng(11); g.fillStyle = 'rgba(40,90,140,0.25)'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 26; i++) { const x = r() * w, l = 40 + r() * 300; g.fillStyle = 'rgba(150,200,255,0.55)'; g.fillRect(x, 0, 4 + r() * 6, l); g.beginPath(); g.arc(x + 4, l, 7, 0, 2 * PI); g.fill(); }
-    })
-  }));
-  mirrorWet.position.set(BED.x + 5.33, 2.4, 1.2); mirrorWet.rotation.y = -PI / 2; world.add(mirrorWet);
-  // ---------- hallway with the front door ----------
-  const h = room(HALL, 0xd9c7a6, 0x7a5534, 2.2);
-  frontDoor = new THREE.Group(); frontDoor.position.set(-1, 1.4, -4.4); h.add(frontDoor);
-  I(frontDoor, 'door', 0, 0, 0, PI, 1, { rc: { Door: 0x8a5a3a } }); // KnobBack faces the room
-  windowIn(h, 2.2);
-  hallCurtL = I(h, 'curtain', 1.5, 2.5, -4.25, 0, 1, { rc: { Curtain: 0x8a2b2b } });
-  hallCurtR = I(h, 'curtain', 2.9, 2.5, -4.25, PI, 1, { rc: { Curtain: 0x8a2b2b } });
-  addBox(h, [1.2, 1.0, 0.8], [-4.2, 0.5, -3.6], std(0x6b4a2b)); // side table (the hand bell lives here)
-  handbell = place('handbell', v3(HALL.x - 4.05, 1.0, -3.5), 0.3, 0.5);
-  I(h, 'in_lamp_table', -4.55, 1.0, -3.82, 0.2, 0.85);
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.08, 0.06, 12), std(0x8a6a4a)); bowl.position.set(-3.78, 1.03, -3.92); h.add(bowl);
-  addBox(h, [0.06, 0.02, 0.16], [-3.76, 1.07, -3.92], std(0xd8b040, { metalness: 0.8, roughness: 0.3 }), [0, 0.7, 0]); // keys
-  addBox(h, [0.36, 0.03, 0.28], [-4.62, 1.015, -3.42], std(0x3a2414), [0, -0.25, 0]); // family photo, face down
-  I(h, 'in_shoe_rack', -2.6, 0, -4.05, 0.02); I(h, 'in_coat_rack', 0.4, 0, -3.9, 0.3);
-  I(h, 'in_rug', -0.8, 0, -1.2, PI / 2 + 0.05, 0.9); I(h, 'in_plant_pot', 4.6, 0, -3.8, 1.1);
-  I(h, 'in_ceiling_lamp', 0, 5.85, -1, 0);
-  for (let i = 0; i < 8; i++) addBox(h, [2, 0.35, 0.7], [-4.4, 0.18 + i * 0.35, 1 + i * 0.6 - 4.2 + 3.5], std(0x8a6a4a));
-  for (let i = 0; i < 8; i++) { const top = 0.35 + i * 0.35; addBox(h, [0.1, top, 0.6], [-3.42, top / 2, 0.3 + i * 0.6], std(0xcbb894)); } // closed panel under the stairs
-  I(h, 'door', -3.35, 0.85, 3.2, PI / 2, 0.6, { rc: { Door: 0x6a4a30 } }); // cupboard under the stairs
-  for (const [y, z, rz, c] of [[2.6, 0.9, 0.0, 0x7a8aa0], [3.3, 2.3, -0.06, 0xa07a5a], [4.0, 3.6, 0.02, 0x8aa07a]]) { // family photos up the stair wall, one crooked
-    addBox(h, [0.06, 0.62, 0.5], [-5.42, y, z], std(0x3a2414), [rz, 0, 0]); addBox(h, [0.02, 0.48, 0.36], [-5.38, y, z], std(c), [rz, 0, 0]);
-  }
-  place('m_clock', v3(HALL.x + 3.5, 4.2, -4.42), -PI / 2, 0.34);
-  // the porch outside the hall window (Sophie stands here)
-  const p = new THREE.Group(); p.position.copy(HALL); world.add(p);
-  addBox(p, [44, 0.2, 30.5], [0, -0.1, -20.25], new THREE.MeshStandardMaterial({ map: tex('../textures/grass_col.jpg', 6, 4), color: 0x6f8f58, roughness: 1 }));
-  addBox(p, [6, 0.3, 3], [0.5, 0.05, -6.3], new THREE.MeshStandardMaterial({ map: planks(0x6a4e36, 9), roughness: 0.85 })); // porch boards
-  // the front garden and the street beyond it under the real night sky (no flat wall): typed in by hand
-  const Pp = (n, px, pz, ry, sc = 1, o = {}) => place(n, v3(px, o.y ?? 0, pz), ry, sc, o.rc || null, { parent: p, ...o });
-  Pp('st_picket_fence', -1.3, -9.2, 0.03, 1, { sx: 0.75 }); Pp('st_picket_fence', 5.6, -9.25, -0.02, 1, { sx: 0.7 }); Pp('st_gate', 2.2, -9.2, 0.02);
-  Pp('st_lamp_classic', 5.2, -11.8, 0.2); Pp('nt_oak', -3.6, -12.8, 1.1, 0.9); Pp('nt_bush_flower', 0.0, -8.6, 0.6, 0.7); Pp('nt_bush_round', 4.4, -8.5, 1.9, 0.65);
-  Pp('m_mailbox', 3.4, -9.9, 0.1, 0.36); Pp('st_hedge', -5.0, -9.6, 0.05, 0.8);
-  porchLight = new THREE.PointLight(0x9ab4ff, 0, 9, 1.2); porchLight.position.set(HALL.x + 2.2, 3.5, -5.2); world.add(porchLight);
-  // ---------- mayor's office ----------
-  const o = room(OFF, 0xc9b48a, 0x6b4a2b);
-  addBox(o, [12, 6, 0.3], [0, 3, 4.75], std(0xc9b48a)); // the door wall (reverse shots look this way): no open side
-  I(o, 'door', -2.6, 1.4, 4.55, 0, 1, { rc: { Door: 0x5a3a24 } });
-  addBox(o, [1.0, 0.7, 0.05], [2.2, 3.0, 4.58], std(0x3a2414)); addBox(o, [0.86, 0.56, 0.02], [2.2, 3.0, 4.55], std(0x6a7a5a)); // a dull landscape print
-  I(o, 'desk', 0, 0, -2.2, 0); I(o, 'chair', 0.95, 0, -3.75, 0.55); // pushed back: he stands to talk
-  I(o, 'in_bookshelf_full', -4.85, 0, -4.15, 0); place('m_clock', v3(OFF.x, 4.6, -4.4), -PI / 2, 0.45);
-  I(o, 'in_file_cabinet', 5.05, 0, -2.6, -PI / 2); I(o, 'in_corkboard', 5.44, 3.0, 0.8, -PI / 2);
-  I(o, 'in_lamp_floor', -4.6, 0, -0.8, 1.9); I(o, 'in_plant_pot', 4.9, 0, -4.0, 0.4); I(o, 'in_rug', 0, 0, 0.6, 0.02, 1.15);
-  I(o, 'in_coat_rack', -4.9, 0, 3.6, -0.4);
-  const f1 = place('frame', v3(OFF.x - 2.2, 3.0, -4.38), 0, 1.25, null, { rz: 0.03 }), f2 = place('frame', v3(OFF.x + 2.2, 3.0, -4.38), 0, 1.25);
-  f1.traverse(n => { if (n.isMesh && n.material.name === 'Photo') { photo1Mat = n.material = new THREE.MeshBasicMaterial(); } });
-  f2.traverse(n => { if (n.isMesh && n.material.name === 'Photo') { photo2Mat = n.material = new THREE.MeshBasicMaterial(); } });
-  calendar = addBox(o, [1.4, 1.8, 0.05], [4.2, 2.8, -4.42], new THREE.MeshBasicMaterial({
-    map: canvasTex(280, 360, (g, w, hh) => {
-      g.fillStyle = '#fbfaf5'; g.fillRect(0, 0, w, hh); g.fillStyle = '#c0392b'; g.fillRect(0, 0, w, 60);
-      g.fillStyle = '#fff'; g.font = '900 34px Cap'; g.textAlign = 'center'; g.fillText('OCTOBER', w / 2, 44);
-      g.fillStyle = '#333'; g.font = '700 20px Cap';
-      for (let i = 0; i < 31; i++) g.fillText(String(i + 1), 26 + (i % 7) * 38, 100 + Math.floor(i / 7) * 52);
-      g.strokeStyle = '#d00'; g.lineWidth = 5; g.beginPath(); g.arc(26 + 3 * 38, 100 + 3 * 52 - 7, 22, 0, 2 * PI); g.stroke();
-      g.fillStyle = '#d00'; g.font = '900 22px Cap'; g.fillText('LAKE FESTIVAL', w / 2, 345);
-    })
-  }));
-}
 
 // reflections: objects tagged reflOnly appear only in mirrors/water, noRefl never do
 const tagged = [];
@@ -833,6 +478,7 @@ function hookReflector(r) {
     tagged.forEach((o, i) => o.visible = saved[i]);
   };
 }
+
 
 // ---------- characters ----------
 const CH = {}; const allChars = [];
@@ -1074,7 +720,7 @@ function pose(ch, p) {
     rot(B, 'Head', 0, Math.max(-1.1, Math.min(1.1, y)), 0);
   }
   if (p.look) { // nervous look-around: head sweeps side to side, the body follows a little
-    const l = p.look === true ? 1 : p.look, a = Math.sin(t * 1.5 + ch.ph * 6) * 0.85 * l;
+    const l = p.look === true ? 1 : p.look, a = Math.sin(t * 1.5 + (p.lookPh ?? ch.ph) * 6) * 0.85 * l * (p.lookSgn || 1);
     rot(B, 'Head', 0.05 * l, a, 0); rot(B, 'Torso', 0, a * 0.25, 0);
   }
   // --- talking: a nod on every word, mouth flaps, and arm gestures that spring in on stressed words ---
@@ -1127,6 +773,29 @@ function pose(ch, p) {
     rot(B, 'Head', 0, 0, 0.16 + 0.04 * s);
     g.position.y += p.float + Math.sin(t * 2) * 0.08;
   }
+  // piggyback: the carrier's arms hook back under the rider's knees, the rider's legs wrap round and arms go over the shoulders
+  if (p.pedal !== undefined) { // on a bike saddle: thighs forward-down, the feet going round the pedals
+    const a = p.pedal; aim(B, 'LegL', 0.75 + 0.35 * Math.sin(a), 0, -0.04); aim(B, 'LegR', 0.75 - 0.35 * Math.sin(a), 0, 0.04);
+  }
+  if (p.kick !== undefined) rot(B, 'LegR', -0.25 * Math.max(0, Math.sin(p.kick * 7)), 0, 0); // the good leg pushes off the road
+  if (p.drag) { // walking backward bent over, both hands hooked under the other's armpits, leaning back on the weight
+    const w = p.drag, h = Math.sin(t * 7) * 0.05; aim(B, 'ArmL', 0.95 + h, 0, 0.12, w); aim(B, 'ArmR', 0.95 - h, 0, -0.12, w);
+    rot(B, 'Torso', -0.38 * w); rot(B, 'LegL', 0.3 * w); rot(B, 'LegR', 0.3 * w); rot(B, 'Head', 0.25 * w);
+  }
+  if (p.walker) { // bent over a walking frame: hands down on its two handles, back hunched, head up to see the road
+    const w = p.walker; aim(B, 'ArmL', 0.62, 0, 0.26, w); aim(B, 'ArmR', 0.62, 0, -0.26, w);
+    rot(B, 'Torso', -0.3 * w); rot(B, 'LegL', 0.22 * w); rot(B, 'LegR', 0.22 * w); rot(B, 'Head', 0.22 * w);
+  }
+  if (p.carry) { // hands hooked back under the rider's knees, leaning into the weight (legs kept under him)
+    const w = p.carry, b = Math.sin(t * 9 + ch.ph * 3) * 0.04 * w;
+    aim(B, 'ArmL', -0.95 + b, 0, -0.2, w); aim(B, 'ArmR', -0.95 - b, 0, 0.2, w);
+    rot(B, 'Torso', -0.2 * w); rot(B, 'LegL', 0.2 * w); rot(B, 'LegR', 0.2 * w); rot(B, 'Head', 0.14 * w);
+  }
+  if (p.ride) { // legs wrapped round the carrier's waist (dangling with his stride), arms round his neck, chin on his shoulder
+    const w = p.ride, sw = (p.rideSwing || 0) * Math.sin(p.rideSwing ? p.rideT || t : 0);
+    aim(B, 'LegL', 1.0 + 0.12 * sw, 0, -0.62, w); aim(B, 'LegR', 1.0 - 0.12 * sw, 0, 0.62, w);
+    aim(B, 'ArmL', 1.12, -0.1, 0.6, w); aim(B, 'ArmR', 1.12, 0.1, -0.6, w); rot(B, 'Torso', -0.16 * w); rot(B, 'Head', 0.1 * w, 0, (p.rideLean ?? 0.18) * w);
+  }
   // --- authored head direction on top ---
   if (p.headX || p.headY) rot(B, 'Head', -(p.headX || 0), p.headY || 0, 0);
   // --- write the pose ---
@@ -1161,87 +830,6 @@ function walk(id, a, b, u, t, o = {}) { // walk from a to b, facing the way it g
   return S(id, pos, face2(a, b) + PI, { walk: t * (o.speed || 9), dist, amp: o.amp ?? ((o.speed || 9) >= 13 ? 1 : 0.75), t, run: (o.speed || 9) >= 13, ...o });
 }
 
-// townsfolk: the 46 crowd avatars (assets/rbx/av_crowd_NN.glb). Order picked by hand so that neighbouring ids
-// (who stand next to each other in most shots) never look alike: c0 mailman, c1 old lady, c2 woman, c3 kid, c4 old man...
-const CROWD = [4, 6, 22, 9, 15, 13, 19, 2, 11, 25, 7, 28, 16, 31, 10, 34, 0, 21, 12, 29, 3, 24, 14, 40, 5, 33, 8, 41, 18, 36, 20, 30, 26, 38, 23, 44, 1, 27, 32, 35, 37, 39, 42, 43, 45, 17];
-const NC = 36, NP = 16, NR = 24; // townsfolk / their pale doubles climbing out / reflection-only doubles
-const crowdAv = i => 'av_crowd_' + String(CROWD[i % CROWD.length]).padStart(2, '0');
-function buildCast() {
-  makeChar('dan', { av: 'av2_daniel' });
-  makeChar('danT', { av: 'av2_daniel', reflOnly: true, face: 'smile' });
-  makeChar('danI', { av: 'av2_daniel', face: 'smile' }); // the impostor
-  makeChar('dad', { av: 'av2_dad' });
-  makeChar('dadT', { av: 'av2_dad', reflOnly: true, face: 'smile', fmap: { smile: 'smile' } }); // the smiling double: the evil grin, not his angry face
-  makeChar('dadU', { av: 'av2_dad', reflOnly: true, face: 'sad' }); // dad under the water
-  const MAYOR = { smile: 'f_c_grin', happy: 'f_c_grin' };
-  makeChar('mayor', { av: 'av2_mayor', fmap: MAYOR });
-  makeChar('sophie', { av: 'av2_sophie' });
-  makeChar('sophieT', { av: 'av2_sophie', reflOnly: true, face: 'blank' });
-  makeChar('ghost', { av: 'av_crowd_15', pale: true, face: 'hollow', reflOnly: true });
-  makeChar('mom', { av: 'av2_mom' });
-  makeChar('friend', { av: 'av2_friend' });
-  for (let i = 0; i < NC; i++) makeChar('c' + i, { av: crowdAv(i) });
-  for (let i = 0; i < NP; i++) makeChar('p' + i, { av: crowdAv(i), pale: true, face: 'black' }); // their reflections, climbing out
-  for (let i = 0; i < NR; i++) makeChar('r' + i, { av: crowdAv(i), reflOnly: true, face: 'black' }); // reflection-only copies for the final shot
-  dog = new THREE.Group(); place('dog', v3(0, 0, 0), 0, 0.85, null, { parent: dog, shadow: true }); world.add(dog);
-}
-let dog;
-
-// ---------- the old photographs (rendered from the 3D town, then aged) ----------
-function bakePhoto(stage, camPos, camLook) {
-  const rt = new THREE.WebGLRenderTarget(768, 520);
-  // the lake mirror renders at full photo resolution and without ripples for the bake (the reflection carries line 19)
-  const wrt = water.getRenderTarget(), ow = wrt.width, oh = wrt.height, od = water.material.uniforms.uDistort.value;
-  wrt.setSize(1536, 1040); water.material.uniforms.uDistort.value = 0.01;
-  allChars.forEach(resetChar); dog.visible = false; memorial.visible = false; stage(); // an old photo: no memorial yet (the festival dressing stays: it was taken at a festival)
-  look('day', LAKE); water.material.uniforms.uFmin.value = 0.88; // a calm, glassy mirror for the photograph
-  // the photographer had the sun behind him: key light from the camera side, so the faces turned to the lens are lit
-  _ld.subVectors(camPos, camLook).setY(0).normalize().multiplyScalar(0.8).add(v3(0.35, 0.6, 0)); sun.position.copy(camLook).addScaledVector(_ld.normalize(), 80); sun.target.position.copy(camLook);
-  const pc = new THREE.PerspectiveCamera(42, 768 / 520, 0.1, 600); pc.position.copy(camPos); pc.lookAt(camLook);
-  renderer.setRenderTarget(rt); renderer.render(scene, pc); renderer.setRenderTarget(null);
-  wrt.setSize(ow, oh); water.material.uniforms.uDistort.value = od;
-  const px = new Uint8Array(768 * 520 * 4); renderer.readRenderTargetPixels(rt, 0, 0, 768, 520, px);
-  return canvasTex(768, 520, (g, w, h) => {
-    const img = g.createImageData(w, h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = ((h - 1 - y) * w + x) * 4, o = (y * w + x) * 4;
-      const l = (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) / 255;
-      const n = (Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1 * 0.06;
-      const v = clamp(Math.pow(clamp(l), 0.6) * 1.12 + n - 0.04);
-      img.data[o] = 255 * v * 1.0 + 20; img.data[o + 1] = 230 * v + 10; img.data[o + 2] = 180 * v; img.data[o + 3] = 255;
-    }
-    g.putImageData(img, 0, 0);
-    const vg = g.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, w * 0.7); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(40,20,0,0.75)');
-    g.fillStyle = vg; g.fillRect(0, 0, w, h);
-  });
-}
-function hatT(on) { CH.dadT.g.traverse(n => { if (/Hat/.test(n.name) && n.isMesh) n.visible = on; }); }
-function bakePhotos() {
-  photo1Mat.map = bakePhoto(() => {
-    for (let i = 0; i < 16; i++) S('c' + i, v3(-9 + (i % 8) * 2.3, 0, -4.2 - Math.floor(i / 8) * 1.4), PI + (i % 2 ? 0.5 : -0.5), { headY: i % 2 ? 0.9 : -0.9 });
-    S('mayor', v3(9.5, 0, -4.5), PI * 0.6, { headY: 1 });
-    S('sophie', v3(0, 0, -9.0), 0, { face: 'hollow', headX: -0.08 }); // in the water, facing the camera (a hollow stare that still reads in an aged print)
-  }, v3(0, 3.2, -15), v3(0, 1.2, -4));
-  photo1Mat.map.flipY = false; photo1Mat.needsUpdate = true;
-  photo2Mat.map = bakePhoto(() => {
-    S('dad', v3(13, 0.45, -13.45), 0.15, { hold: 0.6, noRefl: true, face: 'normal' }); // at the very end of the dock; the smiling one is only in the water
-    S('dadT', v3(13, 0.45, -13.45), 0.15, { hold: 0.6, face: 'smile', headX: 0.45 }); hatT(false); // seen from under the water the brim would hide its grin
-  }, v3(12.3, 0.6, -22.3), v3(13, 0.05, -13.45)); // low over the water: dad in the top half, his reflection in the bottom half
-  photo2Mat.map.flipY = false; photo2Mat.needsUpdate = true; hatT(true);
-}
-
-// ---------- camera: authored sub-shots ----------
-// Every narration line has a hand-written list of sub-shots in SUB (below the shots). Each one starts on a chosen word of
-// the line (or, for the placeholder-voice lines 24-32, at a fraction u of the line) and defines the camera at its start
-// and end; the move between them is linear in time (constant speed), like the reference: push-ins, pans with a little
-// roll, the odd pull-out, and crash zooms (a fast zoom in the first 0.22 s, then hold) on story beats. No random framing.
-// Sub-shot fields (all optional except at):
-//   at: 'word' (first occurrence at/after the previous cut) | u (number, fraction of the line)   tag: content switch for the shot fn
-//   fr: 'B' | 'H' | 'O'  coordinates are room-local (bedroom / hallway / office)
-//   L, L1: look-at target start / end      P, P1: camera position start / end (P1 defaults to a push of `push` toward L)
-//   a, e, r: orbit instead of P: yaw (deg, 0 = camera on the +Z side), elevation (deg, > 0 above), distance;  pan / de: yaw / elevation change
-//   push: image-scale change (0.1 = 10 % closer; negative = pull-out)   fov, fov1   roll: [deg0, deg1]
-//   crash: zoom factor - 1 (0.35 = 35 %), crashAt: word | u (default: the cut)   trk: ['id', [ox, oy, oz], w] target follows a character
 const RING_AX = 1.25; // the ringing arm's forward angle (rad)
 // keep the hand bell upright in the fist whatever the arm's forward angle `ax` (arm-local studs: the grip is 1.9 down the arm)
 function gripBell(ax = 0) { bellInHand.rotation.set(-ax, 0, 0); bellInHand.position.set(0, -1.9 - 0.45 * Math.cos(ax), 0.45 * Math.sin(ax)); }
@@ -1259,6 +847,10 @@ function buildSubs() {
     const s0 = shotStart(i), s1 = i + 1 < TIMING.timing.length ? shotStart(i + 1) : TOTAL, d = s1 - s0;
     const res = (at, prev, fb) => {
       if (typeof at === 'number') return at * d;
+      if (at.includes('#')) { // 'word#n': the n-th occurrence of a repeated word (0-based), still keyed to the word
+        const [wn, n] = at.split('#'), key = wn.toLowerCase().replace(/[^a-z0-9']/g, ''), hits = (TIMING.timing[i].words || []).filter(o => o.w.toLowerCase().replace(/[^a-z0-9']/g, '') === key);
+        if (hits[+n]) return Math.max(prev, hits[+n].s - s0 - 0.04); console.warn('cut word missing', i, at); return fb;
+      }
       const w = lineWordTime(i, at, s0 + prev); if (w === null) { console.warn('cut word missing', i, at); return fb; }
       return Math.max(prev, w - s0 - 0.04); // cut one frame before the word
     };
@@ -1291,7 +883,7 @@ function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
     const V = a => v3(a[0], a[1], a[2]).add(O || _cd.set(0, 0, 0));
     const La = V(s.L), Lb = s.L1 ? V(s.L1) : La.clone();
     _c0.copy(La).lerp(Lb, su);
-    if (s.trk) { const ch = CH[s.trk[0]], of = s.trk[1] || [0, 1.5, 0], w = s.trk[2] ?? 1; _c1.copy(ch.g.position).add(v3(of[0], of[1], of[2])); _c0.lerp(_c1, w); }
+    if (s.trk) { const ch = s.trk[0] === 'dog' ? { g: dog } : CH[s.trk[0]], of = s.trk[1] || [0, 1.5, 0], w = s.trk[2] ?? 1; _c1.copy(ch.g.position).add(v3(of[0], of[1], of[2])); _c0.lerp(_c1, w); }
     const k = 1 / (1 + (s.push || 0)); // distance factor at the end of the sub-shot
     if (s.a !== undefined) {
       const a = (s.a + (s.pan || 0) * su) * PI / 180, el = (s.e + (s.de || 0) * su) * PI / 180, r = s.r * lerp(1, k, su);
@@ -1306,495 +898,1238 @@ function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
     shake = s.shake ?? shake;
   }
   if (shake) { camera.position.x += Math.sin(t * 47) * shake; camera.position.y += Math.cos(t * 53) * shake; }
-  _c1.copy(_c0).sub(camera.position); if (Math.hypot(_c1.x, _c1.z) < 0.05 * _c1.length()) camera.up.set(0, 0, -1); // straight down
+  _c1.copy(_c0).sub(camera.position);
+  if (o && o.s.up) camera.up.set(o.s.up[0], o.s.up[1], o.s.up[2]); // top-downs: which way is 'up' in the frame
+  else if (Math.hypot(_c1.x, _c1.z) < 0.05 * _c1.length()) camera.up.set(0, 0, -1); // straight down
   camera.lookAt(_c0); camera.rotateZ(roll);
   camera.fov = 2 * Math.atan(Math.tan(f * PI / 360) / zoom) * 180 / PI; camera.updateProjectionMatrix();
 }
 
 // ---------- shots: one per narration line ----------
-// each: (u = 0..1 progress, t = local seconds, d = duration) -> sets look, characters, camera
-const BL = (x, y, z) => v3(BED.x + x, y, BED.z + z), HL = (x, y, z) => v3(HALL.x + x, y, HALL.z + z), OF = (x, y, z) => v3(OFF.x + x, y, OFF.z + z);
-const DAN_HOUSE_DOOR = v3(8, 0.45, 9.1);
-// festival crowd (shot 24): [from, to] per townsperson. They come off the road and the sidewalks, through the gap between
-// the banner poles and around the stalls, and stop on the promenade in loose groups (families stand together)
-const FEST = [
-  [-1.0, 4.6, -1.4, -3.0], [0.6, 5.2, 0.9, -3.2], [-2.2, 6.4, -4.1, -4.6], [2.0, 3.6, 2.6, -3.9], [-0.2, 7.2, -0.6, -4.1], [3.1, 5.8, 4.4, -3.4],
-  [-3.4, 4.0, -5.3, -3.6], [1.4, 8.2, 1.7, -4.6], [-5.6, 3.0, -7.2, -4.2], [4.6, 2.8, 6.1, -4.1], [-4.4, 7.8, -6.4, -5.1], [5.8, 6.6, 7.4, -3.3],
-  [-7.0, 2.4, -8.6, -3.4], [6.8, 4.2, 8.2, -4.8], [-1.8, 8.8, -4.4, -5.5], [2.6, 9.0, 3.3, -5.0], [-8.4, 5.2, -9.4, -5.2], [7.6, 8.0, 5.6, -5.3],
-  [0.2, 2.6, 0.2, -2.4], [-6.2, 6.0, -7.9, -5.9], [3.9, 7.6, 2.2, -2.5], [-2.8, 2.2, -0.7, -5.9], [8.6, 2.0, 7.0, -2.3], [-9.2, 3.6, -9.9, -3.9],
-  [1.0, 3.2, -0.3, -1.9], [-4.8, 9.2, -5.0, -2.6], [5.2, 9.4, 4.9, -2.2], [-0.8, 9.6, 1.4, -5.8]].map(e => [v3(e[0], gy(e[0], e[1]), e[1]), v3(e[2], 0, e[3])]);
-function belfryLight() { warm.position.set(-17, 8.6, 12.6); warm.intensity = 3.5; prac.position.set(-16.6, 10.6, 12.4); prac.intensity = 5; prac.distance = 7; } // lantern light from the belfry floor: the bell reads as bronze, not a silhouette
+const BL = (x, y, z) => v3(BED.x + x, y, BED.z + z);
+
+
+// =====================================================================================================================
+// "CLOSEST" (video #2): the world. The lake is out of this story: one ground with no hole, the water is built (engine)
+// but never added. Layout = docs/shotlist.md section 1: the square and its clock pole C, Daniel's house (x 8) with the
+// side porch, the post and Biscuit's worn circle, the street east to the town limit at x 150, the bedroom far away.
+// =====================================================================================================================
+const C = v3(-17, 0, 2.8), HEADY = 8.3, DIAL = v3(-17, 8.3, 2.5), BELLW = v3(-17.6, 6.75, 2.8); // pole foot, dial centre (front = -Z), the bell
+const BP = v3(19, 0, 12), LEASH_L = 4.1, STEP = 0.41;                                                 // the porch post, the leash, one step
+const B5 = v3(-19.5, 0, 2.8), D5 = v3(-14.5, 0, 2.8);                                                // the climax: seated, fists at five steps
+const LIMX = 150;                                                                                    // the town limit line
+let CLK = null, dog, DOG0, PET, porchBulb, ringGroup, ringLeashes, dialHalo, farDial;
+const PR = {}; // props switched per shot
+function buildTown() {
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(560, 420), new THREE.MeshStandardMaterial({ map: tex('../textures/grass_col.jpg', 67, 50), color: 0x9fbf78, roughness: 1 }));
+  ground.rotation.x = -PI / 2; ground.position.set(50, 0, 0); ground.receiveShadow = true; world.add(ground);
+  water = makeWater(); water.visible = false; // engine kept, story without a lake
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(260, 4), new THREE.MeshStandardMaterial({ map: tex('../textures/asphalt_col.jpg', 65, 1), color: 0x9a9690, roughness: 1 }));
+  road.rotation.x = -PI / 2; road.position.set(50, 0.02, 4); road.receiveShadow = true; world.add(road);
+  for (const z of [1.3, 6.7]) for (const [x0, x1] of [[-80, -29], [-5, 60]]) {
+    const L = x1 - x0, sw = new THREE.Mesh(new THREE.BoxGeometry(L, 0.16, 1.5), new THREE.MeshStandardMaterial({ map: tex('../textures/concrete_col.jpg', L / 2.67, 0.6), color: 0xd8d2c8, roughness: 1 }));
+    sw.position.set((x0 + x1) / 2, 0.08, z); sw.receiveShadow = true; world.add(sw);
+  }
+  // houses (same four designs as video #1, front on +Z turned to face the street)
+  const LOUVER = { house_a: [132, 24, 20], house_b: [44, 82, 55], house_c: [93, 117, 93], house_d: [22, 22, 24] };
+  const house = (x, z, v, dollar) => {
+    const rc = {}; if (v[2]) rc.Wall = v[2]; if (v[3]) rc.Shutter = v[3]; if (v[4]) rc.DoorPaint = v[4];
+    const o = place(v[0], v3(x, 0, z), PI, 1, rc, { clone: true, shadow: true }); if (v[1]) o.scale.x = -1;
+    if (v[3]) {
+      const c = new THREE.Color(v[3]), a = LOUVER[v[0]]; c.convertLinearToSRGB();
+      const k = [c.r * 255 / Math.max(a[0], 18), c.g * 255 / Math.max(a[1], 18), c.b * 255 / Math.max(a[2], 18)].map(q => Math.pow(Math.min(q, 6), 2.2));
+      o.traverse(n => { if (n.isMesh && n.material.name === 'Louver') n.material.color.setRGB(k[0], k[1], k[2]); });
+    }
+    if (dollar) o.traverse(n => { if (n.isMesh && n.material.name === 'Window') { const i = windowMats.indexOf(n.material); if (i >= 0) windowMats.splice(i, 1); n.material.color.multiplyScalar(0.35); } }); // nobody lives here: never lit
+    return o;
+  };
+  const HV = { [-44]: ['house_c', 1, 0xfff4ea, null, 0x2f4a6a], [-31]: ['house_b', 0, 0xe8e4d6, 0x5a4a3a, null], [-5]: ['house_d', 1, 0xe6e8ea, null, null],
+    8: ['house_a', 0, null, null, null], 34: ['house_b', 1, 0xfff0f0, 0x2a4a6a, 0x6a2a2a], 47: ['house_d', 0, 0xfffaf0, 0x5a2a1a, 0x2a4a3a] };
+  for (const x of [-44, -31, -5, 8, 34, 47]) { const o = house(x, 13, HV[x], x === -31 || x === -5); if (x === 8) PR.danHouse = o; }
+  const BV = [['house_b', 1, 0xe8e2d4], ['house_a', 1, 0xe4ece4, 0x2a4a3a, 0x2a3a5a], ['house_c', 1, 0xfff0e6], ['house_d', 0, 0xfff8f0, 0x6a2a20], ['house_a', 0, 0xfff4f4, 0x1a1a1a, 0x1a2a4a]];
+  [-24, -10, 4, 18, 32].forEach((x, i) => house(x, 30, BV[i], x === -24 || x === -10));
+  townhall = place('townhall', v3(-17, 0, 15), PI, 1.6, null, { shadow: true });
+  // ONE clock in town: the tower's painted clock is covered by a round stained-glass window (it glows with the windows at night)
+  const rose = new THREE.MeshStandardMaterial({ name: 'Window', roughness: 0.4, map: canvasTex(256, 256, (g, w) => {
+    const c = w / 2; g.fillStyle = '#3a2a1a'; g.beginPath(); g.arc(c, c, c, 0, 2 * PI); g.fill();
+    const cols = ['#c8402a', '#2a5aa8', '#e0b030', '#3a8a4a', '#8a3aa0', '#e07a2a'];
+    for (let i = 0; i < 12; i++) { g.fillStyle = cols[i % 6]; g.beginPath(); g.moveTo(c, c); g.arc(c, c, c - 14, i * PI / 6 + 0.05, (i + 1) * PI / 6 - 0.05); g.closePath(); g.fill(); }
+    g.fillStyle = '#f0d890'; g.beginPath(); g.arc(c, c, 34, 0, 2 * PI); g.fill(); g.strokeStyle = '#3a2a1a'; g.lineWidth = 8; g.beginPath(); g.arc(c, c, 34, 0, 2 * PI); g.arc(c, c, 80, 0, 2 * PI); g.stroke();
+  }) });
+  rose.emissiveMap = rose.map; windowMats.push(rose);
+  const rw = new THREE.Mesh(new THREE.CircleGeometry(0.7, 40), rose); rw.position.set(-17, 7.81, 12.9); rw.rotation.y = PI; world.add(rw);
+  buildClock(); dressSquare2(); dressStreet2(); dressDaniel(); buildCountry(); buildRing();
+}
+let townhall;
+// ---------- the clock pole (assets/cl_square_clock.glb, front face = the hand, turned to face -Z / the street) ----------
+function buildClock() {
+  const ob = place('cl_square_clock', C.clone(), PI, 1, null, { shadow: true, clone: true });
+  const g = n => ob.getObjectByName(n);
+  CLK = { ob, hh: g('HourHand'), mh: g('MinuteHand'), hhB: g('HourHandB'), mhB: g('MinuteHandB'), root: g('ArmRoot'), j1: g('ArmJoint1'), j2: g('ArmJoint2'),
+    claw: g('Claw'), seg: [g('ArmSeg0'), g('ArmSeg1'), g('ArmSeg2')], fing: [0, 1, 2].map(i => g('Finger' + i)), bell: g('BellPivot'), clap: g('ClapperPivot'), tie: g('PoleTie') };
+  CLK.bell.scale.setScalar(1.6); // a bigger bell: it has to read in every midnight frame
+  CLK.def = ['root', 'j1', 'j2', 'claw'].map(k => ({ q: CLK[k].quaternion.clone(), p: CLK[k].position.clone() }));
+  CLK.face = { emissiveIntensity: 0 };
+  ob.traverse(n => { if (n.isMesh && n.material.name === 'ClockFace') { CLK.face = n.material; n.material.emissive = new THREE.Color(0xffe2a8); n.material.emissiveMap = n.material.map; n.material.emissiveIntensity = 0; } });
+  // the lit dial reads as a warm point from the far end of the town (no fog on the halo)
+  const hm = new THREE.SpriteMaterial({ map: glowTex([[0, 'rgba(255,240,200,1)'], [0.2, 'rgba(255,200,120,0.6)'], [0.5, 'rgba(255,150,60,0.15)'], [1, 'rgba(0,0,0,0)']]), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
+  dialHalo = new THREE.Sprite(hm); dialHalo.position.set(-17, 8.3, 2.3); dialHalo.scale.setScalar(5); dialHalo.renderOrder = 6; world.add(dialHalo);
+}
+// time on both faces: h, m (m may be fractional for the minute-jump overshoot)
+function setClock(h, m) {
+  const hr = -2 * PI * ((h % 12) + m / 60) / 12, mr = -2 * PI * m / 60;
+  CLK.hh.rotation.z = CLK.hhB.rotation.z = hr; CLK.mh.rotation.z = CLK.mhB.rotation.z = mr;
+}
+// minute jump on a word: shows m0 until local time tj, then m0 + 1 with a small overshoot (the clunk)
+function clockJump(h, m0, tj, t) { const k = t < tj ? 0 : spr(t - tj, 7, 0.35); setClock(h, m0 + k); }
+// ---------- THE HAND: the front minute hand unfolds into the iron arm (rig: ArmRoot > ArmJoint1 > ArmJoint2 > Claw) ----------
+// Every pivot's local +Y runs along the arm, local +Z out of the dial. The arm is laid along a curve from the hub to the
+// target: each segment is turned (world orientation) onto its chord and telescoped (ArmSeg scale.y + next pivot y), so the
+// same rig reaches 2 m (the climax) or 170 m (the town limit). ext 0..1: 0 = folded minute hand, 0..0.3 unfolds, 0.25..1 extends.
+const ARM_L = [0.85, 0.82, 0.42], _m4 = new THREE.Matrix4(), _ax = v3(0, 0, 0), _ay = v3(0, 0, 0), _az = v3(0, 0, 0);
+function qAlong(dir, ref, out) {
+  _ay.copy(dir).normalize(); _az.copy(ref).addScaledVector(_ay, -ref.dot(_ay));
+  if (_az.lengthSq() < 1e-4) _az.set(0, 1, 0).addScaledVector(_ay, -_ay.y);
+  _az.normalize(); _ax.crossVectors(_ay, _az); _m4.makeBasis(_ax, _ay, _az); return out.setFromRotationMatrix(_m4);
+}
+function armReset() {
+  const K = CLK; ['root', 'j1', 'j2', 'claw'].forEach((k, i) => { K[k].quaternion.copy(K.def[i].q); K[k].position.copy(K.def[i].p); });
+  K.seg.forEach(s => s.scale.set(1, 1, 1)); K.claw.scale.setScalar(1); K.fing.forEach(f => f.rotation.set(-0.17, 0, 0)); K.on = false; K.tip = null;
+}
+// o: { to (claw centre, world), ext, open (0 shut .. 1 wide), cs (claw scale), apex (curve height), out (push out of the dial), clawDir }
+function arm(o) {
+  const K = CLK; armReset(); if (!o || !(o.ext > 0)) return;
+  K.ob.updateMatrixWorld(true);
+  const P0 = K.root.getWorldPosition(v3(0, 0, 0)), F = v3(0, 0, -1), T = o.to.clone();
+  const d = Math.hypot(T.x - P0.x, T.z - P0.z), near = d < 9, cs = o.cs ?? (near ? 4 : 4.5);
+  const apex = o.apex ?? (near ? Math.max(P0.y, T.y) + 0.8 : 18 + 0.08 * d);
+  const Cc = P0.clone().lerp(T, 0.5); Cc.y = 2 * apex - (P0.y + T.y) / 2; Cc.addScaledVector(F, o.out ?? (near ? 1.6 : 0)); if (o.ctrl) Cc.copy(o.ctrl);
+  const bez = s => v3(0, 0, 0).addScaledVector(P0, (1 - s) * (1 - s)).addScaledVector(Cc, 2 * s * (1 - s)).addScaledVector(T, s * s);
+  const Q1 = bez(o.s1 ?? 0.36), Q2 = bez(o.s2 ?? 0.8);
+  let cd = (o.clawDir ? o.clawDir.clone() : T.clone().sub(Q2)).normalize(), Q3 = T.clone();
+  for (let it = 0; it < 2; it++) { // claw pivot so that the claw's palm (0.4 in front of the axis, 0.3 along it) sits on T
+    qAlong(cd, F, _q); const zA = v3(0, 0, 1).applyQuaternion(_q);
+    Q3 = T.clone().addScaledVector(cd, -0.3 * cs).addScaledVector(zA, -0.395 * cs); if (!o.clawDir) cd = T.clone().sub(Q2).normalize();
+  }
+  const Q = [P0, Q1, Q2, Q3], uf = ease(seg(o.ext, 0, 0.3)), e2 = ease(seg(o.ext, 0.25, 1));
+  const pq = K.mh.getWorldQuaternion(new THREE.Quaternion()), piv = [K.root, K.j1, K.j2], want = new THREE.Quaternion(), loc = new THREE.Quaternion();
+  for (let i = 0; i < 3; i++) {
+    const dir = Q[i + 1].clone().sub(Q[i]), len = dir.length();
+    qAlong(dir, F, want); loc.copy(pq).invert().multiply(want);
+    piv[i].quaternion.slerp(loc, uf); pq.multiply(piv[i].quaternion);
+    const k = lerp(1, len / ARM_L[i], e2), th = lerp(1, o.th ?? (near ? 2.4 : 3.4), e2); K.seg[i].scale.set(th, Math.max(0.05, k), th); (i < 2 ? piv[i + 1] : K.claw).position.y = ARM_L[i] * k;
+  }
+  qAlong(cd, F, want); loc.copy(pq).invert().multiply(want); K.claw.quaternion.slerp(loc, uf); // the claw itself hangs along cd (its palm compensation above assumes it)
+  K.claw.scale.setScalar(lerp(1, cs, uf));
+  const op = o.open ?? 1; K.fing.forEach(f => f.rotation.x = lerp(-0.17, 0.62, op));
+  K.on = true;
+}
+// the pole's own bell: each strike (local time) kicks a swing that decays; the clapper lags and hits the lip
+function bellSwing(strikes, t, A = 0.5) {
+  let a = 0; for (const s of strikes) { const dt = t - s; if (dt >= -0.08 && dt < 4) a += A * (s === strikes[strikes.length - 1] && strikes.length > 9 ? 1.15 : 1) * Math.sin(Math.max(0, dt + 0.08) * 2 * PI * 1.25) * Math.exp(-Math.max(0, dt) * 1.1); }
+  CLK.bell.rotation.z = a; CLK.clap.rotation.z = -0.6 * a;
+}
+// ---------- the square ----------
+function dressSquare2() {
+  const cob = new THREE.MeshStandardMaterial({ map: tex('../textures/cobble_col.jpg', 24 / 2.5, 13.6 / 2.5), roughness: 0.95, color: 0xd8cfc0, polygonOffset: true, polygonOffsetFactor: -1 });
+  const sq = new THREE.Mesh(new THREE.PlaneGeometry(24, 13.6), cob); sq.rotation.x = -PI / 2; sq.position.set(-17, 0.03, 2.8); sq.receiveShadow = true; world.add(sq);
+  const sq2 = new THREE.Mesh(new THREE.PlaneGeometry(13, 3.2), new THREE.MeshStandardMaterial({ map: tex('../textures/cobble_col.jpg', 13 / 2.5, 3.2 / 2.5), roughness: 0.95, color: 0xd8cfc0, polygonOffset: true, polygonOffsetFactor: -1 }));
+  sq2.rotation.x = -PI / 2; sq2.position.set(-17.6, 0.032, 10.6); sq2.receiveShadow = true; world.add(sq2); // up to the town-hall steps
+  const edge = std(0x8a8680, { roughness: 1 }); // granite edging where the asphalt stops
+  for (const x of [-29.1, -4.9]) addBox(world, [0.25, 0.04, 13.6], [x, 0.02, 2.8], edge);
+  for (const [x, z, ry] of [[-28.2, -3.2, 0.4], [-5.8, -3.2, -0.4], [-28.2, 8.8, 2.7], [-5.8, 8.8, -2.7]]) P('st_lamp_classic', x, z, ry);
+  // benches round the pole (facing it: nobody sits on them at night), planters, postbox, pigeons
+  P('st_bench_park', -22.6, -2.6, 0.5); P('st_bench_park', -11.4, -2.6, -0.5); P('st_bench_park', -21.6, 8.6, PI - 0.3); P('st_bench_park', -12.3, 9.15, PI + 0.4);
+  P('st_planter', -25.4, -3.4, 0.03, 0.85); P('st_planter', -8.6, -3.5, -0.05, 0.85); P('st_flowerbed', -20.9, 9.9, 0, 0.8); P('st_flowerbed', -13.3, 10.0, 0.08, 0.75);
+  P('st_postbox', -7.4, 8.4, -0.2); P('st_trashcan', -9.0, -3.1, 0.3);
+  const nb = new THREE.Group(); nb.position.set(-25.6, 0, 8.6); nb.rotation.y = 0.4 + PI; world.add(nb); // notice board: the town's rules
+  addBox(nb, [0.12, 2.3, 0.12], [-0.85, 1.15, -0.05], std(0x5a3d22)); addBox(nb, [0.12, 2.3, 0.12], [0.85, 1.15, -0.05], std(0x5a3d22));
+  place('in_corkboard', v3(0, 1.55, 0), 0, 1, null, { parent: nb });
+  const note = (l, col, x, y, rz) => addBox(nb, [0.5, 0.36, 0.01], [x, y, 0.1], new THREE.MeshStandardMaterial({ roughness: 0.9, map: canvasTex(240, 170, (g, w, h) => {
+    g.fillStyle = '#f4eedf'; g.fillRect(0, 0, w, h); g.fillStyle = col; g.textAlign = 'center'; g.font = '900 34px Cap'; l.forEach((s, i) => g.fillText(s, w / 2, 48 + i * 44)); }) }), [0, 0, rz]);
+  note(['CLOSEST LIST', 'POSTED DAILY'], '#1a3a6a', -0.45, 1.95, -0.04); note(['SNEAKERS ON', 'BY 11'], '#8a1a1a', 0.42, 1.9, 0.05); note(['RUN TO THE', 'LINE  11:30'], '#1a1a1a', 0, 1.35, 0.02);
+  PR.pigeons = new THREE.Group(); world.add(PR.pigeons);
+  const pg = std(0x8a8c94), pk = std(0xe0a040);
+  for (const [x, z, ry] of [[-14.2, 7.6, 0.4], [-19.9, 7.2, 2.2], [-15.6, -1.95, -0.8], [-20.6, -1.1, 1.1], [-12.9, 0.8, 3.0], [-22.2, 4.9, 2.0]]) {
+    const b = new THREE.Group(); b.position.set(x, 0.03, z); b.rotation.y = ry; PR.pigeons.add(b);
+    addBox(b, [0.14, 0.13, 0.26], [0, 0.12, 0], pg); addBox(b, [0.1, 0.1, 0.1], [0, 0.23, 0.12], pg); addBox(b, [0.03, 0.03, 0.06], [0, 0.22, 0.2], pk); addBox(b, [0.12, 0.03, 0.12], [0, 0.12, -0.17], std(0x6a6c74), [0.3, 0, 0]);
+  }
+  // the $1 houses: boards across the doors, a FOR SALE $1 sign in each weedy lawn
+  const plank = std(0x8a6a44, { roughness: 0.9 });
+  for (const x of [-31, -5]) { for (const [y, rz] of [[1.1, 0.12], [1.7, -0.1], [2.3, 0.06]]) addBox(world, [1.6, 0.18, 0.06], [x, y, 9.05], plank, [0, 0, rz]); }
+  P('cl_sign_dollar', -4.2, 8.2, PI + 0.12, 1, { y: 0.28 }); P('cl_sign_dollar', -33.3, 8.4, PI - 0.18, 1, { y: 0.28 });
+  inst('nt_grass_tuft', [[-3.9, 8.1, 0.3, 1.4], [-2.4, 8.6, 2.1, 1.3], [-6.8, 8.3, 1.0, 1.5], [-1.6, 7.95, 4.0, 1.2], [-32.4, 8.0, 0.4, 1.4], [-34.6, 8.9, 3.3, 1.5], [-29.4, 8.6, 5.1, 1.2], [-27.9, 8.1, 1.2, 1.1]]);
+}
+// ---------- the street: lamps, fences, front gardens (the lake-side clutter is gone); a tree screen on the south side ----------
+function dressStreet2() {
+  for (const [x, z, ry, rz] of [[-38.5, 1.0, 0.1, 0], [1.2, 1.0, -0.08, 0], [12.8, 1.0, 0.04, 0], [25.0, 1.0, 0.3, 0.07], [37.6, 1.0, -0.15, 0], [-0.7, 6.9, PI - 0.1, 0], [29.0, 6.9, PI + 0.2, 0], [49.5, 6.9, PI, 0]]) P('st_lamp_classic', x, z, ry, 1, { rz });
+  P('st_stopsign', -2.8, 6.95, PI - 0.08); P('st_hydrant', 19.4, 1.9, 0.6); P('st_hydrant', -33.5, 6.6, 2.1);
+  P('nt_oak', -17.8, 24, 0.4, 1.15); P('nt_pine_tall', 40.5, 20, 0.3, 1.1); P('nt_pine_tall', -38, 21.5, 2.0, 1.1); P('nt_oak2', 14.4, 20.5, 1.1, 0.92); P('nt_birch', 27.4, 19.6, 1.3);
+  // x -44: the old widower; x -31 / -5: the $1 houses (no gates, fences broken); x 8 Daniel; x 34 handyman; x 47
+  fence(-48.9, 7.62, 0, 0.7); fence(-46.1, 7.62, 0.02, 0.68, { rz: 0.07 }); gate(-44, 7.62, 1.25); P('nt_log', -47.7, 8.7, 0.08, 0.8); P('st_trashcan', -40.4, 8.75, 0.5, 1, { rz: 0.04 });
+  P('st_hedge', -36.7, 8.2, 0.02, 0.9); fence(-28.9, 7.62, 0.04, 0.6, { rz: -0.12 });
+  fence(-8.1, 7.62, 0, 0.7); fence(-1.9, 7.62, 0, 0.7, { rz: 0.09 });
+  fence(5.95, 7.62, 0, 0.7); fence(3.1, 7.62, 0.01, 0.68); fence(10.05, 7.62, 0, 0.7);
+  for (const x of [14.3, 17.1, 19.9, 22.7, 25.5]) fence(x, 7.62, (x * 7 % 3 - 1) * 0.01, 0.7); // Daniel's side lawn: fence, no gate
+  PR.danGate = gate(8, 7.62, 0);
+  place('m_mailbox', v3(6.4, 0.16, 7.1), PI + 0.06, 0.36); P('st_trashcan', 11.9, 8.75, 0.3); P('st_flowerbed', 4.6, 8.85, 0.04, 0.82);
+  addBox(world, [1.2, 0.02, 0.7], [8, 0.46, 8.75], std(0x7a2424, { roughness: 1 })); // welcome mat
+  P('st_crates', 37.6, 8.6, 0.2, 0.62); P('st_crates', 36.4, 8.75, -0.15, 0.45); P('st_planter', 31.2, 8.35, 0.1, 0.85, { y: 0.45 }); fence(41.6, 7.62, 0.01, 0.6);
+  P('st_hedge', 44.0, 8.2, 0); P('nt_bush_flower', 49.9, 8.7, 2.2, 0.7); P('st_trashcan', 50.6, 8.8, -0.4);
+  // the south side: hedges and trees where the lake used to be (never framed close)
+  for (const [x, ry] of [[-2.5, 0.02], [0.3, -0.03], [3.1, 0.01], [5.9, 0.04], [8.7, -0.02], [11.5, 0.03], [14.3, 0], [17.1, -0.04], [19.9, 0.02], [22.7, 0.05], [25.5, -0.01], [28.3, 0.02],
+    [-31.0, 0.03], [-33.8, -0.02], [-36.6, 0.01], [-39.4, 0.04], [-42.2, -0.03], [-45.0, 0.02]]) P('st_hedge', x, -2.2, ry, 1.05);
+  inst('nt_oak', [[-1, -6.5, 0.3, 1.1], [9, -7.5, 1.2, 1.0], [21, -6.2, 2.0, 1.15], [33, -8, 0.6, 1.0], [-34, -7, 2.4, 1.05], [-46, -6.4, 0.9, 1.1], [45, -7.2, 1.7, 1.0]], { shadow: true });
+  inst('nt_oak2', [[4, -9.5, 0.8, 1.0], [15, -10.5, 2.6, 1.05], [27, -9.5, 1.1, 0.95], [-12, -9.5, 0.3, 1.1], [-24, -10, 1.9, 1.0], [-40, -10.5, 2.9, 1.05], [52, -10, 0.2, 1.0]], { shadow: true });
+  inst('nt_pine_tall', [[-6, -12, 0.4, 1.1], [-18, -13, 1.4, 1.2], [-30, -12.5, 2.2, 1.1], [10, -13, 0.9, 1.15], [24, -14, 2.7, 1.1], [38, -12, 1.2, 1.2], [-52, -12, 0.5, 1.1], [58, -13, 2.0, 1.1]]);
+  inst('nt_grass_tuft', [[-45.4, 8.0, 0.3, 1.2], [-43.1, 9.0, 1.0, 1.3], [-42.0, 8.0, 0.4, 0.9], [2.3, 7.95, 4.4, 0.8], [6.9, 8.0, 0.6, 0.6], [13.2, 8.0, 2.2, 0.8], [27.4, 8.0, 3.7, 0.9], [39.8, 8.1, 1.2, 1.0], [45.6, 8.0, 5.0, 0.8]]);
+}
+// ---------- Daniel's house: side porch, the post, Biscuit's worn circle, his bowl and ball, Benji's bike ----------
+function dressDaniel() {
+  const deck = new THREE.MeshStandardMaterial({ map: planks(0x8a6a48, 5), roughness: 0.85 });
+  addBox(world, [1.4, 0.45, 3.4], [14.2, 0.225, 11.7], deck); addBox(world, [0.5, 0.15, 3.4], [15.15, 0.075, 11.7], deck); addBox(world, [0.5, 0.3, 3.4], [15.0, 0.15, 11.7], deck); // two steps down to the east
+  for (const z of [10.05, 13.35]) addBox(world, [1.4, 0.06, 0.08], [14.2, 1.3, z], std(0xf4f0e8)); for (const [x, z] of [[13.55, 10.05], [14.85, 10.05], [13.55, 13.35], [14.85, 13.35]]) addBox(world, [0.09, 0.85, 0.09], [x, 0.87, z], std(0xf4f0e8));
+  PR.bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.09, 14), std(0xc0392b)); PR.bowl.position.set(14.2, 0.5, 12.6); world.add(PR.bowl);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), std(0xe8d43a)); ball.position.set(16.6, 0.11, 13.5); ball.castShadow = true; world.add(ball);
+  porchBulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffc070, emissiveIntensity: 0 })); porchBulb.position.set(14.6, 2.6, 10.1); world.add(porchBulb);
+  PR.post = P('cl_porch_post', BP.x, BP.z, -0.3, 0.75, { shadow: true });
+  // the worn dirt ring, radius = the leash (it must read as a perfect circle from above)
+  const R = LEASH_L, S = R + 0.5;
+  const ringMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, map: canvasTex(1024, 1024, (g, w) => {
+    const c = w / 2, rr = R / S * c, hw = 0.24 / S * c; const r = rng(5);
+    for (let k = 0; k < 360; k++) { const a = k / 360 * 2 * PI; for (let j = 0; j < 6; j++) { const q = rr + (r() - 0.5) * hw * 1.6, x = c + Math.cos(a) * q, y = c + Math.sin(a) * q; const rg = g.createRadialGradient(x, y, 0, x, y, hw * 0.9);
+      rg.addColorStop(0, 'rgba(122,90,58,0.55)'); rg.addColorStop(1, 'rgba(122,90,58,0)'); g.fillStyle = rg; g.fillRect(x - hw, y - hw, hw * 2, hw * 2); } }
+  }) });
+  decal(ringMat, BP.x, 0.025, BP.z, S * 2, S * 2);
+  PR.bikeLean = P('cl_bike', 21.4, 7.95, 0.02, 1, { rz: 0.24, y: 0.02 }); // Benji's bike on the fence (lines 12-21)
+  PR.bikeRide = P('cl_bike', 0, 0, 0, 1); PR.bikeDown = P('cl_bike_down', 0, 0, 0, 1);
+  PR.shoe = place('shoe', v3(0, 0, 0), 0, 1.3, { ShoeUpper: 0xe8e8e8 }); PR.shoe.traverse(n => { if (n.isMesh) { n.material = n.material.clone(); n.material.color.multiplyScalar(0.5); } }); // a white shoe under the lamp blooms the whole frame
+  PR.pie = P('cl_pie', 0, 0, 0, 1.3); PR.walker = P('cl_walker', 0, 0, 0, 1.2);
+  PR.book = place('cl_mayor_book', v3(0, 0, 0), 0, 1, null, { clone: true }); PR.book.rotation.order = 'YXZ'; // rot = [tilt toward the reader, yaw, roll]
+  PR.book.traverse(n => { if (n.isMesh && n.material.name === 'Page') PR.pageMat = n.material; });
+  PR.chalk380 = decal(chalk(256, 128, (g, w, h) => { g.fillStyle = 'rgba(250,250,245,0.92)'; g.font = '900 86px Cap'; g.textAlign = 'center'; g.fillText('380', w / 2, 96); }), 138.8, 0.035, 4.9, 1.1, 0.55, -PI / 2);
+  PR.leash = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.BufferGeometry(), LEASH_MAT); m.castShadow = true; world.add(m); return m; });
+}
+// ---------- country road, pines, the town limit ----------
+function buildCountry() {
+  const verge = std(0x8fae6a, { roughness: 1 });
+  for (const z of [0.8, 7.2]) { const v = new THREE.Mesh(new THREE.PlaneGeometry(115, 1.6), verge); v.rotation.x = -PI / 2; v.position.set(117.5, 0.015, z); world.add(v); }
+  for (const x of [62, 81, 99, 117, 136]) P('st_lamp_classic', x, 7.1, PI + (x % 7) * 0.02);
+  for (const [x, z, rz] of [[66, 8.2, 0.12], [72, 8.3, -0.2], [79, 8.1, 0.3], [88, 8.4, 0.1], [108, -0.3, -0.15], [126, -0.4, 0.22]]) addBox(world, [0.14, 1.1, 0.14], [x, 0.5, z], std(0x6a4a30), [0, 0, rz]);
+  const r = rng(77), pines = [];
+  for (let x = 92; x < 182; x += 2.6) {
+    const dens = seg(x, 92, 150);
+    for (const side of [-1, 1]) for (let k = 0; k < 1 + Math.round(dens * 2); k++) {
+      if (r() > 0.45 + 0.55 * dens) continue;
+      const z = side < 0 ? -3 - r() * 10 - k * 3 : 9.2 + r() * 12 + k * 3;
+      if (x > 146 && x < 153.5 && z > -11 && z < 21) continue; // the line stays clear
+      pines.push([x + r() * 2.2, z, r() * 6, 0.9 + r() * 0.5]);
+    }
+  }
+  inst('nt_pine_tall', pines); inst('nt_oak2', [[70, -6, 0.3, 1.1], [84, 12, 2.0, 1.0], [64, 13, 1.1, 1.05], [76, -9, 2.4, 1.0]]);
+  // the line: a painted band across the road, a chalk line over the verges
+  const white = new THREE.MeshStandardMaterial({ color: 0xf6f4ee, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3 });
+  const band = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 30), white); band.rotation.x = -PI / 2; band.position.set(LIMX, 0.04, 5); band.receiveShadow = true; world.add(band);
+  P('cl_town_edge_sign', 151.2, 0.6, -PI / 2 - 0.08, 1.15, { shadow: true });
+  P('fs_torch', 149.0, -0.6, 0.3); P('fs_torch', 149.0, 7.2, -0.4); P('fs_torch', 149.2, 12.5, 0.1); P('fs_torch', 149.2, -5.5, 0.6);
+}
+// ---------- the final ring: 30 leashes like spokes, all the same length (15 steps), tied to a collar on the pole ----------
+const RING_R = 6.15, RING_N = 32;
+const ringSlot = k => { const a = PI / 2 + (k / RING_N) * 2 * PI; return v3(C.x + Math.cos(a) * RING_R, 0, C.z + Math.sin(a) * RING_R); }; // slot 0 = north (+Z)
+function buildRing() {
+  ringGroup = new THREE.Group(); world.add(ringGroup); ringGroup.visible = false;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 8, 20), std(0xb8902a, { metalness: 0.3, roughness: 0.4 })); collar.rotation.x = PI / 2; collar.position.set(C.x, 0.95, C.z); ringGroup.add(collar);
+  const cols = [0xc22a2a, 0x2a62c2, 0x2a9a4a, 0xd8a020, 0x8a3ac2, 0xe06a20];
+  for (let k = 0; k < RING_N; k++) {
+    const s = ringSlot(k), dir = s.clone().sub(C).setY(0).normalize(), a = C.clone().addScaledVector(dir, 0.22).setY(0.95), b = s.clone().addScaledVector(dir, -0.45).setY(0.62);
+    const m = new THREE.Mesh(new THREE.TubeGeometry(new Poly([a, b]), 24, 0.028, 5), leashMat(cols[k % cols.length], 15)); m.castShadow = true; ringGroup.add(m);
+  }
+  // the town's new night: strings of paper lanterns from the pole's crown out to eight posts beyond the ring
+  // (lantern bodies are one instanced mesh, the glows one Points cloud: 2 draw calls for the lot)
+  const LN = 8, PER = 9, PR_R = 9.4, top = v3(C.x, 6.1, C.z), bodies = [], glows = [], gcol = [];
+  const lcols = [0xffb04a, 0xff7a3a, 0xffd27a, 0xff5a4a];
+  const postM = std(0x4a3422, { roughness: 0.9 }), wireM = new THREE.LineBasicMaterial({ color: 0x2a2018 });
+  for (let k = 0; k < LN; k++) {
+    const a = (k + 0.5) / LN * 2 * PI, P0 = v3(C.x + Math.cos(a) * PR_R, 3.3, C.z + Math.sin(a) * PR_R);
+    addBox(ringGroup, [0.14, 3.4, 0.14], [P0.x, 1.7, P0.z], postM);
+    const pts = [];
+    for (let j = 0; j <= 24; j++) { const u = j / 24, p = top.clone().lerp(P0, u); p.y -= 1.1 * Math.sin(u * PI); pts.push(p); }
+    ringGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireM));
+    for (let j = 1; j <= PER; j++) { const u = (j + 0.3) / (PER + 1.3), p = top.clone().lerp(P0, u); p.y -= 1.1 * Math.sin(u * PI) + 0.22; bodies.push([p, lcols[(k + j) % 4]]); }
+  }
+  const lb = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), bodies.length), mm = new THREE.Matrix4(), cc = new THREE.Color();
+  bodies.forEach(([p, col], i) => { mm.makeScale(1, 1.25, 1).setPosition(p); lb.setMatrixAt(i, mm); lb.setColorAt(i, cc.set(col)); glows.push(p.x, p.y, p.z); cc.set(col); gcol.push(cc.r, cc.g, cc.b); });
+  ringGroup.add(lb);
+  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(glows, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(gcol, 3));
+  const gt = glowTex([[0, 'rgba(255,255,255,1)'], [0.18, 'rgba(255,255,255,0.55)'], [0.5, 'rgba(255,255,255,0.12)'], [1, 'rgba(255,255,255,0)']]);
+  ringGroup.add(new THREE.Points(gg, new THREE.PointsMaterial({ map: gt, size: 1.5, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, sizeAttenuation: true })));
+  // a soft warm pool on the cobbles under the strings
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(10.5, 48), new THREE.MeshBasicMaterial({ map: glowTex([[0, 'rgba(255,170,90,0.0)'], [0.45, 'rgba(255,170,90,0.10)'], [0.8, 'rgba(255,150,70,0.16)'], [1, 'rgba(0,0,0,0)']]), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: -3 }));
+  pool.rotation.x = -PI / 2; pool.position.set(C.x, 0.05, C.z); ringGroup.add(pool);
+}
+// ---------- leashes: TubeGeometry along a polyline that sags like a rope; red webbing, a white band every step ----------
+class Poly extends THREE.Curve {
+  constructor(p) { super(); this.p = p; this.c = [0]; for (let i = 1; i < p.length; i++) this.c.push(this.c[i - 1] + p[i].distanceTo(p[i - 1])); this.L = this.c[this.c.length - 1] || 1; }
+  getPoint(t, out = v3(0, 0, 0)) {
+    const s = clamp(t) * this.L; let i = 1; while (i < this.p.length - 1 && this.c[i] < s) i++;
+    const a = this.c[i - 1], b = this.c[i]; return out.copy(this.p[i - 1]).lerp(this.p[i], b > a ? (s - a) / (b - a) : 0);
+  }
+}
+function leashMat(col = 0xc22a2a, bands = 10) {
+  return new THREE.MeshStandardMaterial({ roughness: 0.7, map: canvasTex(1024, 8, (g, w, h) => {
+    g.fillStyle = '#' + new THREE.Color(col).getHexString(); g.fillRect(0, 0, w, h); g.fillStyle = '#f6f4ee';
+    for (let k = 0; k < bands; k++) { const x = (k + 0.5) / bands * w; g.fillRect(x - 6, 0, 12, h); }
+    if (bands === 10) { g.fillStyle = '#e0b040'; g.fillRect(w / 2 - 9, 0, 18, h); } // the middle: a brass ring between band 5 and 6
+  }) });
+}
+const LEASH_MAT = leashMat();
+// points of a rope of length len hanging from A to B (straight when taut), resting on the ground where it touches it
+function ropePts(A, B, len, n = 16) {
+  const L = A.distanceTo(B), sag = L >= len ? 0 : Math.sqrt(3 * L * (len - L) / 8), out = [];
+  for (let k = 0; k <= n; k++) { const s = k / n, p = A.clone().lerp(B, s); p.y = Math.max(0.035, p.y - 4 * sag * s * (1 - s)); out.push(p); }
+  return out;
+}
+function leash(k, pts, r = 0.03) { const m = PR.leash[k]; m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(new Poly(pts), Math.max(24, pts.length * 3), r, 5); m.visible = true; return m; }
+// ---------- Biscuit (assets/dog.glb, faces +Z): legs re-pivoted at the hips so they can swing ----------
+function buildDog(s = 0.85, rc = null) {
+  const dog = new THREE.Group(); const inner = place('dog', v3(0, 0, 0), 0, s, rc, { parent: dog, shadow: true }); world.add(dog);
+  inner.updateMatrixWorld(true); dog.inner = inner; dog.legs = [];
+  for (const nm of ['FL', 'FR', 'BL', 'BR']) {
+    const leg = inner.getObjectByName('Leg' + nm), paw = inner.getObjectByName('Paw' + nm); if (!leg) continue;
+    const bb = new THREE.Box3().setFromObject(leg), c = bb.getCenter(v3(0, 0, 0)), piv = new THREE.Object3D();
+    piv.position.set(c.x / s, bb.max.y / s, c.z / s); inner.add(piv); piv.updateMatrixWorld(true);
+    piv.attach(leg); if (paw) piv.attach(paw); dog.legs.push({ piv, front: nm[0] === 'F', left: nm[1] === 'L' });
+  }
+  dog.tail = inner.getObjectByName('Tail'); dog.collar = inner.getObjectByName('CollarRing');
+  return dog;
+}
+// pos, heading (ry: the dog faces local +Z), o: { gait 0 stand / 1 trot / 2 gallop, t, sit, lie, bark (local time of a bark) }
+function dogPose(pos, ry, o = {}) {
+  const dog = o.d || DOG0;
+  const t = o.t || 0, gt = o.gait || 0; dog.visible = true; dog.position.copy(pos); dog.rotation.set(0, ry, 0); dog.inner.rotation.set(0, 0, 0); dog.inner.position.set(0, 0, 0);
+  const w = gt ? (gt > 1 ? 15 : 11) : 0, A = gt > 1 ? 0.75 : 0.5;
+  // with o.dist (ground covered) the gait cycle is locked to it: one cycle per stride, so the paws do not skate
+  const sc = dog.inner.scale.x / 0.85, ang = o.dist !== undefined && gt ? 2 * PI * o.dist / ((gt > 1 ? 1.5 : 1.0) * sc) : t * w;
+  dog.legs.forEach((L, i) => { const ph = (L.front ? 0 : PI) + (L.left ? 0 : (gt > 1 ? 0.6 : PI)); L.piv.rotation.set(gt ? A * Math.sin(ang + ph) : 0, 0, 0); });
+  if (gt) { dog.inner.position.y = Math.abs(Math.sin(ang)) * (gt > 1 ? 0.12 : 0.05); dog.inner.rotation.x = (gt > 1 ? 0.08 : 0.03) * Math.sin(ang * 2); }
+  if (o.sit) { dog.inner.rotation.x = -0.5; dog.inner.position.y = -0.12; dog.legs.forEach(L => { if (!L.front) L.piv.rotation.x = 1.1; }); }
+  if (o.lie) { dog.inner.position.y = -0.3; dog.legs.forEach(L => L.piv.rotation.x = L.front ? -1.3 : 1.3); }
+  if (o.bark !== undefined) { const db = t - o.bark; if (db > -0.05 && db < 0.35) dog.inner.rotation.x -= 0.12 * Math.sin(clamp(db / 0.35) * PI); }
+  if (dog.tail) dog.tail.rotation.set(-0.7, Math.sin(t * 13) * 0.5, 0);
+}
+function dogCollar() { dog.updateMatrixWorld(true); return dog.collar ? dog.collar.getWorldPosition(v3(0, 0, 0)) : dog.position.clone().add(v3(0, 0.55, 0)); }
+// Biscuit running his circle (angle phi around the post at radius r): position + heading (tangent, counter-clockwise from above)
+function dogCircle(phi, r = LEASH_L - 0.25, o = {}) { const p = v3(BP.x + Math.cos(phi) * r, 0, BP.z + Math.sin(phi) * r); dogPose(p, Math.atan2(-Math.sin(phi), Math.cos(phi)) + (o.cw ? PI : 0), { dist: (phi + 100) * r, ...o }); return p; }
+function postRing() { return v3(BP.x, 0.42, BP.z); }
+// ---------- the bedroom (far away from the town): bed, nightstand, the alarm clock, the photo of the two at six ----------
+const BED = v3(300, 0, 0);
+let alarmMats = [], photoMat;
+function buildBedroom() {
+  const I = (g, n, x, y, z, ry = 0, s = 1, o = {}) => place(n, v3(x, y, z), ry, s, o.rc || null, { parent: g, ...o });
+  const b = room(BED, 0x8fb2d6, 0x9a6b42, 1.5); windowIn(b, 1.5); outsideBackdrop(b, 1.5);
+  // the far clock pole through the window: a tiny lit dial above the garden
+  farDial = new THREE.Mesh(new THREE.CircleGeometry(0.35, 24), new THREE.MeshBasicMaterial({ color: 0xffe6b0, fog: false })); farDial.position.set(BED.x + 2.4, 3.2, -24); world.add(farDial);
+  I(b, 'bed', -3.4, 0, -2.4, 0, 1, { rc: { Blanket: 0x2f6fde } });
+  I(b, 'nightstand', -1.5, 0, -4.02, 0.03); I(b, 'in_lamp_table', -1.82, 1.0, -4.12, 0.4);
+  const clk = addBox(b, [0.3, 0.2, 0.12], [-1.2, 1.1, -3.9], std(0x2a2a2e), [0, -0.35, 0]);
+  alarmMats = ['11:29', '11:30'].map(s => new THREE.MeshBasicMaterial({ map: canvasTex(128, 64, (g) => { g.fillStyle = '#100808'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#ff3a28'; g.font = '700 44px Cap'; g.textAlign = 'center'; g.fillText(s, 64, 48); }) }));
+  PR.alarm = addBox(clk, [0.24, 0.13, 0.01], [0, 0, 0.065], alarmMats[0]);
+  const f = I(b, 'frame', -1.45, 1.3, -4.3, 0.25, 0.22, { rx: -0.12 });
+  f.traverse(n => { if (n.isMesh && n.material.name === 'Photo') photoMat = n.material = new THREE.MeshBasicMaterial({ color: 0xffffff }); });
+  I(b, 'in_toy_box', -4.6, 0, 1.4, PI / 2 + 0.1); I(b, 'in_poster', -5.44, 3.1, -0.6, PI / 2); I(b, 'in_rug', 0.6, 0, 0.4, 0.12); I(b, 'in_bookshelf_full', -5.12, 0, 3.4, PI / 2);
+  I(b, 'in_corkboard', 3.2, 2.6, -4.4, 0, 0.9);
+  addBox(b, [0.5, 0.36, 0.01], [3.2, 2.7, -4.33], new THREE.MeshStandardMaterial({ roughness: 0.9, map: canvasTex(200, 144, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2a62c2'; g.lineWidth = 5;
+    g.beginPath(); g.arc(70, 60, 22, 0, 2 * PI); g.stroke(); g.fillStyle = '#e04a2a'; g.font = '900 22px Cap'; g.fillText('BENJI + DAN', 40, 130); g.beginPath(); g.moveTo(120, 30); g.lineTo(120, 100); g.stroke(); }) }), [0, 0, 0.06]); // Benji's drawing
+  curtainL = I(b, 'curtain', 0.2, 2.5, -4.3, 0, 1, { rc: { Curtain: 0x3f5fa0 } }); curtainR = I(b, 'curtain', 2.8, 2.5, -4.3, PI, 1, { rc: { Curtain: 0x3f5fa0 } });
+  // the blanket over him and his blue sneakers sticking out at the foot of the bed
+  PR.blanket = addBox(world, [1.1, 0.3, 1.3], [BED.x - 3.4, 0.98, -2.3], std(0x2f6fde, { roughness: 0.9 }));
+  PR.sneakers = [0, 1].map(i => place('shoe', v3(BED.x - 3.55 + i * 0.3, 1.0, -1.68), PI, 1.25, { ShoeUpper: 0x3a6ad8 }, { rx: -PI / 2 }));
+  porchLight = new THREE.PointLight(0x9ab4ff, 0, 9, 1.2); porchLight.position.set(BED.x + 1.5, 3.4, -5.6); world.add(porchLight);
+}
+let curtainL, curtainR, porchLight;
+// ---------- the mayor's book: spreads drawn on the 'Page' material (one UV spread) ----------
+const BOOK = {};
+function bookSpread(kind) {
+  if (BOOK[kind]) return BOOK[kind];
+  // 'mon0' / 'wed0': the page before the pencil finishes; 'mon1': the first digit (on "two"), 'mon2': the whole number (on "twelve"), no stamp yet
+  const key = kind, stg = /\d$/.test(kind) ? +kind.slice(-1) : 3, full = stg === 3; kind = kind.replace(/\d$/, '');
+  return BOOK[key] = canvasTex(1024, 720, (g, w, h) => {
+    g.fillStyle = '#f3ead2'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(w / 2 - 6, 0, 12, h);
+    g.strokeStyle = 'rgba(70,110,170,0.35)'; g.lineWidth = 2; for (let y = 96; y < h - 20; y += 44) { g.beginPath(); g.moveTo(30, y); g.lineTo(w / 2 - 24, y); g.moveTo(w / 2 + 24, y); g.lineTo(w - 30, y); g.stroke(); }
+    const ink = '#1a2a4a', red = '#b0201a', R = (s, x, y, sz = 30, col = ink, wt = 800) => { g.fillStyle = col; g.font = `${wt} ${sz}px Cap`; g.fillText(s, x, y); };
+    g.textAlign = 'left';
+    if (kind === 'morning' || kind === 'week') {
+      R(kind === 'week' ? 'STEPS  MON - SUN' : 'MORNING LIST', 40, 62, 38, red, 900);
+      const rows = [['MRS. ODELL', [406, 409, 405, 407, 410, 406, 408]], ['T. KAPLAN', [409, 405, 411, 406, 408, 409, 405]], ['R. VOSS', [405, 407, 406, 409, 405, 407, 410]],
+        ['BENJI', [408, 411, 407, 409, 406, 410, 408]], ['DANIEL', [408, 411, 407, 409, 406, 410, 408]], ['J. MARSH', [410, 406, 408, 405, 409, 405, 407]], ['A. ROSS', [407, 410, 405, 408, 407, 406, 409]]];
+      const cols = kind === 'week' ? 7 : 1;
+      rows.forEach(([n, v], i) => {
+        const y = 128 + i * 44, hl = n === 'BENJI' || n === 'DANIEL';
+        R(n, 40, y, 28, ink, hl ? 900 : 700);
+        for (let c = 0; c < cols; c++) R(String(v[c]), (kind === 'week' ? 300 : 340) + c * (kind === 'week' ? 98 : 0), y, hl ? 32 : 28, hl ? '#0a1a3a' : ink, hl ? 900 : 700);
+      });
+      if (kind === 'week') { g.strokeStyle = 'rgba(200,40,30,0.8)'; g.lineWidth = 4; for (let c = 0; c < 7; c++) { g.beginPath(); g.ellipse(326 + c * 98, 128 + 3.5 * 44 - 10, 40, 44, 0, 0, 2 * PI); g.stroke(); } }
+      R('everyone at the line', w / 2 + 50, 128, 26, ink, 600); R('nobody taken', w / 2 + 50, 172, 26, ink, 600);
+      if (kind === 'week') { R('MON  MR. PELL  212', w / 2 + 50, 260, 26, red, 800); R('TUE  BAKER  380', w / 2 + 50, 304, 26, red, 800); R('WED  20 | 20  MIRACLE', w / 2 + 50, 348, 26, red, 800); }
+    }
+    if (kind === 'mon' || kind === 'tue') {
+      R(kind === 'mon' ? 'MONDAY' : 'TUESDAY', 40, 62, 40, red, 900);
+      R(kind === 'mon' ? 'MR. PELL' : 'BAKER (A. ROSS)', 40, 150, 40); R('steps:', 40, 230, 32, ink, 700); if (stg >= 1) { const n = kind === 'mon' ? '212' : '380'; R(stg === 1 ? n[0] : n, 160, 236, 64, ink, 900); }
+      if (kind === 'tue') R('went back for pie', 40, 300, 26, ink, 600);
+      if (full) { g.save(); g.translate(w * 0.25, h * 0.8); g.rotate(-0.18); g.strokeStyle = red; g.lineWidth = 9; g.strokeRect(-150, -52, 300, 104); R('TAKEN', -126, 30, 84, red, 900); g.restore(); }
+    }
+    if (kind === 'wed') {
+      R('WEDNESDAY', 40, 62, 40, red, 900); R('PETERS TWINS', 40, 150, 40); R('20  |  20', 40, 236, 64, ink, 900); R('nobody taken', 40, 300, 28, ink, 600);
+      if (full) { g.save(); g.translate(w * 0.27, h * 0.66); g.rotate(-0.08); R('MIRACLE?', -190, 20, 78, red, 900); g.strokeStyle = red; g.lineWidth = 6; g.beginPath(); g.ellipse(-10, -6, 230, 74, 0, 0, 2 * PI); g.stroke(); g.beginPath(); g.ellipse(-6, -4, 244, 84, 0.03, 0, 2 * PI); g.stroke(); g.restore(); }
+      // the sketch: the pole, a dashed circle through two stick figures back to back
+      const cx = w * 0.75, cy = h * 0.7; g.strokeStyle = ink; g.lineWidth = 5; g.fillStyle = ink; g.beginPath(); g.arc(cx, cy, 10, 0, 2 * PI); g.fill();
+      g.setLineDash([14, 12]); g.beginPath(); g.arc(cx, cy, 110, 0, 2 * PI); g.stroke(); g.setLineDash([]);
+      for (const s of [-1, 1]) { const x = cx - 110 + s * 14, y = cy; g.beginPath(); g.arc(x, y - 40, 11, 0, 2 * PI); g.stroke(); g.beginPath(); g.moveTo(x, y - 29); g.lineTo(x, y + 12); g.lineTo(x - 10 * s, y + 38); g.moveTo(x, y + 12); g.lineTo(x + 6 * s, y + 38); g.stroke(); }
+    }
+  });
+}
+function showBook(kind, pos, rot = [0, 0, 0], s = 1) {
+  PR.book.visible = true; PR.book.position.copy(pos); PR.book.rotation.set(rot[0], rot[1], rot[2]); PR.book.scale.setScalar(s);
+  if (PR.pageMat && PR.pageMat.map !== bookSpread(kind)) { PR.pageMat.map = bookSpread(kind); PR.pageMat.map.flipY = false; PR.pageMat.map.needsUpdate = true; PR.pageMat.color.set(0xffffff); PR.pageMat.needsUpdate = true; }
+}
+
+
+
+// ---------- the cast of "Closest" ----------
+// dan = Daniel (av2_daniel, always the hero), ben = Benji (av2_friend), mayor, mom; pell = Mr. Pell (crowd_15), baker (crowd_10 + hat),
+// twinA / twinB = the Peters twins (crowd_38 twice). Townsfolk: 'c' + their crowd number (c25 = av_crowd_25 ...).
+const AVN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45];
+const crowdAv = n => 'av_crowd_' + String(n).padStart(2, '0');
+const KIDS = [9, 31, 17, 24, 1, 7, 33];
+// the nightly race (24 runners), the row at the town limit (30), the final ring (30; Pell, the baker and crowd_25 are gone)
+const RACE = [4, 6, 22, 9, 13, 19, 2, 11, 7, 28, 16, 31, 34, 0, 21, 12, 29, 3, 24, 14, 40, 5, 33, 26];
+const ROW = [4, 6, 22, 9, 13, 19, 2, 11, 7, 28, 16, 31, 34, 0, 21, 12, 29, 3, 24, 14, 40, 5, 33, 26, 18, 36, 20, 30, 23, 44];
+const RING = [4, 6, 22, 9, 13, 19, 2, 11, 7, 28, 16, 31, 34, 0, 21, 12, 29, 3, 24, 14, 40, 5, 33, 26, 18, 36, 20, 30, 23, 44];
+function buildCast() {
+  makeChar('dan', { av: 'av2_daniel' });
+  makeChar('ben', { av: 'av2_friend' });
+  makeChar('mayor', { av: 'av2_mayor', fmap: { smile: 'f_c_grin', happy: 'f_c_grin' } });
+  makeChar('mom', { av: 'av2_mom' });
+  makeChar('pell', { av: crowdAv(15) }); makeChar('baker', { av: crowdAv(10) });
+  makeChar('twinA', { av: crowdAv(38) }); makeChar('twinB', { av: crowdAv(38) });
+  for (const n of AVN) makeChar('c' + n, { av: crowdAv(n) });
+  DOG0 = dog = buildDog(); PET = buildDog(0.62, { Fur: '#3b3734', FurDark: '#221f1d', FurLight: '#f4f1ea', Collar: '#3a78d8' }); PET.visible = false;
+  // the baker's white hat (head-joint studs)
+  const hat = new THREE.Group(), wm = std(0xf8f6f0, { roughness: 0.8 });
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.6, 0.7, 16), wm); band.position.y = 1.15; hat.add(band);
+  const puff = new THREE.Mesh(new THREE.SphereGeometry(0.82, 16, 10), wm); puff.scale.set(1, 0.62, 1); puff.position.y = 1.75; hat.add(puff);
+  hat.traverse(n => { if (n.isMesh) n.castShadow = true; }); CH.baker.P.Head.add(hat);
+  // Benji's cast (left leg, joint studs): from line 22c to the end
+  const sc = CH.ben.sc; PR.cast = place('cl_cast', v3(0, 0, 0), 0, 1 / sc, null, { parent: CH.ben.P.LegL, shadow: true });
+  PR.cast.position.set(0, 0, 0); PR.cast.scale.set(1.12 / sc, 1.02 / sc, 1.12 / sc);
+}
+// sitting on the ground: the 'sit' clip keeps the hips at standing height, so the body is lowered by 1.5 studs
+const sitY = id => -0.6 * CH[id].sc / AV_SCALE;
+
+
+
+// ---------- shots: one per narration line (docs/shotlist.md). Every action is keyed to a WORD of its line (wd / lineWordTime) ----------
+const Z0 = v3(0, 0, 0);
+function shoot(t) { cam(Z0, Z0, Z0, Z0, 0, 50, 0, t); }
+const faceTo = (from, to) => face2(from, to) + PI; // heading that makes a character face `to`
+const RY_E = -PI / 2, RY_W = PI / 2, RY_N = PI, RY_S = 0; // facing +X / -X / +Z / -Z
+function setLook(name, focus) {
+  look(name, focus);
+  const nt = !!curLook.night && !curLook.indoor;
+  CLK.face.emissiveIntensity = nt ? 0.75 : 0; dialHalo.visible = nt; porchBulb.material.emissiveIntensity = nt ? 2.4 : 0;
+}
+function limitLight(k = 1) { warm.position.set(149.6, 3.2, 6.4); warm.intensity = 16 * k; warm.distance = 16; warm.color.set(0xffa860); }
+function sqLight(k = 1) { warm.position.set(-17, 6.6, 0.9); warm.intensity = 10 * k; warm.distance = 22; warm.color.set(0xffc27a); } // the dial's glow on the square
+function bulb(k = 1) { prac.position.set(8.2, 2.7, 8.9); prac.intensity = 5 * k; prac.distance = 8; } // Daniel's front porch bulb
+// bell strikes per line (word, occurrence): every one of them is on screen (docs/shotlist.md 3.1)
+const BELLS = { 0: [['midnight']], 35: [['midnight'], ['hand'], ['between']], 36: [['it', 0], ['benji'], ['it', 1], ['me']], 37: [['takes'], ['closest']], 38: [['and'], ['one']], 39: [['twelfth']], 44: [['clock']] };
+const BT = i => (BELLS[i] || []).map(([w, n]) => wd(w, n || 0, 0.5));
+// hand position (end of the arm) of a posed character, world
+function handPos(id, side = 'R') { const ch = CH[id]; ch.g.updateMatrixWorld(true); return ch.P['Arm' + side].localToWorld(v3(0, -1.85, 0)); }
+// a runner from a toward b at v units/s, T seconds after setting off
+function runner(id, a, b, T, v, o = {}) { const L = a.distanceTo(b); return walk(id, a, b, clamp(T * v / L), T, { speed: 14, ...o }); }
+// the nightly race east along the street
+function race(t, o = {}) {
+  RACE.forEach((n, j) => {
+    if ((o.except || []).includes(n) || (o.thin && j % o.thin)) return;
+    const x0 = (o.x0 ?? 4) + hash(j, 1) * (o.spread ?? 30), z0 = 2.3 + hash(j, 2) * (o.zw ?? 4.6), v = (o.v ?? 3.6) + hash(j, 4) * 1.4, y = gy(x0, z0);
+    if (j === 5) { // the dog owner jogs at the piggyback's pace, in the near lane just ahead of the two
+      const ax = (o.x0 ?? 4) + 0.55 * (o.spread ?? 30) - 2.0; runner('c' + n, v3(ax, gy(ax, 3.1), 3.1), v3(ax + 90, gy(ax, 3.1), 3.1), t + (o.t0 || 0), 3.5, { face: 'worried' }); return;
+    }
+    const kid = KIDS.includes(n), slow = !kid && j % 7 === 3; // kids sprint ahead, a few older folk jog behind
+    runner('c' + n, v3(x0, y, z0), v3(x0 + 90, y, z0 + (hash(j, 6) - 0.5) * 1.2), t + (o.t0 || 0), kid ? v + 0.9 : slow ? v * 0.6 : v,
+      { face: kid ? 'happy' : (hash(j, 8) > 0.5 ? 'worried' : 'normal'), amp: slow ? 0.8 : undefined, headX: slow ? 0.15 : 0 });
+  });
+  // one family brings their dog: a small black-and-white terrier galloping beside its owner on a short leash
+  const jo = 5, on = RACE[jo];
+  if (!o.noPet && !(o.except || []).includes(on) && !(o.thin && jo % o.thin) && CH['c' + on].g.visible) {
+    const ow = CH['c' + on].g.position, dp = v3(ow.x + 0.8, 0, ow.z - 0.5);
+    dogPose(dp, PI / 2, { d: PET, t: t + 0.3, gait: 2 }); PET.updateMatrixWorld(true);
+    const col = PET.collar ? PET.collar.getWorldPosition(v3(0, 0, 0)) : dp.clone().add(v3(0, 0.4, 0));
+    leash(1, ropePts(handPos('c' + on, 'L'), col, 1.15, 10), 0.022);
+  }
+}
+// the town waiting inside the line at the town limit, facing back toward the town (they watch for the hand)
+function limitRow(t, o = {}) {
+  const ex = o.except || [];
+  ROW.forEach((n, k) => {
+    if (ex.includes(n)) return;
+    const z = -6.2 + k * 0.72 + (hash(k, 3) - 0.5) * 0.2; if (o.gap && Math.abs(z - o.gap[0]) < o.gap[1]) return;
+    const x = 148.75 + (hash(k, 5) - 0.5) * 0.4 - (k % 2) * 0.6, id = 'c' + n, ry = RY_W + (hash(k, 7) - 0.5) * 0.5;
+    if (o.sit) S(id, v3(x, sitY(id), z), ry, { t: t + k, sit: true, calm: true, face: o.face || ['normal', 'worried', 'sad', 'happy'][k % 4], lookAt: o.lookAt, lookW: 0.6 });
+    else S(id, v3(x, 0, z), ry, { t: t + k, face: o.face || (k % 3 ? 'worried' : 'normal'), look: hash(k, 2) > 0.75 ? 0.4 : 0, lookAt: o.lookAt, lookW: 0.7 });
+  });
+}
+// Benji carries Daniel on his back, heads together (pose rig 'piggy'); carrier / rider can be swapped (line 25)
+function piggy(pos, ry, o = {}) {
+  const cr = o.carrier || 'ben', rd = o.rider || 'dan', t = o.t || 0;
+  const co = { t, face: o.cf || 'grin', carry: o.carry ?? 1, lookAt: o.clook, lookW: 0.7, ...(o.co || {}) };
+  if (o.dist !== undefined) Object.assign(co, { walk: t * 9, dist: o.dist, run: !!o.run, amp: o.run ? 1 : 0.75 });
+  const c = S(cr, pos, ry, co);
+  const hc = c.sc / AV_SCALE, hr = CH[rd].sc / AV_SCALE, dy = c.g.position.y - pos.y;
+  const off = v3(o.dx ?? 0.2, 0.8 * hc + 0.4 - 0.8 * hr + dy, 0.38).applyAxisAngle(v3(0, 1, 0), ry);
+  S(rd, pos.clone().add(off), ry, { t: t + 1, face: o.rf || 'happy', ride: 1, calm: true, headX: o.rheadX ?? -0.05, lookAt: o.rlook, lookW: 0.8,
+    rideSwing: o.dist !== undefined ? 1 : 0, rideT: o.dist !== undefined ? o.dist * 2.2 : 0, ...(o.ro || {}) });
+}
+// the climax rig: the two kids at the pole, the leash tied by its middle (5 bands each side)
+const KB = v3(-17.2, 0.95, 2.8), KD = v3(-16.8, 0.95, 2.8);
+function poleKids(t, o = {}) {
+  const bp = v3(B5.x, sitY('ben'), B5.z), dp = v3(D5.x, sitY('dan'), D5.z);
+  S('ben', bp, RY_E, { t, sit: true, hold: 0.55, face: o.bf || 'normal', lookAt: o.blook, lookW: 0.9, calm: true });
+  if (o.dan !== false) S('dan', dp, RY_W, { t: t + 2, sit: true, hold: 0.55, face: o.df || 'normal', lookAt: o.dlook, lookW: 0.9, calm: true });
+  PR.cast.visible = true;
+  const hb = handPos('ben'), hd = o.dan !== false ? handPos('dan') : null;
+  const pts = ropePts(hb, KB, 2.05, 8); if (hd) pts.push(...ropePts(KD, hd, 2.05, 8)); else pts.push(...ropePts(KD, KD.clone().add(v3(0.3, -0.9, -0.2)), 1.2, 6));
+  leash(0, pts);
+}
+function knot() { PR.knot.visible = true; }
+// write the camera by hand (shots whose framing follows something that moves)
+function camAt(p, l, fov = 45, roll = 0) { camera.up.set(0, 1, 0); camera.position.copy(p); camera.lookAt(l); camera.rotateZ(roll * PI / 180); camera.fov = fov; camera.updateProjectionMatrix(); }
+// the cold-open townsfolk standing at different distances from the pole (crowd_25 is the nearest)
+const TOP0 = [[25, -11, 3.6], [6, -23.5, 6.4], [13, -10.0, 6.6], [22, -25.0, 1.8], [4, -9.2, 0.2], [19, -21.5, -2.6], [28, -6.0, 1.2], [16, -27.5, 8.4]]; // the man (25) is the closest: 6 steps; the rest 7.4-8.2 (inside the top-down)
+// crowd-taken man of the cold open
+const MAN = v3(-11, 0, 3.6);
 const SHOTS = [
-  /*0 hook*/ (u, t) => {
-    look('night', LAKE);
-    // the last townsfolk hurrying home off the lake road (nobody looks back at the water); a mum tows her kid
-    walk('c0', v3(-9, 0.16, 1.3), v3(-2.5, 0.16, 1.5), u, t, { speed: 9, headX: 0.15 });
-    walk('c1', v3(6.5, 0.16, 1.1), v3(1.5, 0.16, 1.3), u, t, { speed: 7, sad: true });
-    walk('c16', v3(-4, 0.16, 6.6), v3(4.5, 0.16, 6.8), u, t, { speed: 11, act: [[0, 'hold', { only: ['ArmR'], w: 0.8 }]] });
-    walk('c3', v3(-4.8, 0.16, 6.3), v3(3.7, 0.16, 6.4), u, t, { speed: 11, look: 0.5 });
-    if (tagIs('sign')) { warm.position.set(-2.3, 2.3, -2.7); warm.intensity = 10; } // a torch someone left lit by the sign
-    cam(v3(0, 26, 30), v3(0, 9, 4), v3(0, 0, -14), v3(0, 1, -20), u, 50, 0, t); },
-  /*1 someone behind you*/ (u, t) => {
-    look('night', v3(2, 0, -6));
-    const tT = wd('turn', 0, 0.62), uT = tT / CUR.d, turned = u > uT;
-    if (!tagIs('pov')) S('dan', v3(2, 0, -5.4), PI * snap(u, uT, 4, 0.5), { t, face: turned ? 'shock' : 'normal', headX: 0.35 * (1 - snap(u, uT - 0.02, 4, 0.6)),
-      act: [[0, 'crouch', { w: 0.45 }], [tT - 0.05, 'whoa', { hold: 0.45 }]], scared: snap(u, uT + 0.12, 4, 0.45) * 0.3, look: turned ? 0.5 * snap(u, uT + 0.15, 3, 0.6) : 0 });
-    if (!turned && t > wd('someone', 0, 0.35) - 0.1) S('ghost', v3(3.2, 0, -4.4), 0.25, { t, calm: true, headX: 0.1 }); // behind him: only in the water
-    cam(v3(0.5, 4.6, -16), v3(1.2, 3.8, -12.8), v3(2.2, 0, -8.2), v3(2.2, 0.4, -7.2), u, 45, 0, t);
+  /*0 In this town, at midnight, the clock in the square takes whoever is closest to it.*/ (u, t) => {
+    setLook('night', v3(-12, 0, 3)); sqLight(0.8);
+    clockJump(11, 59, wd('midnight', 0, 0.25), t); bellSwing(BT(0), t);
+    TOP0.forEach(([n, x, z], j) => { const p = v3(x, gy(x, z), z); S('c' + n, p, faceTo(p, C), { t: t + j * 0.7, calm: true, face: n === 25 ? 'normal' : 'worried', lookAt: v3(-17, 8, 2.8), lookW: 0.5 }); });
+    if (tagIs('top')) { CUR.fill = 2.2; const tc = wd('closest', 0, 0.85); prac.position.set(-11, 2.4, 3.6); prac.distance = 5; prac.intensity = 14 * ease(seg(t, tc - 0.15, tc + 0.2)); }
+    shoot(t);
   },
-  /*2 8PM bell, curtains, locks*/ (u, t, d) => {
-    look('night', v3(-17, 0, 15));
-    const tS = subT('bell'); if (t > tS) bellTower.rotation.z = Math.sin((t - tS) * 5) * 0.35 * Math.min(1, (t - tS) * 2); // the mayor starts it on "sounds"
-    belfryLight();
-    if (tagIs('out')) setWindowsStaggered(1 - seg(t, subT('out') + 0.1, subT('lock'))); // lights go out house by house, towards us
-    if (tagIs('lock')) { look('indoor', HALL); warm.position.copy(HL(-0.2, 2.4, -2.6)); warm.intensity = 3.5; hallCurtains(0); frontDoor.position.z = -4.4 + Math.max(0, Math.sin((CUR.st - 0.05) * 40)) * 0.02 * (CUR.st < 0.2 ? 1 : 0); }
-    cam(v3(-15.5, 9.2, 6), v3(-16.2, 9.8, 8.5), v3(-17, 10.1, 15), v3(-17, 10.2, 15), u, 40, 0, t);
+  /*1 Its hand bends down and grabs one person.*/ (u, t) => {
+    setLook('night', v3(-13, 0, 3)); sqLight(0.8); setClock(12, 0);
+    const tH = wd('hand', 0, 0.15), tG = wd('grabs', 0, 0.5), tO = wd('one', 0, 0.7);
+    const lift = 9 * ease(seg(t, tO + 0.12, CUR.d + 0.9)), to = v3(MAN.x, 1.5 + lift, MAN.z);
+    arm({ to, ext: seg(t, tH - 0.05, tG + 0.1), open: 1 - 0.85 * seg(t, tO - 0.05, tO + 0.1) });
+    if (tagIs('man')) CUR.fill = 1.6; // his face reads under the claw
+    S('c25', v3(MAN.x, lift, MAN.z), faceTo(MAN, C) + 0.5, { t, face: t < tG - 0.35 ? 'normal' : t < tO + 0.35 ? 'shock' : 'blank', act: [[tG - 0.55, 'whoa', { hold: 0.7 }]],
+      lookAt: v3(-12.5, 7, 3), lookW: seg(t, tG - 0.7, tG - 0.2), float: lift > 0.02 ? 0.0001 : 0 });
+    shoot(t);
   },
-  /*3 day lake*/ (u, t) => {
-    look('day', LAKE); S('dan', v3(-1, 0, -4.8), PI, { t, headX: 0.12, act: [[wd('still', 0, 0.8) - 0.3, 'relief', { off: 0.6, w: 0.6, upper: 'T' }]] });
-    S('friend', v3(0.3, 0, -4.4), PI + 0.7, { t, talk: 0.6, lookAt: v3(-1, 1.5, -4.8), lookW: 0.7, face: 'happy' });
-    walk('c3', v3(-9, 0, -4.2), v3(-3.6, 0, -4.6), u, t, { speed: 9, act: [[0, 'skip', { w: 0.9, rate: 1.1 }]], face: 'happy' }); cam(v3(-14, 4, -2), v3(10, 3.4, -3), v3(0, 0, -24), v3(0, 0.5, -26), u, 50, 0, t); },
-  /*4 reflection doesn't wave back*/ (u, t) => {
-    look('night', v3(2, 0, -6));
-    const uW = wd('if', 0, 0.7) / CUR.d, uD = wd("doesn't", 0, 0.86) / CUR.d, uB = wd('back', 0, 0.94) / CUR.d, w = snap(u, uW, 4, 0.45);
-    const fc = u > uB ? 'scared' : u > wd('changes', 0, 0.3) / CUR.d ? 'worried' : 'normal', hx = 0.3 * (1 - snap(u, uW - 0.05, 3, 0.6));
-    S('dan', v3(2, 0, -5.4), 0, { t, waveR: w * (1 - snap(u, uB, 4, 0.5)), noRefl: true, scared: snap(u, uB + 0.02, 5, 0.45) * 0.6, face: fc, headX: hx });
-    S('danT', v3(2, 0, -5.4), 0, { t, calm: true, headX: hx, face: u > uB ? 'f_c_smug' : u > uD ? 'blank' : fc === 'scared' ? 'worried' : fc }); // the reflection keeps still
-    cam(v3(0.8, 4.2, -15), v3(1.4, 3.6, -12.4), v3(2, 0, -8.2), v3(2, 0.3, -7.4), u, 45, 0, t);
+  /*2 Nobody it takes ever comes back.*/ (u, t) => {
+    setLook('night', v3(-12, 0, 3)); sqLight(0.6);
+    const tE = wd('ever', 0, 0.5), y = 10.5 + 24 * ease(seg(t, 0, tE)), ext = 1 - seg(t, 0.5, tE + 0.05);
+    arm({ to: v3(MAN.x, y, MAN.z), ext, open: 0.15 + 0.85 * seg(t, 0.45, 0.75) });
+    if (y < 24) S('c25', v3(MAN.x, y - 1.5, MAN.z), faceTo(MAN, C) + 0.5, { t: t + 3, face: 'blank', float: 0.0001 });
+    setClock(12, 0);
+    PR.shoe.visible = true; PR.shoe.position.set(MAN.x + 0.1, 0.07, MAN.z + 0.15); PR.shoe.rotation.set(0, 0.7, 1.45 + 0.22 * Math.sin(t * 9) * Math.exp(-t * 1.2));
+    for (const [n, x, z] of [[13, -3.6, 9.2], [22, 3.0, 9.3]]) S('c' + n, v3(x, 0.45, z), RY_S, { t, face: 'worried', calm: true }); // faces peeking out of doors far behind
+    shoot(t);
   },
-  /*5 dad the inspector*/ (u, t) => {
-    look('day', v3(13, 0, -6));
-    const tN = wd('never', 0, 0.45), tD = wd('dark', 0, 0.66), tI = wd('inspector', 0, 0.3), sh = t > tD ? Math.sin((t - tD) * 13) * Math.exp(-(t - tD) * 2.2) * 0.35 : 0;
-    S('dad', v3(13, 0.45, -7.5), 0.6, { t, talk: true, hold: t < tN ? 0.5 : 0, headX: 0.3 * (1 - snap(t / CUR.d, tI / CUR.d, 3, 0.6)), headY: -0.3 + sh,
-      act: [[tI, 'hello', { w: 0.6, upper: 'T', hold: 0.6 }], [tN - 0.1, 'point', { upper: 'T', hold: 0.75 }], [wd('no', 0, 0.8) + 0.2, null]], face: t > tN ? 'worried' : 'normal' });
-    S('dan', v3(14.4, 0.45, -6.3), PI + 0.8, { t, headX: -0.15, lookAt: v3(13, 2.6, -7.5), lookW: 0.7, face: t > tN + 0.3 ? 'worried' : 'normal' });
-    cam(v3(8.2, 2.9, -12.6), v3(9.4, 2.6, -11.6), v3(13.6, 1.7, -7.0), v3(13.6, 1.6, -7.0), u, 50, 0, t);
+  /*3 Leave town, and it comes for you first.*/ (u, t) => {
+    setLook('night', v3(148, 0, 4));
+    const tT = wd('town', 0, 0.2), tC = wd('comes', 0, 0.55), tF = wd('first', 0, 0.85);
+    limitRow(t, { except: [14, 19, 4, 27], lookAt: v3(150, 1, 3.6) });
+    const cross = ease(seg(t, tT - 0.55, tT + 0.12)), pulled = ease(seg(t, tF - 0.05, tF + 0.35));
+    const x14 = lerp(lerp(149.0, 150.45, cross), 147.5, pulled), p14 = v3(x14, 0, 3.6);
+    if (t < tF) S('c14', p14, RY_E, { t, walk: cross * 6, dist: cross * 1.45, sneak: true, amp: 0.5, face: t > tC ? 'scared' : 'normal', headY: t > tC - 0.2 ? 0.8 * seg(t, tC - 0.2, tC + 0.2) : 0 });
+    else S('c14', p14, RY_E, { t, fall: 1, face: 'shock' });
+    [[19, 148.9, 2.9], [4, 148.6, 4.4], [27, 148.2, 3.7]].forEach(([n, x, z], j) => { const p = v3(x + 0.9 * seg(t, tF - 0.4, tF) - 0.9 * pulled, 0, z);
+      S('c' + n, p, RY_E, { t: t + j, face: 'shock', reach: seg(t, tF - 0.45, tF - 0.1), lookAt: v3(x14, 1.3, 3.6) }); });
+    const dive = ease(seg(t, tC - 0.04, tF + 0.1)), back = seg(t, tF + 0.35, CUR.d);
+    const to = v3(lerp(138, 150.4, dive) - 3 * back, lerp(16, 1.9, dive) + 9 * back * back, 3.6);
+    if (t > tC - 0.04) arm({ to, ext: 1, open: 1, apex: 33 });
+    warm.position.set(150.5, 3.5, 4.5); warm.intensity = 14; warm.distance = 16; warm.color.set(0xffa860);
+    shoot(t);
   },
-  /*6 he disappeared*/ (u, t) => {
-    look('fog', v3(13, 0, -8));
-    const clip = CH.dad.P.Clip; // the clipboard left on the dock
-    S('dad', v3(13, -40, -7), 0); // hidden below the world, keeps the clipboard ref
-    clipboardOnDock.visible = true;
-    cam(v3(10.5, 2.8, -4.5), v3(11.8, 1.9, -6.8), v3(13.3, 0.4, -9.6), v3(13.3, 0.4, -9.8), u, 45, 0, t);
-  },
-  /*7 dad calling at the window*/ (u, t) => {
-    look('indoor', BED); warm.position.copy(BL(-2, 4, 0)); warm.intensity = 3;
-    curtains(0); porchLight.position.copy(BL(1.5, 3.2, -6)); porchLight.intensity = 5; // the curtains stay shut: he only hears him
-    const tH = wd('heard', 0, 0.3); // sitting on the edge of his bed with a comic, then the voice: his head snaps to the window
-    S('dan', BL(-1.75, 0.55, -1.7), -PI / 2 + 0.2, { t, sit: true, hold: 0.42, face: t > tH ? 'scared' : 'normal', headX: t < tH ? 0.35 : 0,
-      lookAt: BL(1.5, 2.2, -4.6), lookW: 0.9 * snap(t / CUR.d, tH / CUR.d, 3, 0.6), scared: t > tH ? 0.15 * knockFlinchAt(t - tH) : 0 });
-    S('dad', BL(1.5, 0.7, -7.6), PI, { face: 'blank', t, calm: true, talk: u > 0.3, waveR: snap(u, 0.4, 3, 0.5) * 0.5 });
-    cam(BL(1.0, 3.4, 3.8), BL(0.2, 3.1, 2.6), BL(-0.6, 1.6, -3), BL(-0.2, 1.8, -3.4), u, 55, 0, t);
-  },
-  /*8 didn't open the curtains*/ (u, t) => {
-    look('indoor', BED); warm.position.copy(BL(-2, 4, 0)); warm.intensity = 3.2;
-    // he goes to the window and reaches for the gap in the curtains ... then the rule: his hand drops, he backs off
-    const tO = wd('opened', 0, 0.25), tT = wd('then', 0, 0.55), uO = tO / CUR.d, uT = tT / CUR.d;
-    const reach = snap(u, uO - 0.05, 2.2, 0.6) * (1 - snap(u, uT, 4, 0.5)); curtains(0.05 * reach);
-    porchLight.position.copy(BL(1.5, 2.4, -3.9)); porchLight.intensity = 1.2 + 3.5 * reach; // cold moonlight leaking through the gap he opens
-    S('dan', BL(0.6, 0, -3.3 + 0.35 * seg(u, uT, 1)), -0.74, { t, point: 0.95 * reach, calm: true, face: u > uT ? 'scared' : 'worried', headX: -0.06,
-      scared: 0.3 * snap(u, uT + 0.03, 5, 0.45) });
-    cam(BL(-1.6, 2.6, 1.4), BL(-2.1, 2.3, 0.6), BL(-3.4, 1.2, -1.8), BL(-3.4, 1.2, -2.2), u, 42, 0, t);
-  },
-  /*9 the mayor*/ (u, t) => {
-    if (tagIs('run')) { // morning: he runs across the town-hall square to the mayor
-      look('day', v3(-16, 0, 6));
-      walk('dan', v3(-14.4, 0, 1.2), v3(-16.1, 0, 6.0), CUR.su, t, { speed: 14, face: 'worried' });
-      walk('c0', v3(-12.6, 0.16, 6.6), v3(-12.9, 0.16, 5.4), CUR.su, t, { speed: 6, lookAt: 'near', lookW: 0.7 });
-      cam(v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), u); return;
+  /*4 So at 11:30, the whole town runs to the edge.*/ (u, t) => {
+    setLook('night', v3(18, 0, 4)); sqLight(0.7);
+    clockJump(11, 29, wd('1130', 0, 0.25), t);
+    if (tagIs('race')) {
+      CUR.noShadow = true; // frame budget: the moon shadow of 26 runners costs ~0.3 s a frame
+      race(t, { x0: 7, spread: 16 });
+      piggy(v3(15 + 3.4 * t, 0, 4.1), RY_E, { t, dist: 3.4 * t, run: true, cf: 'grin', rf: 'worried' });
     }
-    look('office', OF(0, 0, 0)); warm.position.copy(OF(0, 4.5, 0)); warm.intensity = 4;
-    const tL = wd('love', 0, 0.5);
-    S('mayor', OF(0, 0, -3.3), PI, { t, talk: true, headY: 0.12 * snap(t / CUR.d, tL / CUR.d, 3, 0.6), face: t > wd('lake', 0, 0.6) ? 'f_c_smug' : 'normal' });
-    S('dan', OF(0.8, 0, 0.6), -0.15, { t, headX: -0.1, face: t > wd('remember', 0, 0.9) ? 'shock' : t > tL ? 'worried' : 'sad', lookAt: OF(0, 2.6, -3.3), lookW: 0.6,
-      act: [[wd('remember', 0, 0.9), 'whoa', { w: 0.5, upper: true, hold: 0.35 }]] });
-    cam(OF(2.6, 2.6, 2.6), OF(1.8, 2.5, 1.4), OF(0, 2.2, -3.1), OF(0, 2.3, -3.2), u, 40, 0, t);
+    shoot(t);
   },
-  /*10 Sophie hears her brother*/ (u, t) => {
-    look('dusk', v3(-4, 0, 8));
-    const a = v3(-4.2, 0.16, 7.0), b = v3(-3, 0, 2.5); // at her front gate (house_d at -5, 13), then off toward the lake
-    const uH = wd('heard', 0, 0.4) / CUR.d, uBr = wd('brother', 0, 0.48) / CUR.d, uL = Math.min(0.8, wd('lake', 0, 0.67) / CUR.d);
-    if (u < uL) S('sophie', a, lerp(-0.45, 0.15, snap(u, uBr, 2.5, 0.55)), { t, headY: 0.7 * snap(u, uH, 4, 0.5) * (1 - snap(u, uBr, 3, 0.6)), face: u > uBr ? 'blank' : 'happy',
-      act: [[0, 'skip', { w: 0.8 }], [wd('she', 0, 0.38), null]], calm: u > uBr });
-    else walk('sophie', a, b, seg(u, uL, 1), t, { face: 'blank', speed: 7, amp: 0.55, headX: -0.05 });
-    const L = a.clone().lerp(b, seg(u, uL, 1)).add(v3(0.2, 1.5, -0.3)); // keep her framed while she stands, then walks
-    cam(v3(-9.8, 2.6, 3.0), v3(-8.4, 2.3, 0.8), L, L, u, 45, 0, t); // from the street, her house behind her
+  /*5 Houses near the square cost one dollar, and they're still empty.*/ (u, t) => {
+    setLook('day', v3(-8, 0, 6)); setClock(2, 15);
+    if (tagIs('high')) race(-3, { x0: 18, spread: 26, v: 0.6 }); // the lived-in end of the street: people out in the sun
+    shoot(t);
   },
-  /*11 only her shoes*/ (u, t) => { look('fog', v3(3, 0, -6)); shoes.visible = true; cam(v3(5.5, 1.6, -3.5), v3(3.9, 0.9, -5.2), v3(2.8, 0.1, -6.4), v3(2.85, 0.1, -6.4), u, 40, 0, t); },
-  /*12 every house got a bell*/ (u, t) => {
-    if (tagIs('square')) { // the mayor hands out bells on the town-hall steps; a queue of townsfolk
-      look('day', v3(-16, 0, 7));
-      S('mayor', v3(-15.7, 0, 9.3), 0.15, { t, talk: true, act: [[0.25, 'point', { upper: 'T', hold: 0.6, w: 0.6 }]], face: 'normal' });
-      [[-16.3, 8.2, PI + 0.2], [-16.9, 7.3, PI - 0.1], [-16.2, 6.4, PI + 0.3], [-17.2, 5.6, PI], [-16.5, 4.9, PI - 0.25], [-18.2, 7.6, PI - 0.6]].forEach(([x, z, r], j) =>
-        S('c' + (j + 2), v3(x, 0, z), r, { t: t + j, lookAt: j % 2 ? 'near' : undefined, lookW: 0.6, face: j === 3 ? 'worried' : undefined }));
-      walk('c9', v3(-14.8, 0, 8.0), v3(-13.4, 0.16, 6.2), CUR.su, t, { speed: 7, hold: 0.5 });
-      cam(v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), u); return;
+  /*6 We sleep in our sneakers.*/ (u, t) => {
+    look('indoor', BED); warm.position.copy(BL(-1.8, 1.9, -3.6)); warm.intensity = 1.6; porchLight.intensity = 3.5; curtains(0.35);
+    const tS = wd('in', 0, 0.45), on = t > tS; // the alarm goes off on 'in' (in frame, by his head); the cut to the sneakers lands on 'sneakers'
+    PR.alarm.material = alarmMats[on ? 1 : 0]; PR.blanket.visible = true; PR.sneakers.forEach((s, i) => { s.visible = true; s.rotation.set(-PI / 2 + (on ? 0.25 * Math.sin((t - tS) * 18 + i) * Math.exp(-(t - tS) * 3) : 0), PI, 0); });
+    S('dan', BL(-3.4, 1.0, -2.05), 0, { t, lie: true, face: on ? 'shock' : 'closed', calm: true });
+    CH.dan.g.rotation.set(PI / 2, PI, 0); // on his back, face up, head on the pillow (-Z); his sneakers stick out at the foot
+    shoot(t);
+  },
+  /*7 Every morning, the mayor writes everyone's steps from the clock pole in his book.*/ (u, t) => {
+    setLook('morning', v3(-19, 0, 3)); setClock(7, 0); PR.pigeons.visible = true; CUR.fill = 1.6;
+    const tM = wd('mayor', 0, 0.25), tS = wd('steps', 0, 0.55), tB = wd('book', 0, 0.9);
+    const steps = 9, x0 = -17.85, x1 = x0 - steps * STEP, k = seg(t, tM - 0.1, tB - 0.2), mp = v3(lerp(x0, x1, k), 0, 2.85);
+    if (tagIs('wide')) S('mayor', v3(x0 - 0.1, 0, 2.85), RY_W, { t, hold: 0.7, headX: 0.35, face: 'normal' });
+    else if (tagIs('heel')) S('mayor', v3(x0 - 0.05, 0, 2.85), RY_W, { t, walk: 0, hold: 0.7, headX: 0.45, face: 'f_c_talk', act: [[0, 'walk', { rate: 0.0001, off: 0.12 }]] });
+    else S('mayor', mp, RY_W, { t, walk: k * 9, dist: k * steps * STEP, amp: 0.38, hold: 0.7, headX: 0.45, face: 'f_c_talk', talk: tagIs('walk') ? 0.3 : 0 });
+    const m = CH.mayor; m.g.updateMatrixWorld(true);
+    const bp = m.g.position.clone().add(v3(-0.6, 1.15, 0.05));
+    if (tagIs('book')) { showBook('morning', bp, [0.6, PI / 2, 0]); PR.pencil.visible = true; PR.pencil.position.copy(bp).add(v3(0.05, 0.12, -0.2 + 0.05 * Math.sin(t * 22))); PR.pencil.rotation.set(0.5, 0, 0.6); }
+    else showBook('morning', bp, [0.6, PI / 2, 0], 0.8);
+    shoot(t);
+  },
+  /*8 I'm Daniel, the slowest kid in town.*/ (u, t) => {
+    setLook('day', v3(8, 0, 6));
+    if (tagIs('port')) S('dan', v3(8, 0.16, 6.75), RY_S + 0.1, { t, face: t > wd('daniel', 0, 0.4) ? 'happy' : 'normal', talk: 0.6, act: [[0.1, 'hello', { w: 0.8, upper: 'T', hold: 0.9 }]] });
+    else {
+      const T = t - subT('kids');
+      [9, 31, 24, 17].forEach((n, j) => runner('c' + n, v3(10 + j * 1.3, 0.16, 6.55 + (j % 2) * 0.5), v3(-30, 0.16, 6.6), T, 5.2 + j * 0.2, { face: 'happy', act: n === 31 && T > 0.6 ? [[0.6, 'laugh', { upper: true }]] : undefined }));
+      runner('dan', v3(14.5, 0.16, 6.7), v3(-20, 0.16, 6.7), T, 1.6, { face: t > wd('town', 0, 0.85) ? 'sad' : 'worried', amp: 1.15 });
     }
-    look('indoor', HALL); warm.position.copy(HL(-2, 4, -1)); warm.intensity = 3; hallCurtains(0);
-    if (tagIs('dan')) { handbell.visible = false; bellInHand.visible = true; gripBell(0.66); S('dan', HL(-2.2, 0, -1.2), PI + 0.35, { t, hold: 0.55, talk: 0.3, calm: true, face: t > wd('just', 0, 0.85) ? 'scared' : 'worried', headX: 0.1 }); }
-    cam(HL(-2.2, 2.2, -1.2), HL(-3.2, 1.7, -2.6), HL(-4.2, 1.2, -3.6), HL(-4.2, 1.2, -3.6), u, 42, 0, t);
+    shoot(t);
   },
-  /*13 knock knock knock*/ (u, t, d, ln) => {
-    if (tagIs('ext')) { look('night', v3(8, 0, 9)); warm.position.set(8, 2.9, 8.6); warm.intensity = 3; cam(v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), u); return; }
-    if (tagIs('clock')) { look('indoor', BED); warm.position.copy(BL(-1.5, 2.2, -2.8)); warm.intensity = 2.5; cam(v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), u); return; } // his alarm clock: 8:00
-    look('indoor', HALL); warm.position.copy(HL(-0.4, 3.0, -2.2)); warm.intensity = 3.5; hallCurtains(0);
-    frontDoor.position.z = -4.4 + knockShake(ln) * 0.05;
-    S('dan', HL(1.2, 0, -0.6), 0.35, { t, face: u > 0.4 ? 'scared' : 'worried', scared: 0.2 + 0.75 * knockFlinch(), lookAt: HL(-1, 1.6, -4.4), lookW: 0.6 * snap(u, 0.15, 3, 0.6) });
-    cam(HL(-1.2, 2.1, -3.6), HL(-0.9, 2.0, -3.3), HL(1.2, 1.6, -0.6), HL(1.2, 1.6, -0.6), u, 55, knockShake(ln) * 0.04, t);
+  /*9 Even our dog Biscuit is faster, and he's on a leash.*/ (u, t) => {
+    setLook('day', BP); PR.bikeLean.visible = false;
+    const tB = wd('faster', 0, 0.5), tL = wd('leash', 0, 0.9);
+    let phi;
+    if (tagIs('jog')) { phi = -2.3 + 1.9 * t; walk('dan', v3(15.2, 0, 8.6), v3(21, 0, 8.6), u * 1.2, t, { speed: 14, amp: 1.1, face: 'worried' }); }
+    else if (tagIs('dog')) { phi = 0.15 * PI + 2.3 * (t - subT('dog')); }
+    else { const T = t - subT('arc'); phi = -0.9 + 2.6 * T * Math.exp(-T * 0.5); S('dan', v3(16.3, 0, 9.3), RY_E + 0.4, { t, act: [[0, 'idle']], headX: 0.3, face: 'happy', lookAt: dog.position, lookW: 0.6 }); }
+    const p = dogCircle(phi, LEASH_L - 0.3, { t, gait: 2, bark: tB });
+    leash(0, ropePts(postRing(), dogCollar(), LEASH_L));
+    shoot(t);
   },
-  /*14 ring the bell, it's Sophie*/ (u, t) => {
-    look('indoor', HALL); warm.position.copy(HL(-2, 4, -1)); warm.intensity = 3;
-    if (!tagIs('porch')) {
-      hallCurtains(0); handbell.visible = false;
-      S('dan', HL(-2.6, 0, -1.8), PI + 0.5, { t, ring: true, face: 'scared' });
-      bellInHand.visible = true; gripBell(RING_AX);
-      cam(HL(1.8, 2.4, 3.4), HL(1.0, 2.3, 2.6), HL(-2.6, 1.7, -1.8), HL(-2.6, 1.7, -1.9), seg(u, 0, 0.5), 50, 0, t);
+  /*10 His leash is exactly ten steps long.*/ (u, t) => {
+    setLook('day', BP);
+    if (tagIs('clip')) { dogPose(v3(23.05, 0, 12.15), RY_W - 0.2, { t, lie: true }); leash(0, ropePts(postRing(), dogCollar(), LEASH_L)); }
+    else {
+      const tL = wd('long', 0, 0.9), T0 = subT('count'), k = seg(t, T0, tL), A = v3(19.1, 0, 11.1); // beside the leash: the bands and the dog stay in view
+      walk('dan', A, A.clone().add(v3(10 * STEP, 0, 0)), k, t, { speed: 6, amp: 0.4, headX: 0.5, face: 'normal', armsUp: 0.18 });
+      dogPose(v3(23.3, 0, 12.0), RY_W, { t, lie: true });
+      leash(0, ropePts(postRing(), v3(23.12, 0.04, 12.0), LEASH_L));
+    }
+    shoot(t);
+  },
+  /*11 All day, he runs the same circle around the porch post.*/ (u, t) => {
+    setLook('day', BP);
+    const phi = 0.6 + 0.95 * t; dogCircle(phi, LEASH_L - 0.25, { t, gait: 1 });
+    leash(0, ropePts(postRing(), dogCollar(), LEASH_L));
+    S('dan', v3(14.5, 0.45 + sitY('dan'), 11.2), RY_E, { t, sit: true, face: 'normal', lookAt: dog.position, lookW: 0.8, act: [[0, 'eat', { upper: true, loop: [0.4, 2.2] }]] });
+    shoot(t);
+  },
+  /*12 Since we were six, my best friend Benji has carried me on his back every night.*/ (u, t) => {
+    if (tagIs('photo')) { look('indoor', BED); warm.position.copy(BL(-1.8, 1.9, -3.6)); warm.intensity = 2.6; shoot(t); return; }
+    setLook('night', v3(10, 0, 5)); bulb(0.8);
+    if (tagIs('gate')) {
+      S('ben', v3(8.25, 0.16, 6.45), RY_S, { t, face: 'grin', act: [[0, 'crouch', { w: 0.7 }]], point: 0, talk: 0.5, headY: 0.4 });
+      S('dan', v3(8.05, 0.16, 7.25), RY_S, { t, face: 'happy', reach: 0.4 * seg(t, subT('gate') + 0.3, subT('gate') + 0.8) });
     } else {
-      hallCurtains(0.25); look('indoor', HALL);
-      S('sophie', HL(2.2, 0.2, -6.6), PI, { t, face: 'normal', talk: true, calm: true }); porchLight.position.copy(HL(2.2, 3.5, -5.2)); porchLight.intensity = 6;
-      cam(HL(2.2, 2.4, -1.4), HL(2.2, 2.2, -2.9), HL(2.2, 1.5, -6.6), HL(2.2, 1.5, -6.6), seg(u, 0.5, 1), 45, 0, t);
+      const T = t - subT('run') + 1.5;
+      CUR.noShadow = true;
+      race(T, { x0: -6, spread: 26 });
+      piggy(v3(-2 + 3.5 * T, 0, 3.9), RY_E, { t: T, dist: 3.5 * T, run: true, cf: 'grin', rf: 'happy' });
     }
+    shoot(t);
   },
-  /*15 dry, smiling, floating*/ (u, t) => {
-    const tH = wd('her', 0, 0.72), tS = wd('smiling', 0, 0.6);
-    if (CUR.k > 0) { // outside: on his own doorstep (the red door of line 13), lit by the porch lamp
-      look('night', DAN_HOUSE_DOOR); warm.position.set(8.6, 3.0, 8.4); warm.intensity = 2.2;
-      S('sophie', v3(8, 0.45, 8.55), 0, { t, face: t > tS - 0.05 ? 'smile' : 'normal', calm: true, headX: -0.05, float: 0.6 * snap(t / CUR.d, (tH + 0.15) / CUR.d, 1.5, 0.5) });
-      red.position.set(8, 2, 7.6); red.intensity = 6 * seg(u, 0.9, 1);
-      cam(v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), u); return;
+  /*13 Even at the edge of town, he never puts me down.*/ (u, t) => {
+    setLook('night', v3(148, 0, 4)); limitLight();
+    limitRow(t, { sit: true, gap: [3.95, 0.7] });
+    S('c16', v3(147.6, sitY('c16'), 6.2), RY_W - 0.6, { t, sit: true, face: 'happy', act: [[0, 'hold', { upper: true }]] });
+    const hitch = t > wd('down', 0, 0.9) ? 0.08 * Math.sin(clamp((t - wd('down', 0, 0.9)) / 0.3) * PI) : 0;
+    piggy(v3(148.3, hitch, 3.95), RY_E, { t, cf: 'grin', rf: 'happy', co: { act: [[0, 'idle']] } });
+    shoot(t);
+  },
+  /*14 "Promise you'll never leave me behind," I said.*/ (u, t) => {
+    setLook('night', v3(148, 0, 4)); limitLight();
+    limitRow(t, { sit: true, gap: [3.95, 0.7] });
+    const tB = wd('behind', 0, 0.6);
+    piggy(v3(148.3, 0, 3.95), RY_E, { t, cf: 'normal', rf: t > tB ? 'worried' : 'talk', clook: t > 0.3 ? 'near' : undefined, rheadX: t > tB && t < wd('said', 0, 0.85) ? 0.3 : 0 });
+    shoot(t);
+  },
+  /*15 "Never," he said. "Wherever you are, I'm right there."*/ (u, t) => {
+    setLook('night', v3(148, 0, 4)); limitLight();
+    limitRow(t, { sit: true, gap: [3.95, 0.7] });
+    piggy(v3(148.3, 0, 3.95), RY_E, { t, cf: t > wd('said', 0, 0.35) ? 'grin' : 'talk', rf: 'happy', co: { talk: 0.7 }, clook: 'near' });
+    shoot(t);
+  },
+  /*16 Benji reads the mayor's book like it's a comic.*/ (u, t) => {
+    setLook('morning', v3(-17, 0, 9)); CUR.fill = 1.4; prac.position.set(-17, 2.5, 8); prac.intensity = 5; prac.distance = 6;
+    const tC = wd('comic', 0, 0.8);
+    S('ben', v3(-17.4, 0.96 + sitY('ben'), 10.4), RY_S + 0.1, { t, sit: true, hold: 0.75, headX: 0.4, face: 'grin', act: t > tC - 0.1 ? [[tC - 0.1, 'laugh', { upper: true }]] : undefined });
+    S('mayor', v3(-15.6, 0, 9.3), RY_S - 0.9, { t, face: 'f_c_sus', lookAt: v3(-17.4, 1.5, 10.2), lookW: 0.8, act: [[0, 'hold', { only: ['ArmL', 'ArmR'], w: 0.0 }]] });
+    S('dan', v3(-18.4, 0.96 + sitY('dan'), 10.4), RY_S - 0.2, { t: t + 2, sit: true, face: 'normal', lookAt: v3(-17.4, 1.5, 9.95), lookW: 0.6 });
+    showBook('morning', v3(-17.4, 1.48, 9.95), [0.6, 0.1, 0], 0.85);
+    shoot(t);
+  },
+  /*17 Monday, it took Mr. Pell and his walker. Two hundred twelve steps.*/ (u, t) => {
+    const tT = wd('took', 0, 0.2), tW = wd('walker', 0, 0.45), tTwo = wd('two', 0, 0.55), tS = wd('steps', 1, 0.95);
+    if (tagIs('book')) {
+      setLook('morning', C);
+      const tTw = wd('twelve', 0, 0.8), s = t > tS ? 'mon' : t > tTw + 0.05 ? 'mon2' : t > tTwo + 0.05 ? 'mon1' : 'mon0'; showBook(s, v3(-17, 0.05, 1.6), [0, 0, 0], 1.0); // the digits land on the words
+      PR.pencil.visible = t < tS; PR.pencil.position.set(-17.12 + 0.05 * Math.sin(t * 18), 0.16, 1.62 + 0.04 * Math.cos(t * 13)); PR.pencil.rotation.set(0.7, 0.4, 0);
+      shoot(t); return;
     }
-    look('indoor', HALL); hallCurtains(0.25); porchLight.position.copy(HL(2.2, 3.5, -5.2)); porchLight.intensity = 6;
-    S('sophie', HL(2.2, 0.2, -6.6), PI, { t, face: t > tS - 0.05 ? 'smile' : 'normal', calm: true, headX: -0.05, float: 0.6 * snap(t / CUR.d, (tH + 0.15) / CUR.d, 1.5, 0.5) });
-    if (t > tS) rot(CH.sophie.B, 'Head', 0, 0, 0); // (head tilt comes from the pose)
-    red.position.copy(HL(2.2, 2, -5)); red.intensity = 6 * seg(u, 0.9, 1);
-    cam(HL(2.2, 2.3, -2.2), HL(2.2, 2.0, -3.6), HL(2.2, 2.0, -6.6), HL(2.2, 2.1, -6.6), u, 42, 0, t);
+    setLook('night', v3(70, 0, 4)); setClock(12, 0);
+    // Mr. Pell is too slow: walker hop (lift it, set it 0.12 ahead), then two shuffling steps up to it; he stops dead on "took"
+    const lift = 12 * ease(seg(t, tW + 0.1, tTwo + 0.4)), y = lift, HP = 0.85, tm = Math.min(t, tT), hn = Math.floor(tm / HP), hf = (tm - hn * HP) / HP;
+    const wx = 69.6 + 0.5 + 0.12 * (hn + ease(seg(hf, 0, 0.3))), px = 69.6 + 0.12 * (hn + ease(seg(hf, 0.35, 1))), P0 = v3(px, 0, 4.0);
+    const hop = t < tT ? 0.05 * Math.sin(PI * seg(hf, 0, 0.3)) : 0;
+    S('pell', v3(P0.x, y, P0.z), RY_E, { t, walk: tm * 3, dist: (px - 69.6) * 1.6, amp: 0.3, walker: t > tW + 0.3 ? 0.7 : 1, face: t > tT ? (t > tW + 0.3 ? 'blank' : 'scared') : 'worried',
+      headX: t > tT && t < tW ? -0.55 : 0, float: lift > 0.02 ? 0.0001 : 0 });
+    PR.walker.visible = true; PR.walker.position.set(lift > 0 ? P0.x + 0.5 : wx, y + hop + (lift > 0 ? 0.25 : 0), P0.z); PR.walker.rotation.set(0, PI / 2, lift > 0 ? 0.18 * Math.sin(t * 5) : 0);
+    const dive = ease(seg(t, tT - 0.35, tW - 0.05)), to = v3(lerp(58, P0.x + 0.1, dive), lerp(26, 1.75, dive) + lift, P0.z);
+    if (t > tT - 0.35) arm({ to, ext: 1, open: 1 - 0.85 * seg(t, tW - 0.06, tW + 0.08) });
+    shoot(t);
   },
-  /*16 knocking from inside*/ (u, t) => {
-    look('indoor', HALL); hallCurtains(0.25); porchLight.position.copy(HL(2.2, 3.5, -5.2)); porchLight.intensity = 6; // the porch bulb, nobody under it
-    const tS = subT('she') || 0.6 * CUR.d, tI = wd('inside', 0, 0.8);
-    warm.position.copy(HL(-0.4, 3.0, -2.2)); warm.intensity = 2.6 + (t > tI ? Math.sin(t * 30) * 0.6 : 0); // the ceiling lamp flickers with the knocks
-    red.position.copy(HL(-2.6, 1.0, 3.2)); red.intensity = 4 * clamp((t - tI + 0.1) * 6); // red light spills from the cupboard
-    const turn = snap(t / CUR.d, tS / CUR.d, 2.5, 0.5);
-    S('dan', HL(1, 0, 0.5), PI - 0.6 + turn * PI, { t, face: 'scared', look: 1 - turn, scared: 0.3 + 0.6 * snap(t / CUR.d, tI / CUR.d, 5, 0.4) });
-    cam(HL(3.2, 2.8, 5), HL(2.6, 2.6, 4.4), HL(-1, 1.5, 0), HL(-1.5, 1.6, 0.5), u, 48, 0, t);
-  },
-  /*17 the old photograph*/ (u, t) => {
-    look('office', OFF); warm.position.copy(OF(0, 4.5, 0)); warm.intensity = 4;
-    S('mayor', OF(-1, 0, -1.2), 0.3, { t, talk: true, face: 'f_c_smug', act: [[wd('photograph', 0, 0.05) - 0.15, 'point', { upper: 'T', hold: 0.75 }], [wd('lake', 0, 0.4), null]] });
-    cam(OF(-0.5, 2.8, 4), OF(-2.2, 3.0, -2.6), OF(-2.2, 2.9, -4.4), OF(-2.2, 3.0, -4.4), ease(u), 42 - 6 * u, 0, t);
-  },
-  /*18 since the beginning*/ (u, t) => {
-    look('office', OFF); warm.position.copy(OF(0, 4.5, 0)); warm.intensity = 3.5;
-    S('mayor', OF(0, 0, -3.3), PI, { t, talk: t > wd('he', 0, 0.5) - 0.05, calm: true, face: t > wd('beginning', 0, 0.9) - 0.05 ? 'smile' : 'f_c_smug' }); // a slow grin on "beginning"
-    S('dan', OF(0.8, 0, 0.6), -0.15, { t, talk: t < wd('he', 0, 0.5) ? 0.5 : 0, face: 'worried', lookAt: OF(0, 2.4, -3.3), lookW: 0.7, act: [[wd('been', 0, 0.3) - 0.2, 'point', { upper: 'T', hold: 0.6, w: 0.5 }], [wd('he', 0, 0.55), null]] });
-    cam(OF(0, 2.4, 1.6), OF(0, 2.35, 0.1), OF(0, 2.3, -3.3), OF(0, 2.35, -3.3), u, 40, 0, t);
-  },
-  /*19 photo of dad*/ (u, t) => {
-    look('office', OFF); warm.position.copy(OF(0, 4.5, 0)); warm.intensity = 4;
-    cam(OF(1.0, 2.9, 1.5), OF(2.2, 3.0, -2.5), OF(2.2, 2.9, -4.4), OF(2.2, 3.0, -4.4), ease(u), 42 - 8 * u, 0, t);
-  },
-  /*20 he saw his reflection*/ (u, t) => {
-    look('dusk', v3(13, 0, -9));
-    const uR = wd('reflection', 0, 0.5) / CUR.d, uS = wd('something', 0, 0.72) / CUR.d, fall = seg(u, uS, Math.min(0.98, uS + 0.22));
-    S('dad', v3(13, 0.45 - fall * 3.2, -12.9), 0, { t, headX: 0.5 * (1 - fall), noRefl: true, scared: snap(u, uR, 5, 0.45) * 0.45 * (1 - fall), fall, face: u > uR ? 'scared' : 'normal' });
-    S('dadT', v3(13, 0.45, -12.9), 0, { t, headX: 0.5, calm: true, face: u > uR - 0.1 ? 'smile' : 'normal', reach: snap(u, uS - 0.08, 3, 0.4) });
-    cam(v3(19, 3.4, -18.6), v3(18, 3.0, -17.8), v3(13, 1.3, -13.1), v3(13, 0.9, -13.3), u, 48, fall * 0.06, t); // dad at the ladder end of the dock, over the water
-  },
-  /*21 festival, breaking the rule*/ (u, t) => {
-    if (tagIs('cal')) { look('office', OFF); warm.position.copy(OF(0, 4.5, 0)); warm.intensity = 4; }
-    else if (tagIs('gate')) { look('night', DAN_HOUSE_DOOR); banners.visible = true; danGate.userData.hinge.rotation.y = -1.4 * ease(clamp(CUR.st / 0.5)); walk('dan', v3(8, 0, 8.4), v3(6.4, 0.16, 5.2), CUR.su, t, { speed: 7, sneak: true, look: 0.6, face: 'worried' }); }
-    else { look('night', v3(-2, 0, -4)); banners.visible = true; warm.position.set(-2.3, 2.3, -2.7); warm.intensity = 10; walk('dan', v3(0.8, 0, -2.9), v3(-4.6, 0, -3.5), CUR.su, t, { speed: 6, sneak: true, face: 'worried', headX: -0.05 }); }
-    cam(v3(14, 3.4, 4), v3(5, 2.8, 0.5), v3(8, 1.2, 7.5), v3(-1, 1.2, 3), u, 48, 0, t);
-  },
-  /*22 dad under the water with a note*/ (u, t) => {
-    look('night', v3(-6, 0, -16));
-    const tHim = wd('him', 0, 0.25), tHold = wd('holding', 0, 0.6);
-    S('dan', v3(-6, 1.13, -18.4), 0, { t, headX: 0.5, calm: true, face: t > tHim ? 'scared' : 'worried', scared: t > tHim ? 0.2 : 0 }); // at the rail, looking down
-    if (t > tHim - 0.1) S('dadU', v3(-6, 0.05, -24), 0, { t, hold: 0.55 + 0.35 * snap(t / CUR.d, tHold / CUR.d, 3, 0.6), face: 'sad' }); // only in the water
-    note.position.set(-6, 0.95, -23.3); note.rotation.set(0, 0, 0); note.userData.active = t > tHold;
-    porchLight.position.set(-6, 3.5, -21); porchLight.intensity = 9;
-    cam(v3(-6.4, 3.4, -18.2), v3(-6.2, 3.1, -18.7), v3(-6, -1.2, -23.2), v3(-6, -1.7, -23.5), u, 55, 0, t);
-  },
-  /*23 every bell at midnight*/ (u, t) => {
-    look('night', v3(-17, 0, 15)); { const tB = subT('bell'); bellTower.rotation.z = t > tB ? Math.sin((t - tB) * 7) * 0.5 * Math.min(1, (t - tB) * 3) : 0; } clockMid.visible = true; // midnight, not 8
-    if (tagIs('dan')) { look('night', v3(-6, 0, -16)); S('dan', v3(-6, 1.13, -18.4), PI, { t, face: 'shock', headX: -0.25 * snap(CUR.st, 0.05, 4, 0.5), act: [[0, 'whoa', { hold: 0.45 }]] }); }
-    else belfryLight();
-    if (tagIs('out')) setWindowsStaggered(seg(t, subT('out'), subT('out') + 1.2)); // every window comes on, house by house
-    cam(v3(-18.5, 9.4, 7), v3(-17.8, 10, 8.8), v3(-17, 10.1, 15), v3(-17, 10.2, 15), u, 38, 0.03, t);
-  },
-  /*24 the festival has begun*/ (u, t) => {
-    look('night', v3(0, 0, -4)); banners.visible = true; warm.position.set(0, 4, -3); warm.intensity = 6;
-    for (let i = 0; i < FEST.length; i++) { // everyone walks down to the shore (each at their own pace), stops, then cheers
-      const [a, b] = FEST[i], arr = 0.42 + 0.22 * hash(i, 24), k = seg(u, 0.02 * (i % 5), arr), id = 'c' + i;
-      if (k < 1) walk(id, a, b, k, t + i, { speed: 8 });
-      else if (i === 5 || i === 22) S(id, b, face2(a, b) + PI + 0.4, { t: t + i, lookAt: 'near', lookW: 0.8, face: 'f_c_sus', calm: true }); // the two who do not cheer
-      else S(id, b, face2(a, b) + PI + (hash(i, 7) - 0.5) * 0.5, { t: t + i, lookAt: i % 3 === 0 ? 'near' : undefined, lookW: 0.7, cheer: u > 0.8 && i % 4 !== 1 ? snap(u, 0.8 + 0.05 * hash(i, 5), 4, 0.5) : 0,
-        act: u > 0.8 && i % 4 === 1 ? [[0.8 * CUR.d + 0.3 * hash(i, 6), 'clap']] : u > 0.62 && i % 3 === 2 ? [[0.62 * CUR.d + 0.4 * hash(i, 8), 'point', { upper: 'T', hold: 0.7, w: 0.7 }]] : undefined, face: u > 0.8 && i % 2 ? 'happy' : undefined });
+  /*18 Tuesday, the baker, who went back for a pie. Three hundred eighty steps.*/ (u, t) => {
+    const tW = wd('who', 0, 0.2), tWe = wd('went', 0, 0.35), tP = wd('pie', 0, 0.55), tTh = wd('three', 0, 0.65), tE = wd('eighty', 0, 0.8);
+    if (tagIs('chalk')) { setLook('morning', v3(139, 0, 4)); PR.chalk380.visible = true; PR.pie.visible = true; PR.pie.position.set(138.55, 0.11, 4.2); PR.pie.rotation.set(PI, 0.4, 0);
+      S('mayor', v3(139.6, 0, 4.9), RY_W + 0.3, { t, face: 'normal', headX: 0.5 }); shoot(t); return; }
+    setLook('night', v3(144, 0, 4)); limitLight();
+    if (tagIs('row')) {
+      limitRow(t, { except: [22, 16, 10], lookAt: v3(148.6, 1.5, 2.6) });
+      const turn = seg(t, tW - 0.35, tW);
+      if (t < tW) S('baker', v3(148.6, 0, 2.6), RY_W + turn * PI * 0.9, { t, face: 'normal', act: [[0.2, 'confused', { upper: 'T', w: 0.8 }]] });
+      else runner('baker', v3(148.6, 0, 2.6), v3(120, 0, 3.6), t - tW, 3.4, { face: 'grin' });
+      [[22, 148.9, 1.6], [16, 148.3, 3.6]].forEach(([n, x, z], j) => S('c' + n, v3(x, 0, z), RY_W - 0.3, { t, face: 'shock', point: seg(t, tW, tW + 0.25), lookAt: CH.baker.g.position }));
+    } else {
+      // he runs back east with the pie, 11 units short of the line; the claw drops behind him
+      const T = t - subT('pie'), bx = 136.2 + 2.6 * Math.min(T, tTh - subT('pie')), lift = 14 * ease(seg(t, tTh + 0.12, CUR.d + 0.6));
+      const pb = v3(bx, lift, 4.2);
+      if (lift < 0.02) runner('baker', v3(136.2, 0, 4.2), v3(160, 0, 4.2), T, 2.6, { face: t > tTh ? 'shock' : 'grin', reach: 0.78, headX: -0.15, act: [[0, 'run', { only: ['Torso'], w: 0 }]] });
+      else S('baker', pb, RY_E, { t, face: 'blank', float: 0.0001, hold: 0.3 });
+      // the pie: held high, then it tumbles and lands face down (the splat on "eighty")
+      PR.pie.visible = true;
+      if (t < tTh + 0.1) { CH.baker.g.updateMatrixWorld(true); const h = handPos('baker').lerp(handPos('baker', 'L'), 0.5); PR.pie.position.copy(h).add(v3(0, 0.12, 0)); PR.pie.rotation.set(0, 0, 0); }
+      else { const k = seg(t, tTh + 0.1, tE); PR.pie.position.set(bx + 0.3 + 0.4 * k, Math.max(0.11, 1.6 * (1 - k) + 0.6 * Math.sin(k * PI)), 4.2); PR.pie.rotation.set(PI * ease(k), 0.4, 0); }
+      const dive = ease(seg(t, tTh - 0.45, tTh + 0.05)), to = v3(lerp(122, bx + 0.05, dive), lerp(24, 1.75, dive) + lift, 4.2);
+      if (t > tTh - 0.45) arm({ to, ext: 1, open: 1 - 0.85 * seg(t, tTh - 0.02, tTh + 0.12), apex: 32 });
+      if (tagIs('wide')) limitRow(t, { except: [10], lookAt: v3(139, 2, 4.2), face: 'scared' }); if (tagIs('chalk')) CUR.fill = 2.4;
     }
-    S('mayor', v3(0, 0, -6), PI, { t, armsUp: snap(u, 0.64, 3.5, 0.4), talk: u > 0.8, face: 'smile' });
-    cam(v3(0, 5, -15), v3(0, 3.5, -12.5), v3(0, 1.5, 0), v3(0, 2.5, -6), u, 55, 0, t);
+    shoot(t);
   },
-  /*25 reflections climbing out*/ (u, t) => {
-    look('night', v3(0, 0, -8)); banners.visible = true;
-    for (let i = 0; i < 18; i++) { // the crowd hears the splashing, turns round to the lake one by one, and recoils
-      const turn = snap(u, 0.12 + 0.3 * hash(i, 25), 2.5, 0.55), fear = snap(u, 0.42 + 0.2 * hash(i, 26), 5, 0.42);
-      S('c' + i, v3(-9.6 + (i % 9) * 2.25 + (hash(i, 29) - 0.5) * 0.7, 0, -4.6 - Math.floor(i / 9) * 1.15 - hash(i, 30) * 0.3), PI * (1 - turn) + (hash(i, 27) - 0.5) * 0.4, { t: t + i, face: fear > 0.3 ? 'scared' : turn > 0.5 ? 'worried' : 'normal', scared: fear * (0.6 + 0.4 * hash(i, 28)), look: (1 - turn) * 0.5 });
+  /*19 Wednesday, the Peters twins woke up on the square, back to back, untouched.*/ (u, t) => {
+    setLook('fog', v3(-22, 0, 3)); setClock(6, 40); PR.pigeons.visible = true;
+    const tW = wd('woke', 0, 0.3), up = seg(t, tW - 0.1, tW + 0.4), TW = v3(-25.2, 0, 2.8);
+    if (t < tW) { S('twinA', TW.clone().add(v3(0, 0.22, -0.22)), RY_N, { t, lie: true, face: 'closed', calm: true }); CH.twinA.g.rotation.set(0, PI / 2, PI / 2); CH.twinA.g.position.set(TW.x - 0.0, 0.42, TW.z - 0.22);
+      S('twinB', TW.clone(), RY_S, { t, lie: true, face: 'closed', calm: true }); CH.twinB.g.rotation.set(0, PI / 2, -PI / 2); CH.twinB.g.position.set(TW.x, 0.42, TW.z + 0.22); }
+    else {
+      // both sit up at the same instant (rolling up off their sides, still back to back), then look round in mirror sync
+      const f = t > wd('back', 0, 0.6) ? 'shock' : t > tW + 0.3 ? 'f_c_shock' : 'closed', r = 1.4 * (1 - ease(up)), tl = Math.max(0, t - tW - 0.35);
+      const a = S('twinA', v3(TW.x, sitY('twinA') + 0.25 * Math.sin(r), TW.z - 0.27), RY_S, { t: tl, sit: true, face: f, look: up >= 1 ? 0.6 : 0, lookPh: 0.3, calm: true });
+      const b = S('twinB', v3(TW.x, sitY('twinB') + 0.25 * Math.sin(r), TW.z + 0.27), RY_N, { t: tl, sit: true, face: f, look: up >= 1 ? 0.6 : 0, lookPh: 0.3, lookSgn: -1, calm: true });
+      a.g.rotation.order = b.g.rotation.order = 'YXZ'; a.g.rotation.z = r; b.g.rotation.z = r;
     }
-    for (let i = 0; i < 14; i++) { // their reflections haul themselves out of the water, then stand still
-      const r = seg(u, 0.05 + i * 0.03, 0.55 + i * 0.03);
-      S('p' + i, v3(-10 + (i % 7) * 3.3, -2.8 + r * 2.8, -8.5 - Math.floor(i / 7) * 2.2), 0, { t: t + i, climb: r < 0.97, calm: true, reach: r < 0.97 ? 0 : 0.3, headX: r < 0.97 ? 0 : -0.1 });
+    if (tagIs('wall')) [4, 6, 22, 13, 19, 2, 11, 16].forEach((n, j) => S('c' + n, v3(-23.4 + j * 0.78, 0, -1.6 - (j % 2) * 0.55), RY_N + (j - 3.5) * 0.06, { t: t + j, face: j % 3 ? 'shock' : 'scared', act: [[0, 'whoa', { hold: 0.6, w: 0.8 }]], lookAt: v3(-25.2, 0.6, 2.8), lookW: 0.6 }));
+    shoot(t);
+  },
+  /*20 The mayor wrote "miracle" in his book.*/ (u, t) => {
+    setLook('fog', v3(-22, 0, 3)); setClock(6, 45);
+    const tM = wd('miracle', 0, 0.4), TW = v3(-25.2, 0, 2.8);
+    S('twinA', v3(TW.x, sitY('twinA'), TW.z - 0.27), RY_S, { t, sit: true, face: 'worried', calm: true });
+    S('twinB', v3(TW.x, sitY('twinB'), TW.z + 0.27), RY_N, { t, sit: true, face: 'worried', calm: true });
+    S('mayor', v3(-22.3, 0, 2.55), RY_W, { t, face: t > tM - 0.4 ? 'f_c_shock' : 'f_c_sus', headX: 0.55, act: [[0, 'crouch', { w: 0.6 }], [0.5, 'confused', { upper: 'T', w: 0.6 }]] });
+    if (tagIs('page')) { const k = seg(t, tM - 0.05, tM + 0.5); showBook(k > 0.3 ? 'wed' : 'wed0', v3(-21.3, 0.05, 3.4), [0, 0, 0], 1.0); PR.pencil.visible = true; PR.pencil.position.set(-21.5 + 0.08 * Math.sin(t * 16), 0.16, 3.55 + 0.05 * Math.cos(t * 11)); PR.pencil.rotation.set(0.7, 0.4, 0); }
+    shoot(t);
+  },
+  /*21 Benji read that page for an hour.*/ (u, t) => {
+    const lapse = tagIs('lapse') ? seg(t, subT('lapse'), CUR.d) : 0;
+    setLook(lapse > 0.55 ? 'dusk' : 'morning', C); setClock(4, 60 * lapse);
+    if (lapse > 0) { sun.position.copy(C).add(_ld.set(Math.cos(lapse * 2.2) * 60, 30 - 22 * lapse, Math.sin(lapse * 2.2) * 60)); PR.pigeons.visible = Math.floor(t * 14) % 3 !== 0; }
+    S('ben', v3(-17.0, 0.48 + sitY('ben'), 2.3), RY_S, { t: lapse > 0 ? 0.3 : t, sit: true, hold: 0.7, headX: 0.45, face: 'normal', calm: true });
+    showBook('wed', v3(-17.0, 1.25, 1.85), [0.6, 0, 0], 0.7);
+    shoot(t);
+  },
+  /*22 Thursday, Benji fell off his bike and broke his leg.*/ (u, t) => {
+    const tF = wd('fell', 0, 0.35), tB = wd('broke', 0, 0.7);
+    if (tagIs('cast')) {
+      setLook('dusk', v3(14, 0, 11)); PR.cast.visible = true; CUR.fill = 1.8;
+      S('ben', v3(13.9, 0.45 + sitY('ben'), 11.6), RY_E, { t, sit: true, face: t > tB + 0.5 ? 'grin' : 'sad', lookAt: v3(14.8, 0.6, 11.4) });
+      S('dan', v3(14.95, 0.15, 12.45), faceTo(v3(14.95, 0, 12.45), v3(14.6, 0, 11.6)), { t, face: 'worried', headX: 0.5, act: [[0, 'crouch']], hold: 0.6 }); // behind the leg, not in front of the cast
+      shoot(t); return;
     }
-    cam(v3(3, 2.4, -16), v3(2, 2.0, -14.5), v3(0, 0.6, -5), v3(0, 0.8, -5), u, 55, 0.01, t);
-  },
-  /*26 black eyes*/ (u, t, d) => {
-    look('night', v3(0, 0, -6)); warm.position.set(0, 2.8, -3.6); warm.intensity = 7;
-    S('mayor', v3(0, 0, -6), PI, { t, face: u > 0.52 ? 'black' : 'smile', headX: 0.1, calm: true, talk: u > 0.62 });
-    cam(v3(0, 2.15, -1.6), v3(0, 2.2, -3.6), v3(0, 2.3, -6), v3(0, 2.32, -6), u, 45, u < 0.3 ? 0 : 0.01, t);
-  },
-  /*27 my reflection waves*/ (u, t) => {
-    look('night', v3(-6, 0, -14));
-    S('dan', v3(-6, 1.13, -18.4), 0, { t, noRefl: true, face: 'scared', scared: 0.35 + 0.3 * snap(u, 0.5, 4, 0.5), headX: 0.3 });
-    S('danT', v3(-6, 1.13, -18.4), 0, { t, waveR: snap(u, 0.08, 3, 0.45), talk: u > 0.45, calm: true, face: 'smile', headX: 0.3 });
-    porchLight.position.set(-6, 3.5, -21); porchLight.intensity = 8;
-    cam(v3(-6.8, 1.3, -28), v3(-6.5, 1.1, -26.5), v3(-6, 0.3, -18.4), v3(-6, 0.1, -18.6), u, 55, 0, t);
-  },
-  /*28 the mirror*/ (u, t, d, ln) => {
-    if (tagIs('run')) { look('night', v3(8, 0, 3)); walk('dan', v3(8.3, 0, -2.5), v3(8.15, 0, 4.2), CUR.su, t, { speed: 15, face: 'scared' }); cam(v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), u); return; }
-    look('indoor', BED); warm.position.copy(BL(0, 4, 0)); warm.intensity = 2; curtains(0);
-    mirrorWet.visible = true;
-    S('dan', BL(3.0, 0, 1.0), -PI / 2, { t, noRefl: true, face: 'scared', scared: 0.25 + 0.6 * knockFlinch() });
-    S('danT', BL(3.0, 0, 1.0), -PI / 2, { t, calm: true, knock: knockShake(ln) > 0, talk: u > 0.6, face: u > 0.55 ? 'smile' : 'blank' });
-    mirror.position.x = BED.x + 5.36 - knockShake(ln) * 0.03;
-    cam(BL(0.2, 2.5, 3.2), BL(0.8, 2.4, 2.6), BL(5.4, 2.3, 1.2), BL(5.4, 2.4, 1.2), u, 45, knockShake(ln) * 0.03, t);
-  },
-  /*29 everyone is different*/ (u, t) => {
-    look('day', v3(2, 0, 6));
-    walk('mom', v3(7.6, 0.16, 7.0), v3(4.6, 0.16, 7.1), u, t, { face: 'blank', speed: 6, amp: 0.55, calm: true });
-    S('friend', v3(1, 0, 5.5), 0.8, { face: u > 0.3 ? 'f_c_sus' : 'blank', t, headY: -0.6, act: [[0.3 * CUR.d, 'confused']] });
-    dog.visible = true; dog.position.set(2.6, 0, 6.5); dog.rotation.y = -1.2; dog.position.y = Math.abs(Math.sin(t * 8)) * 0.15;
-    S('dan', v3(3.6, 0, 3.6), -0.4, { t, face: 'sad', headX: 0.15, lookAt: v3(1, 1.6, 5.5), lookW: snap(u, 0.35, 3, 0.6) * 0.6 });
-    if (tagIs('town')) for (let i = 0; i < 30; i++) { // rehearsal for tomorrow: the whole town along the shore, facing the water, still
-      const a = PI * (0.16 + 0.68 * i / 29) + (hash(i, 41) - 0.5) * 0.03, R = 17.4 + (i % 3) * 0.7 + hash(i, 42) * 0.4, p = v3(LAKE.x + Math.cos(a) * R, 0, LAKE.z + Math.sin(a) * R);
-      S('c' + i, p, Math.atan2(p.x - LAKE.x, p.z - LAKE.z), { t: t + i, calm: true, headX: 0.25 });
+    setLook('day', v3(14, 0, 4)); PR.bikeLean.visible = false;
+    if (tagIs('ride')) {
+      const x = 11.4 + 2.3 * t, p = v3(x, 0, 3.6);
+      PR.bikeRide.visible = true; PR.bikeRide.position.copy(p); PR.bikeRide.rotation.set(0, 0, 0.04 * Math.sin(t * 3));
+      S('ben', v3(x - 0.12, 0.62 + sitY('ben'), 3.6), RY_E, { t, sit: true, pedal: t * 9, armsUp: 0.55, face: 'grin', headY: -0.4 });
+      S('dan', v3(12.6, 0.16, 6.6), RY_S - 0.3, { t, clap: 1, face: 'happy', lookAt: CH.ben.g.position });
+    } else {
+      const k = seg(t, tF - 0.25, tF + 0.35), fly = seg(t, tF - 0.05, tF + 0.45);
+      PR.bikeDown.visible = t > tF + 0.1; PR.bikeDown.position.set(16.1 + 0.6 * seg(t, tF, tF + 0.6), 0, 5.4); PR.bikeDown.rotation.set(0, 0.8 - 0.5 * seg(t, tF, tF + 0.6), 0);
+      PR.bikeRide.visible = t <= tF + 0.1; PR.bikeRide.position.set(lerp(14.2, 16.2, k), 0, lerp(4.2, 5.7, k)); PR.bikeRide.rotation.set(0, -0.6 * k, 0.5 * fly);
+      const bp = v3(lerp(14.1, 16.8, fly), (fly < 0.1 ? 0.62 + sitY('ben') : 0) + Math.sin(fly * PI) * 0.55 - 0.3 * fly, lerp(4.2, 5.5, fly));
+      if (fly < 0.98) S('ben', bp, RY_E - 0.6, { t, sit: fly < 0.1, pedal: fly < 0.1 ? t * 9 : undefined, fall: fly, face: fly > 0.05 ? 'shock' : 'grin' }); else S('ben', v3(16.8, sitY('ben'), 5.5), RY_E - 0.7, { t, sit: true, face: 'sad', headX: 0.35, act: [[0, 'fall', { w: 0.4 }]] });
     }
-    cam(v3(1, 2.4, -2.5), v3(2.5, 2.2, -1.5), v3(3.5, 1.2, 6), v3(3.5, 1.2, 6.5), u, 50, 0, t);
+    shoot(t);
   },
-  /*30 I disappeared three years ago*/ (u, t) => {
-    look('fog', v3(0, 0, 4));
-    const ch = S('dan', v3(5, 0, 4), 0, { t, face: 'sad', hold: 0.6, headX: 0.35 });
-    setOpacity(ch, u > 0.62 ? lerp(1, 0.25, seg(u, 0.62, 0.95)) : 1);
-    for (let i = 0; i < 6; i++) { const sp = 0.85 + 0.3 * hash(i, 30), dir = i % 2 ? 1 : -1; walk('c' + i, v3(-6.5 * dir + i * 1.5, 0, 4.6 + (i % 2)), v3(6.5 * dir + i * 1.5 - dir * 13 * (1 - sp), 0, 4.6 + (i % 2)), u, t * sp + i, { speed: 7, sad: i === 3, headX: 0.1 }); } // nobody looks at him
-    cam(v3(5, 2.2, -4), v3(5, 1.8, -1.0), v3(5, 1.6, 4), v3(5, 1.6, 4), u, 45, 0, t);
+  /*23 "I can't stand," he said. "Go. Run."*/ (u, t) => {
+    setLook('night', v3(8, 0, 7)); bulb(1); PR.cast.visible = true; PR.danGate.userData.hinge.rotation.y = -1.2;
+    const tG = wd('go', 0, 0.6), tR = wd('run', 0, 0.8), push = seg(t, 0.35, 0.8) * (1 - seg(t, 0.85, 1.3));
+    S('ben', v3(8.4, 0.45 + sitY('ben') + 0.25 * push, 8.05), RY_S, { t, sit: true, face: t > tR ? 'sad' : t > tG ? 'f_c_angry' : 'worried', point: t > tG - 0.1 ? seg(t, tG - 0.1, tG + 0.1) * (1 - seg(t, tR + 0.3, tR + 0.7)) : 0, talk: 0.6 });
+    S('dan', v3(7.65, 0.16, 7.3), RY_N + 0.75, { t, face: 'worried', reach: 0.35, act: [[0, 'crouch', { w: 0.8 }]] });
+    race(t + 2, { x0: -10, spread: 30, except: [], zw: 3.0 });
+    shoot(t);
   },
-  /*31 the person in my house isn't me*/ (u, t) => {
-    look('night', DAN_HOUSE_DOOR); warm.position.set(8, 2.5, 8.4); warm.intensity = 5;
-    houseDoorOpen(true);
-    S('danI', v3(8, 0.45, 8.95), 0, { t, calm: true, face: u > 0.55 ? 'black' : 'smile', waveR: snap(u, 0.1, 3, 0.45) * (1 - 0.6 * snap(u, 0.55, 3, 0.6)), lookAt: 'cam', lookW: 0.8 });
-    cam(v3(5, 2.4, -1), v3(7.2, 2.1, 4.2), v3(8, 1.75, 9), v3(8, 2.05, 9), u, 42, 0, t);
+  /*24 "You promised," I said. "So did I."*/ (u, t) => {
+    setLook('night', v3(8, 0, 7)); bulb(1); PR.cast.visible = true; PR.danGate.userData.hinge.rotation.y = -1.2;
+    const tP = wd('promised', 0, 0.3);
+    S('ben', v3(8.4, 0.45 + sitY('ben'), 8.05), RY_S, { t, sit: true, face: t > wd('so', 0, 0.6) ? 'normal' : 'sad', lookAt: v3(7.05, 1.3, 7.95) });
+    S('dan', v3(7.05, 0.16, 7.95), RY_E, { t, face: t > tP ? 'f_c_angry' : 'talk', talk: 0.7, act: [[0, 'crouch', { w: 0.5 }]], lookAt: v3(8.4, 1.3, 8.05) });
+    race(t + 5, { x0: -14, spread: 30, zw: 3.0 });
+    shoot(t);
   },
-  /*32 never look at the lake after dark*/ (u, t) => {
-    look('night', LAKE); warm.position.set(0, 5, -9); warm.intensity = 10;
-    for (let i = 0; i < NR; i++) S('r' + i, v3(-12.5 + (i % 12) * 2.2 + (hash(i, 31) - 0.5) * 0.8, 0.05, -12 - Math.floor(i / 12) * 3.6 - hash(i, 33) * 0.6), 0, { t: t + i, calm: true, lookAt: 'camR', lookW: snap(u, 0.2 + 0.4 * hash(i, 32), 2, 0.6) });
-    S('dadU', v3(-1.5, 0.05, -10.5), 0, { t, face: 'sad', calm: true }); S('sophieT', v3(1.5, 0.05, -10.5), 0, { t, face: 'blank', calm: true, lookAt: 'camR' });
-    cam(v3(0, 6, -3), v3(0, 4.2, -6), v3(0, 0, -12), v3(0, -1.5, -14), u, 50, 0, t);
+  /*25 At 11:40, I tried to carry him, and fell.*/ (u, t) => {
+    setLook('night', v3(8, 0, 6)); bulb(0.7); PR.cast.visible = true;
+    clockJump(11, 39, wd('1140', 0, 0.2), t);
+    const tF = wd('fell', 0, 0.85);
+    if (tagIs('lift')) piggy(v3(8.1, 0.16 + 0.03 * Math.sin(t * 31), 6.6), RY_W + 0.3, { t, carrier: 'dan', rider: 'ben', cf: 'worried', rf: 'worried', carry: 0.8, co: { headX: 0.3 } });
+    else if (tagIs('fall')) {
+      // his knees give: Daniel pitches forward onto his hands, Benji slides off his back and lands sitting, cast leg out
+      const ry = RY_W + 0.3, x = seg(t, tF - 0.18, tF + 0.12), k = x * x, bump = t > tF + 0.12 ? 0.06 * Math.sin(clamp((t - tF - 0.12) / 0.18) * PI) : 0;
+      const dp = v3(8.1, 0.16, 6.6), fw = v3(0, 0, -1).applyAxisAngle(v3(0, 1, 0), ry);
+      const d = S('dan', dp.clone().addScaledVector(fw, 0.25 * k).add(v3(0, 0.18 * k + bump, 0)), ry, { t, reach: 0.4 + 0.5 * k, face: k > 0.3 ? 'shock' : 'worried', headX: -0.5 * k });
+      d.g.rotation.order = 'YXZ'; d.g.rotation.x = -1.35 * k;
+      const bs = dp.clone().add(v3(0.2, 0.8 * CH.ben.sc / AV_SCALE + 0.4 - 0.8 * CH.dan.sc / AV_SCALE, 0.38).applyAxisAngle(v3(0, 1, 0), ry));
+      const be = dp.clone().addScaledVector(fw, -0.45).add(v3(0.1, 0.16 + sitY('ben'), 0)), kb = ease(seg(t, tF - 0.12, tF + 0.2));
+      const b = S('ben', bs.lerp(be, kb).add(v3(0, Math.sin(kb * PI) * 0.12 + bump * 0.5, 0)), ry, { t, ride: 1 - kb, sit: kb > 0.6, scared: kb > 0.1 && kb < 0.9 ? 0.6 : 0, face: 'shock' });
+      b.g.rotation.order = 'YXZ'; b.g.rotation.x = 0.35 * Math.sin(kb * PI);
+    }
+    shoot(t);
+  },
+  /*26 At 11:50, the whole town ran past us.*/ (u, t) => {
+    setLook('night', v3(8, 0, 5)); bulb(0.5); PR.cast.visible = true;
+    clockJump(11, 49, wd('1150', 0, 0.2), t);
+    if (tagIs('legs')) {
+      const T = t - subT('legs'); CUR.noShadow = true; // frame budget: 26 runners + the pan
+      S('dan', v3(8.0, 0.16 + sitY('dan'), 6.45), RY_W + 0.4, { t, sit: true, face: 'scared', look: 0.5 });
+      S('ben', v3(8.6, 0.16 + sitY('ben'), 6.75), RY_W - 0.3, { t, sit: true, face: 'sad' });
+      race(T, { x0: -8, spread: 15, v: 4.4, except: [31] });
+      runner('c31', v3(2, 0.16, 5.9), v3(40, 0.16, 5.6), T, 3.0 + 2 * seg(T, 0.6, 0.9), { face: 'worried', headY: T > 0.2 && T < 0.8 ? -1.0 : 0 });
+    }
+    shoot(t);
+  },
+  /*27 We were the closest people in town.*/ (u, t) => {
+    setLook('night', v3(0, 0, 4)); bulb(0.5); PR.cast.visible = true; setClock(11, 51);
+    if (tagIs('low')) { CUR.fill = 1.7; bulb(1.4); } // the two backs read against the lit street
+    S('dan', v3(8.0, 0.16 + sitY('dan'), 6.45), RY_W + 0.4, { t, sit: true, face: 'scared', lookAt: v3(-17, 6, 2.8), lookW: 0.8 });
+    S('ben', v3(8.6, 0.16 + sitY('ben'), 6.75), RY_W - 0.1, { t, sit: true, face: 'sad', lookAt: v3(-17, 6, 2.8), lookW: 0.5 });
+    race(t + 9, { x0: 0, spread: 20, v: 4.4 });
+    shoot(t);
+  },
+  /*28 Then I saw Biscuit on the porch, running his circle.*/ (u, t) => {
+    setLook('night', BP); bulb(0.5); PR.cast.visible = false; setClock(11, 52);
+    prac.position.set(14.6, 2.5, 10.3); prac.intensity = tagIs('face') ? 0 : 6; prac.distance = 12; // the side-porch bulb
+    if (tagIs('face')) { const tb = wd('biscuit', 0, 0.3); S('dan', v3(8.0, 0.16 + sitY('dan'), 6.45), t > 0.15 ? faceTo(v3(8, 0, 6.45), v3(19, 0, 12)) : RY_W + 0.4, { t, sit: true, face: 'scared', lookAt: t > 0.15 ? v3(19, 0.6, 12) : v3(-17, 6, 2.8), lookW: 0.95 }); bulb(1.2); }
+    const phi = 2.95 + 0.95 * t; dogCircle(phi, LEASH_L - 0.25, { t, gait: 1, bark: wd('porch', 0, 0.6) }); // phase: in the clear (not behind the house corner) on 'Biscuit'
+    leash(0, ropePts(postRing(), dogCollar(), LEASH_L));
+    shoot(t);
+  },
+  /*29 Same circle. Always ten steps from the post.*/ (u, t) => {
+    setLook('night', BP); PR.cast.visible = false; prac.position.set(14.6, 2.5, 10.3); prac.intensity = 6; prac.distance = 12; setClock(11, 53);
+    if (tagIs('eyes')) { bulb(1.4); S('dan', v3(8.0, 0.16 + sitY('dan'), 6.45), faceTo(v3(8, 0, 6.45), v3(19, 0, 12)), { t, sit: true, face: t > 0.55 ? 'shock' : 'blank', lookAt: v3(19, 0.6, 12), lookW: 0.95 }); }
+    const phi = tagIs('around') ? -2.1 + 1.3 * (t - subT('around')) : 0.4 + 0.95 * t;
+    dogCircle(phi, LEASH_L - 0.25, { t, gait: 1 }); leash(0, ropePts(postRing(), dogCollar(), LEASH_L));
+    if (tagIs('around')) { const a = phi - 0.5, o = v3(BP.x + Math.cos(a) * 0.32, 0.52, BP.z + Math.sin(a) * 0.32); shoot(t); camAt(o, dog.position.clone().setY(0.55), 52, 3 * CUR.su); return; }
+    if (tagIs('post')) { // low behind the post, down the taut leash to Biscuit at its end: ten bands, post to collar (push-in)
+      const d = dog.position.clone().sub(BP).setY(0).normalize(), sd = v3(-d.z, 0, d.x), k = 1 - 0.15 * CUR.su, o = BP.clone().addScaledVector(d, -2.4 * k).addScaledVector(sd, 0.9).add(v3(0, 1.5, 0));
+      shoot(t); camAt(o, BP.clone().lerp(dog.position, 0.5).setY(0.3), 50, -2 * CUR.su); return; }
+    shoot(t);
+  },
+  /*30 I grabbed his leash and dragged Benji toward the clock.*/ (u, t) => {
+    setLook('night', v3(10, 0, 8)); PR.cast.visible = true; setClock(11, 55);
+    if (tagIs('clip')) {
+      prac.position.set(14.6, 2.5, 10.3); prac.intensity = 6; prac.distance = 12;
+      S('dan', v3(19.25, 0, 11.35), faceTo(v3(19.25, 0, 11.35), BP), { t, face: 'f_c_angry', act: [[0, 'crouch']], hold: 0.7, headX: 0.3 });
+      dogPose(v3(19.9, 0, 11.1), faceTo(v3(19.9, 0, 11.1), v3(19.25, 0, 11.35)) + PI, { t, sit: true });
+      const h = handPos('dan'); leash(0, ropePts(postRing(), h, 1.2).concat(ropePts(h, dogCollar(), 0.9)));
+      shoot(t); return;
+    }
+    // the drag: Daniel walks backward toward the square hooking Benji under the arms; Benji slides, cast leg out
+    sqLight(0.6);
+    const T = t - subT('drag'), bx = 1.6 - 1.25 * T, bp = v3(bx, sitY('ben'), 4.0), dp = v3(bx - 0.62, 0, 4.0);
+    S('ben', bp, RY_W, { t, sit: true, face: 'worried', armsUp: 0.28, kick: T });
+    S('dan', dp, RY_E, { t, walk: -T * 6, dist: -1.25 * T, amp: 0.6, drag: 1, face: 'f_c_angry', headX: -0.1 });
+    const h = handPos('dan'); leash(0, ropePts(h, h.clone().add(v3(0.25, -0.6, 0.3)), 2.5, 6).concat(ropePts(h.clone().add(v3(0.25, -0.6, 0.3)), h.clone().add(v3(-0.4, -0.75, -0.2)), 2.0, 6)));
+    shoot(t);
+  },
+  /*31 At 11:56, I tied the middle of the leash to the clock pole.*/ (u, t) => {
+    setLook('night', C); sqLight(1); PR.cast.visible = true;
+    clockJump(11, 55, wd('1156', 0, 0.2), t);
+    S('dan', v3(-17.05, 0, 1.75), RY_N, { t, act: [[0, 'crouch']], hold: 0.8, face: 'f_c_angry', headX: 0.35, knock: tagIs('tie') ? 0.0 : 0 });
+    S('ben', v3(-19.8, sitY('ben'), 2.4), RY_E + 0.4, { t, sit: true, face: 'worried', lookAt: v3(-17, 0.9, 2.2) });
+    knot(); const w = tagIs('tie') ? Math.sin(t * 9) * 0.06 : 0;
+    leash(0, ropePts(KB.clone().add(v3(0, 0, -0.1)), v3(-17.55, 0.05, 1.6 + w), 1.3, 6).concat(ropePts(v3(-17.55, 0.05, 1.6), handPos('dan'), 1.5, 6)));
+    shoot(t);
+  },
+  /*32 Benji held one end, pulled tight.*/ (u, t) => {
+    setLook('night', C); sqLight(1); setClock(11, 57); knot();
+    const tP = wd('pulled', 0, 0.6);
+    poleKids(t, { bf: t > tP ? 'f_c_angry' : 'grin', dan: false });
+    S('dan', v3(-16.6, 0, 1.6), RY_N - 0.6, { t, face: 'worried', lookAt: v3(-19.5, 1, 2.8), lookW: 0.8, hold: 0.5 });
+    // before "pulled" Benji's half hangs slack
+    if (t < tP) { const hb = handPos('ben'); leash(0, ropePts(hb, KB, 2.4, 10).concat(ropePts(KD, handPos('dan'), 2.2, 8))); }
+    else leash(0, ropePts(handPos('ben'), KB, 2.05, 8).concat(ropePts(KD, handPos('dan'), 2.2, 8)));
+    shoot(t);
+  },
+  /*33 I walked around the pole with the other end and sat.*/ (u, t) => {
+    setLook('night', C); sqLight(1); setClock(11, 58); knot(); PR.cast.visible = true;
+    const tS = wd('sat', 0, 0.85), k = ease(seg(t, 0, tS - 0.3)), a = lerp(-PI / 2 - 0.2, 0, k), r = 2.55;
+    const bp = v3(B5.x, sitY('ben'), B5.z); S('ben', bp, RY_E, { t, sit: true, hold: 0.55, face: 'normal', lookAt: CH.dan.g.position.clone().add(v3(0, 1.3, 0)), lookW: 0.6 });
+    const dp = v3(C.x + Math.cos(a) * r, 0, C.z + Math.sin(a) * r);
+    if (t < tS - 0.2) S('dan', dp, faceTo(dp, dp.clone().add(v3(-Math.sin(a), 0, Math.cos(a)))), { t, walk: t * 6, dist: k * r * 1.75, amp: 0.6, face: 'f_c_angry', hold: 0.5 });
+    else S('dan', v3(D5.x, sitY('dan') * ease(seg(t, tS - 0.2, tS + 0.15)), D5.z), RY_W, { t, sit: t > tS - 0.05, hold: 0.55, face: 'normal' });
+    const hb = handPos('ben'), hd = handPos('dan');
+    leash(0, ropePts(hb, KB, 2.05, 8).concat(ropePts(KD, hd, 2.1, 8)));
+    shoot(t);
+  },
+  /*34 Five steps for him. Five steps for me.*/ (u, t) => {
+    setLook('night', C); sqLight(1); knot();
+    setClock(11, 59);
+    poleKids(t, { bf: t > wd('him', 0, 0.3) ? 'normal' : 'grin', df: 'worried' });
+    shoot(t);
+  },
+  /*35 At midnight, the hand stopped between us.*/ (u, t) => {
+    setLook('night', C); sqLight(1.1); knot();
+    const tM = wd('midnight', 0, 0.2), tH = wd('hand', 0, 0.45), tB = wd('between', 0, 0.75);
+    clockJump(11, 59, tM, t); bellSwing(BT(35), t);
+    poleKids(t, { bf: t > tM ? 'scared' : 'normal', df: t > tM ? 'scared' : 'worried', blook: v3(-17, 7.5, 2.6), dlook: v3(-17, 7.5, 2.6) });
+    const ext = seg(t, tH - 0.15, tB), stop = t > tB ? 0.06 * Math.sin((t - tB) * 30) * Math.exp(-(t - tB) * 8) : 0;
+    arm({ to: v3(-17 + stop, 1.35, 1.6), ext, open: 1, ctrl: v3(-17, 6.4, -1.4) });
+    shoot(t);
+  },
+  /*36 It swung to Benji. It swung to me.*/ (u, t) => {
+    setLook('night', C); sqLight(1.1); knot(); setClock(12, 0); bellSwing(BT(36), t);
+    const t1 = wd('it', 0, 0.02), t2 = wd('it', 1, 0.5), tB = wd('benji', 0, 0.3), tM = wd('me', 0, 0.85);
+    const s = -ease(seg(t, t1, tB)) + 2 * ease(seg(t, t2 - 0.05, tM)) * (t > t2 - 0.05 ? 1 : 0) - (t > t2 - 0.05 ? 1 - ease(seg(t, t2 - 0.05, tM)) : 0) * 0;
+    const sw = t < t2 - 0.05 ? -ease(seg(t, t1, tB)) : lerp(-1, 1, ease(seg(t, t2 - 0.05, tM)));
+    const q = Math.sin(t * 40) * 0.03;
+    const to = v3(-17 + sw * 1.5, 1.25 + 0.1 * Math.abs(sw) + q, lerp(1.6, 2.3, Math.abs(sw)));
+    arm({ to, ext: 1, open: 1, ctrl: v3(-17 + sw * 0.6, 6.4, -1.4) });
+    const near = (sw < 0 ? 'ben' : 'dan');
+    poleKids(t, { bf: sw < -0.6 ? (t > tB + 0.25 ? 'f_c_angry' : 'scared') : 'scared', df: sw > 0.6 ? (t > tM + 0.25 ? 'shock' : 'closed') : 'scared', blook: to, dlook: to });
+    shoot(t);
+  },
+  /*37 It only takes the one who's closest.*/ (u, t) => {
+    setLook('night', C); sqLight(1.1); knot(); setClock(12, 0); bellSwing(BT(37), t);
+    const sw = 0.55 * Math.sin(t * 8.5) * Math.exp(-t * 0.9), q = Math.sin(t * 47) * 0.025;
+    const to = v3(-17 + sw * 1.5, 1.3 + q, 1.6 + 0.4 * Math.abs(sw));
+    arm({ to, ext: 1, open: 1, ctrl: v3(-17 + sw * 0.6, 6.4, -1.4) });
+    poleKids(t, { bf: 'scared', df: 'scared', blook: to, dlook: to });
+    shoot(t);
+  },
+  /*38 And there wasn't one.*/ (u, t) => {
+    setLook('night', C); sqLight(1.1); knot(); setClock(12, 0); bellSwing(BT(38), t);
+    const q = Math.sin(t * 31) * 0.015 * Math.exp(-t);
+    arm({ to: v3(-17 + q, 1.32, 1.6), ext: 1, open: 1, ctrl: v3(-17, 6.4, -1.4) });
+    const mid = wd('one', 0, 0.6);
+    poleKids(t, { bf: t > mid ? 'normal' : 'shock', df: t > mid ? 'normal' : 'shock', blook: CH.dan.g.position.clone().add(v3(0, 1.1, 0)), dlook: v3(-19.5, 1.1, 2.8) });
+    shoot(t);
+  },
+  /*39 On the twelfth bell, it went back up empty.*/ (u, t) => {
+    setLook('night', C); sqLight(1.1); knot(); bellSwing(BT(39), t, 0.6);
+    const tBk = wd('back', 0, 0.55), tE = wd('empty', 0, 0.9), ext = 1 - seg(t, tBk - 0.05, tE);
+    arm({ to: v3(-17, 1.32 + 5 * seg(t, tBk - 0.05, tE), 1.6), ext, open: 1, ctrl: v3(-17, 6.4, -1.4) });
+    setClock(12, ext <= 0.001 ? spr(t - tE, 7, 0.35) : 0);
+    poleKids(t, { bf: 'shock', df: 'shock', blook: CLK.claw.getWorldPosition(v3(0, 0, 0)), dlook: v3(-17, 6, 2.6) });
+    shoot(t);
+  },
+  /*40 Benji grinned. "Took you long enough."*/ (u, t) => {
+    setLook('night', C); sqLight(1); knot(); setClock(12, 1);
+    const tG = wd('grinned', 0, 0.3);
+    poleKids(t, { bf: t > tG ? 'grin' : 'normal', df: t > wd('took', 0, 0.6) + 0.3 ? 'happy' : 'normal', blook: v3(-14.5, 1.1, 2.8), dlook: v3(-19.5, 1.1, 2.8) });
+    if (tagIs('ots')) S('dan', v3(D5.x, sitY('dan'), D5.z), RY_W, { t: t + 2, sit: true, hold: 0.55, face: 'happy', act: [[0.1, 'laugh', { upper: true }]], lookAt: v3(-19.5, 1.1, 2.8) });
+    shoot(t);
+  },
+  /*41 On his back, I was always exactly as far from the clock as he was.*/ (u, t) => {
+    CUR.memory = true; setClock(11, 33);
+    if (tagIs('book')) { setLook('morning', v3(-17, 0, 10)); showBook('week', v3(-17, 0.97, 10.5), [0, PI, 0], 1.0); shoot(t); return; }
+    setLook('night', v3(0, 0, 4)); sqLight(0.5);
+    const T = t + 1.2;
+    CUR.noShadow = true; race(T, { x0: -14, spread: 30 });
+    piggy(v3(-6 + 3.5 * T, 0, 3.9), RY_E, { t: T, dist: 3.5 * T, run: true, cf: 'grin', rf: 'happy' });
+    shoot(t);
+  },
+  /*42 He wasn't carrying me to be fast.*/ (u, t) => {
+    CUR.memory = true; setLook('night', v3(146, 0, 4)); limitLight();
+    limitRow(t, { sit: tagIs('last'), gap: [3.9, 0.9], except: tagIs('run') ? [9, 31, 24, 17] : [] });
+    const T = tagIs('run') ? t : t + 1.3;
+    if (tagIs('run')) [9, 31, 24, 17].forEach((n, j) => runner('c' + n, v3(138 + j * 0.8, 0, 3.0 + j * 0.7), v3(149, 0, 3.0 + j * 0.7), t, 5 + j * 0.3, { face: 'happy' }));
+    const bx = Math.min(148.3, 139.5 + 2.1 * T);
+    piggy(v3(bx, 0, 3.95), RY_E, { t: T, dist: bx > 148.2 ? 0 : 2.1 * T, cf: 'grin', rf: 'happy' });
+    shoot(t);
+  },
+  /*43 He was carrying me to be even.*/ (u, t) => {
+    if (tagIs('match')) { setLook('night', C); sqLight(1.1); knot(); setClock(12, 0); poleKids(t, { bf: 'normal', df: 'normal' }); shoot(t); return; }
+    CUR.memory = true; setLook('night', v3(148, 0, 4)); limitLight(); setClock(11, 52);
+    limitRow(t, { sit: true, gap: [3.95, 0.7] });
+    piggy(v3(148.3, 0, 3.95), RY_E, { t, cf: 'normal', rf: 'happy', co: { headY: 1.0 * seg(t, 0.2, 0.6) } });
+    shoot(t);
+  },
+  /*44 Now the whole town sits around the clock, every leash the same length.*/ (u, t) => {
+    setLook('night', C); sqLight(1.1); ringGroup.visible = true; setClock(12, 0); bellSwing(BT(44), t, 0.4); if (tagIs('crane')) CUR.noShadow = true;
+    ringPeople(t);
+    shoot(t);
+  },
+  /*45 In this town, nobody is the closest anymore.*/ (u, t) => {
+    setLook('night', C); sqLight(1.1); ringGroup.visible = true; CUR.noShadow = true; // the ring of 30 + lanterns: frame budget (moon shadows barely read here)
+    clockJump(12, 0, wd('anymore', 0, 0.85), t);
+    ringPeople(t);
+    shoot(t);
+  },
+  /*46 Except Benji and me. To each other.*/ (u, t) => {
+    setLook('night', C); sqLight(1.1); ringGroup.visible = true; setClock(12, 1); CUR.noShadow = true; // the ring + lanterns behind the two: frame budget
+    ringPeople(t, true);
+    const tM = wd('me', 0, 0.35), tO = wd('other', 0, 0.85);
+    S('ben', v3(-17.42, sitY('ben'), 8.95), RY_S, { t, sit: true, face: 'grin', hold: 0.4, act: t > tO - 0.2 ? [[tO - 0.2, 'laugh', { upper: true }]] : undefined });
+    S('dan', v3(-16.62, sitY('dan'), 8.95), RY_S, { t: t + 1, sit: true, face: 'happy', hold: 0.4, headY: 0.45 * seg(t, tM - 0.2, tM + 0.2), act: t > tO - 0.2 ? [[tO - 0.15, 'laugh', { upper: true }]] : undefined });
+    CH.dan.g.rotation.z = 0.12 * seg(t, tM - 0.2, tM + 0.2); PR.cast.visible = true;
+    shoot(t);
   },
 ];
+// the final ring: 30 townsfolk sitting at 15 steps, each with a leash (slots 0 / 31 are Daniel and Benji's)
+function ringPeople(t, skipUs = false) {
+  RING.forEach((n, j) => {
+    const k = j + 1; const p = ringSlot(k), id = 'c' + n;
+    S(id, p.clone().setY(sitY(id)), faceTo(p, C), { t: t + j, sit: true, hold: 0.5, calm: true, face: ['happy', 'normal', 'talk', 'grin'][j % 4], talk: j % 5 === 0 ? 0.3 : 0,
+      act: j % 7 === 3 ? [[0.4 + hash(j, 2), 'laugh', { upper: true }]] : undefined });
+  });
+  if (!skipUs) {
+    S('ben', ringSlot(0).add(v3(-0.42, sitY('ben'), 0)), RY_S, { t, sit: true, hold: 0.5, face: 'grin', calm: true });
+    S('dan', ringSlot(0).add(v3(0.38, sitY('dan'), 0)), RY_S, { t: t + 1, sit: true, hold: 0.5, face: 'happy', calm: true });
+    PR.cast.visible = true;
+  }
+  dogPose(v3(-17.6, 0.58, 1.75), 0.6, { t, lie: true });
+}
 
-// ---------- the authored cut: sub-shots per line (docs/shotlist.md) ----------
-// Lines 0-23: cuts on words of the user's recording. Lines 24-32: cuts at fractions of the line (placeholder voice).
+// ---------- the authored cut: sub-shots per line (docs/shotlist.md), every cut on a WORD of its line ----------
+// (coordinates: the pole C = (-17, 0, 2.8), dial centre y 8.3 facing -Z, the bell under the drum on the west side (-17.6, 6.75))
 const SUB = {
-  0: [ // "In this town, nobody is allowed to look at the lake after sunset,"
-    { L: [0, 0, -12], a: 22, e: 27, r: 33, push: 0.1, pan: -6, roll: [0, 1.5], fov: 50 },                 // high establishing: town -> lake
-    { at: 'nobody', L: [0, 0, 0], trk: ['c3', [0, 1.3, 0]], a: 150, e: -10, r: 4.2, push: 0.08, fov: 44 },  // low angle on the mailman hurrying home
-    { at: 'lake', tag: 'sign', L: [-2.5, 1.65, -4.0], a: 6, e: 6, r: 5.2, crash: 0.3, push: 0.03, fov: 40 },           // CRASH on the warning sign
+  0: [
+    { tag: 'wide', L: [-17, 4, 3], a: 205, e: 20, r: 30, push: 0.12, pan: -6, roll: [0, 1.5], fov: 46 },                    // the town and the one clock
+    { at: 'midnight', tag: 'up', P: [-16.3, 0.5, -1.6], L: [-17.1, 7.8, 2.6], push: 0.16, roll: [0, 2], fov: 50 },        // low angle up the pole: XII, the bell  // CRASH up the pole: the hands on XII, the bell
+    { at: 'takes', tag: 'top', P: [-17, 22, 3.0], L: [-17, 0, 3.0], up: [-1, 0, 0], push: 0.06, crash: 0.25, crashAt: 'closest', fov: 52 },  // top-down: the pole in the middle, everyone at a distance; CRASH on 'closest' (the man lights up)  // top-down: the pole at the top, everyone at a distance; CRASH on 'closest' (the man lights up)
   ],
-  1: [ // "...look at the water, you see someone standing behind you, and when you turn around, there's nobody there."
-    { P: [3.3, 2.9, -2.4], P1: [3.15, 2.75, -2.9], L: [1.6, 0, -10.5], fov: 45 },                          // OTS: Dan stares into the water
-    { at: 'water', L: [2.6, 0.3, -6.2], a: 178, e: 6, r: 5.6, push: 0.12, roll: [0, 2], fov: 46 },          // from over the lake: Dan + reflection; the figure appears
-    { at: 'turn', L: [2.0, 1.45, -5.4], a: 168, e: -14, r: 2.8, crash: 0.3, fov: 48 },                    // CRASH low as he whips round
-    { at: "there's", tag: 'pov', P: [2.3, 1.65, -5.6], P1: [2.3, 1.7, -6.2], L: [3.6, 1.2, 4], roll: [0, -2], fov: 46 }, // his POV: nobody (pull-out)
+  1: [
+    { tag: 'dial', L: [-17, 7.9, 2.4], a: 166, e: -4, r: 3.6, push: 0.08, fov: 44 },                                     // the minute hand unfolds
+    { at: 'grabs', tag: 'man', L: [-11.4, 2.2, 3.5], a: 150, e: -8, r: 9.5, push: 0.06, crash: 0.3, fov: 54 },        // CRASH on 'grabs'                // the claw closes on one man
   ],
-  2: [ // "Every evening at exactly 8 PM the mayor sounds the town bell. Everyone closes their curtains, locks their doors,"
-    { P: [-15.8, 5.0, 2.5], L: [-17, 7.9, 13.2], push: 0.06, crash: 0.4, crashAt: '8', fov: 36 },          // up the tower to the clock; CRASH on "8"
-    { at: 'sounds', tag: 'bell', P: [-15.6, 9.0, 6.0], P1: [-16.1, 9.5, 7.6], L: [-17, 10.1, 15], fov: 40 }, // the bell starts to swing
-    { at: 'bell', tag: 'bell', P: [-16.1, 9.1, 9.8], L: [-17, 10.5, 15.0], roll: [0, 2], fov: 44 },       // extreme low into the swinging bell
-    { at: 'everyone', tag: 'out', P: [-21.5, 2.4, 2.0], P1: [-21.0, 2.6, 3.0], L: [-17, 9.4, 14], L1: [-17, 9.6, 14.2], roll: [0, 1], fov: 50 }, // lights out, house by house
-    { at: 'locks', tag: 'lock', fr: 'H', P: [1.2, 1.7, 0.0], L: [-0.9, 1.3, -4.35], crash: 0.2, fov: 46 }, // CRASH: the lock
+  2: [
+    { tag: 'up', P: [-9.6, 0.6, -1.2], L: [-11, 8.5, 3.6], L1: [-11, 12, 3.6], push: -0.12, roll: [0, -2], fov: 56 },                        // up into the dark
+    { at: 'ever', tag: 'shoe', L: [-10.9, 0.3, 3.75], a: 200, e: 14, r: 2.6, push: 0.08, fov: 40 },                       // one sneaker
   ],
-  3: [ // "The lake is beautiful during the day. It's perfectly still,"
-    { P: [-12, 7, -1], P1: [-9.2, 6.6, -1.9], L: [2, 0, -26], L1: [5, 0, -26], roll: [0, 1.5], fov: 52 },    // postcard, pan right
-    { at: "it's", P: [4.5, 0.4, -9.2], P1: [3.6, 0.42, -9.9], L: [-6, 1.4, -17], fov: 44 },                // water level, glassy
+  3: [
+    { tag: 'toe', L: [150.1, 0.5, 3.6], a: 28, e: 9, r: 4.4, push: 0.1, fov: 42 },   // side-on: the toe goes over the painted line                                     // a toe over the line
+    { at: 'comes', tag: 'arm', P: [162, 1.2, 5.0], L: [147, 5.5, 4.2], push: 0.12, roll: [0, -1.5], fov: 54 },   // from past the line, looking back at town: the boy, and the arm diving in behind him (in frame from the swoop on)   // low angle: the arm from over the trees down onto the boy at the line       // low angle: the arm from over the trees             // CRASH: the arm from over the trees
   ],
-  4: [ // "But at night, something changes. The reflections stop matching. If you wave, your reflection doesn't wave back."
-    { P: [3.6, 0.42, -9.9], P1: [2.7, 0.44, -10.6], L: [-6, 1.4, -17], L1: [-6.2, 1.4, -17.3], fov: 44 }, // match cut: the same lake at night
-    { at: 'the', P: [2.25, 0.45, -9.6], P1: [2.2, 0.5, -9.0], L: [2.0, 0.6, -5.5], fov: 50 },              // Dan above, his reflection below
-    { at: 'if', P: [2.15, 1.25, -7.9], P1: [2.1, 1.3, -7.5], L: [2.0, 1.45, -5.4], fov: 44 },              // waist-up: he waves
-    { at: "doesn't", P: [2.05, 1.5, -8.6], L: [2.0, -1.25, -5.5], crash: 0.4, roll: [0, -2], fov: 46 },     // CRASH down to the reflection: it doesn't
+  4: [
+    { tag: 'dial', L: [-17, 8.25, 2.5], a: 180, e: -6, r: 2.7, push: 0.14, fov: 38 },      // 11:29 -> 11:30
+    { at: 'whole', tag: 'race', P: [50, 3.0, 4.3], L: [10, 2.2, 4.0], L1: [16, 2.0, 4.1], push: 0.08, roll: [0, 1.5], fov: 24 },   // long street, telephoto: the whole town running at us, the lit dial at the far end       // the race east
   ],
-  5: [ // "My dad used to be the town's lake inspector. Never look at the lake after dark, no matter what you hear."
-    { L: [13.3, 1.8, -7.2], a: -128, e: -12, r: 4.6, push: 0.08, pan: 4, fov: 44 },                       // low: dad at work on the dock
-    { at: 'inspector', L: [13.6, 2.2, -7.0], a: -100, e: 0, r: 4.5, push: 0.06, pan: -4, fov: 42 },         // two-shot: dad and young Dan
-    { at: 'never', L: [13.0, 2.65, -7.5], a: -146, e: -3, r: 3.4, push: 0.15, fov: 36 },                    // chest-up: the rule
-    { at: 'no', P: [13.1, 1.0, -11.2], P1: [13.1, 1.05, -10.6], L: [12, 0, -20], fov: 48 },                 // the empty water (pull-out)
+  5: [
+    { tag: 'house', P: [2.6, 1.5, 4.4], P1: [2.3, 1.5, 4.3], L: [-8.5, 3.0, 7.4], L1: [-10.5, 3.2, 6.4], roll: [0, -1.5], fov: 48 }, // the boarded house + the pole
+    { at: 'one', tag: 'sign', L: [-4.2, 0.95, 8.2], a: 180, e: 4, r: 2.4, push: 0.2, fov: 38 },    // CRASH: $1
+    { at: 'still', tag: 'high', P: [-18.4, 10.6, 1.4], L: [6, 1, 9], push: -0.08, fov: 50 },                              // the gradient of life
   ],
-  6: [ // "He'd been gone for three years."
-    { P: [12.9, 5.2, -9.1], P1: [12.95, 3.9, -9.25], L: [13.3, 0.45, -9.65], roll: [0, 2], fov: 38 },        // top-down: the clipboard left on the dock
+  6: [
+    { fr: 'B', tag: 'bed', P: [-1.8, 3.3, 1.3], L: [-2.3, 1.0, -3.5], push: 0.14, fov: 46 },   // the alarm clock (11:29 -> 11:30 on 'in') and Daniel asleep   // the alarm clock in front, Daniel asleep on the pillow behind it                             // asleep; the alarm clock
+    { at: 'sneakers', fr: 'B', tag: 'feet', P: [-3.2, 2.2, -0.55], L: [-3.4, 0.85, -1.85], push: 0.18, roll: [0, 1.5], fov: 46 },         // CRASH: sneakers in bed
   ],
-  7: [ // "I was sitting in my bedroom when I heard him outside. Daniel? Daniel, come here. It's Dad."
-    { fr: 'B', P: [4.6, 3.7, 4.4], P1: [4.1, 3.5, 3.8], L: [-2.0, 1.1, -2.2], fov: 52 },                    // the room from the doorway
-    { at: 'heard', fr: 'B', P: [0.2, 2.25, -0.2], L: [-1.7, 1.95, -1.8], crash: 0.25, fov: 42 },          // CRASH on his face as he hears it
-    { at: 'daniel', fr: 'B', P: [0.9, 1.7, -4.9], P1: [0.95, 1.75, -5.2], L: [1.5, 2.45, -7.6], roll: [0, 1.5], fov: 52 },     // outside the shut window: dad in the garden
-    { at: "it's", fr: 'B', P: [1.5, 2.6, -5.5], L: [1.5, 2.95, -7.6], crash: 0.3, fov: 38 },               // CRASH: "It's Dad."
+  7: [
+    { tag: 'wide', L: [-17.5, 3.0, 3.0], a: 135, e: 8, r: 11, push: 0.08, pan: 6, roll: [0, 1.5], fov: 48 },                             // the square at 7:00
+    { at: 'mayor', tag: 'walk', L: [0, 0, 0], trk: ['mayor', [0, 1.1, 0]], a: 235, e: 4, r: 4.0, push: 0.06, fov: 44 },  // heel-to-toe
+    { at: 'steps', tag: 'heel', L: [-18.6, 0.7, 2.85], a: 195, e: 10, r: 4.5, push: 0.12, fov: 44 },                  // low, from the pole: heel to toe, the pole behind                       // from the pole
+    { at: 'his', tag: 'book', L: [0, 0, 0], trk: ['mayor', [-0.6, 1.15, 0.05]], a: 30, e: 55, r: 1.5, push: 0.08, roll: [0, 1], fov: 42 }, // the list
   ],
-  8: [ // "I almost opened the curtains. Then I remembered the rule."
-    { fr: 'B', P: [2.95, 2.05, -2.55], P1: [2.75, 2.0, -2.65], L: [0.8, 1.8, -3.5], fov: 48 },                             // beside him at the window: his hand goes to the gap in the curtains
-    { at: 'then', fr: 'B', P: [2.3, 3.9, -4.0], P1: [2.45, 4.15, -3.85], L: [0.6, 1.4, -2.9], roll: [0, -1.5], fov: 48 },     // high: he freezes, backs off (pull-out)
+  8: [
+    { tag: 'port', L: [8, 1.65, 6.75], a: 180, e: -6, r: 2.5, push: 0.08, fov: 42 },                                     // I'm Daniel
+    { at: 'slowest', tag: 'kids', L: [0, 0, 0], trk: ['dan', [-2.4, 1.0, 0]], a: 104, e: 12, r: 6.2, push: 0.06, pan: -6, roll: [0, -2], fov: 50 },   // behind Daniel: every kid pulls away down the street                // everyone is faster
   ],
-  9: [ // "The next morning, I ran to the mayor He just said, if you hear someone you love calling from the lake, they're not calling you. They're trying to remember you."
-    { tag: 'run', L: [0, 0, 0], trk: ['dan', [0, 1.2, 0]], P: [-17.3, 0.6, 9.3], P1: [-17.25, 0.62, 9.1], fov: 46 }, // he runs across the square
-    { at: 'he', fr: 'O', P: [2.4, 2.7, 4.4], P1: [2.1, 2.6, 3.8], L: [0, 1.6, -2.8], fov: 50 },             // the office from the door
-    { at: 'if', fr: 'O', L: [0, 2.35, -3.3], a: 0, e: -3, r: 3.0, push: 0.07, fov: 36 },                     // chest-up portrait
-    { at: "they're", fr: 'O', P: [-1.05, 2.65, -4.4], L: [0.6, 1.85, 0.6], push: 0.1, fov: 38 },          // reverse over his shoulder
-    { at: 'remember', fr: 'O', P: [0.35, 1.95, -1.5], L: [0.8, 1.75, 0.6], crash: 0.3, fov: 34 },          // CRASH on Dan
+  9: [
+    { tag: 'jog', L: [18, 0.9, 9.6], a: 60, e: 4, r: 5, pan: 10, roll: [0, 2], fov: 48 },
+    { at: 'biscuit', tag: 'dog', P: [15.7, 0.5, 15.3], L: [20.5, 0.4, 15.7], push: 0.1, fov: 44 },                       // Biscuit at the lens
+    { at: 'and', tag: 'arc', L: [19, 0, 11.6], trk: ['dog', [0, 0.3, 0], 0.5], a: 160, e: 60, r: 12, push: 0.08, fov: 46 },   // he hits the end of the leash: post, leash and dog in one frame                              // he hits the end of the leash
   ],
-  10: [ // "A little girl named Sophie disappeared. she heard her brother calling her from the lake. But Sophie didn't have a brother."
-    { L: [-4.2, 1.15, 7.0], a: 195, e: 2, r: 4.2, push: 0.08, fov: 44 },                                    // Sophie at her gate, her house behind
-    { at: 'disappeared', P: [-9.2, 1.75, 2.9], L: [-9.5, 1.75, 1.24], crash: 0.3, fov: 34 },             // CRASH: MISSING poster
-    { at: 'she', L: [-4.2, 1.35, 7.0], a: 100, e: -6, r: 2.9, push: 0.12, fov: 40 },                         // low profile: she hears him
-    { at: 'lake', P: [-3.55, 1.1, 8.9], P1: [-3.55, 1.1, 9.2], L: [-3.2, 0.8, -6], fov: 40 },                // the street down to the lake (pull-out)
+  10: [
+    { tag: 'clip', P: [18.2, 0.75, 11.3], L: [21.8, 0.25, 12.0], push: 0.06, roll: [0, -1], fov: 40 },                   // the ring, the bands
+    { at: 'ten', tag: 'count', P: [21.2, 8.4, 11.9], L: [21.2, 0, 11.9], up: [-1, 0, 0], crash: 0.12, fov: 40 },   // CRASH (light): the whole leash, post to collar, ten bands          // CRASH: ten steps
   ],
-  11: [ // "They found her shoes on the shore. Nothing else."
-    { P: [8.5, 2.2, -1.5], P1: [7.6, 2.1, -1.9], L: [2.0, 0.4, -7.0], L1: [2.4, 0.3, -7.2], roll: [0, -1.5], fov: 50 }, // fog: the empty shore
-    { at: 'shoes', P: [4.5, 0.4, -4.6], P1: [4.0, 0.3, -5.1], L: [2.85, 0.1, -6.35], fov: 36 },        // low: the shoes
-    { at: 'nothing', P: [2.95, 2.6, -4.6], P1: [3.0, 3.3, -3.9], L: [2.8, 0.1, -6.4], fov: 40 },           // high (pull-out)
+  11: [
+    { tag: 'top', P: [19, 14, 12.2], L: [19, 0, 12], up: [0, 0, -1], push: 0.1, roll: [0, 3], fov: 44 },                 // the circle from above
+    { at: 'circle', tag: 'ground', P: [17, 1.6, 16.5], L: [0, 0, 0], trk: ['dog', [0, 0.4, 0]], roll: [0, 2], fov: 48 },
+    { at: 'post', tag: 'post', L: [19, 0.5, 12], a: 165, e: 6, r: 1.4, push: 0.08, fov: 40 },
   ],
-  12: [ // "every house received a special bell. If you heard three knocks on your front door, you were supposed to ring it. Never open the door. Never answer. Just ring the bell."
-    { tag: 'square', P: [-12.6, 1.7, 4.0], P1: [-12.9, 1.7, 4.5], L: [-16.0, 1.9, 9.0], fov: 50 },        // low: the mayor hands out bells (the brick behind him, not the dark doorway)
-    { at: 'bell', fr: 'H', P: [-3.0, 1.5, -2.2], L: [-4.05, 1.15, -3.5], push: 0.15, roll: [0, 1], fov: 34 }, // the hand bell on the table
-    { at: 'knocks', fr: 'H', P: [-1.0, 1.6, 1.4], P1: [-1.0, 1.55, 0.6], L: [-1.0, 1.4, -4.4], fov: 44 },    // the front door, frontal
-    { at: 'never', tag: 'dan', fr: 'H', L: [-2.2, 1.6, -1.2], a: 20, e: -6, r: 2.2, push: 0.1, fov: 40 }, // Dan holds the bell
+  12: [
+    { fr: 'B', tag: 'photo', L: [-1.45, 1.3, -4.25], a: 14, e: 6, r: 1.0, push: 0.12, fov: 34 },                        // the photo at six
+    { at: 'best', tag: 'gate', L: [8.2, 1.1, 6.7], a: 195, e: -4, r: 4.6, push: 0.1, fov: 44 },                         // Benji: hop on
+    { at: 'carried', tag: 'run', L: [0, 0, 0], trk: ['ben', [0, 1.7, 0]], a: 125, e: -2, r: 6.0, push: 0.06, pan: 10, roll: [0, 1.5], fov: 48 }, // every night
   ],
-  13: [ // "Until last night. At exactly 8 PM I heard three knocks. Knock, knock, knock."
-    { tag: 'ext', P: [8, 1.4, 1.2], P1: [8, 1.5, 2.0], L: [8, 3.0, 12], fov: 46 },                          // his house at night
-    { at: 'at', tag: 'clock', fr: 'B', P: [-0.95, 1.32, -3.3], L: [-1.25, 1.1, -4.18], crash: 0.3, crashAt: '8', fov: 30 },    // the hall clock; CRASH on "8"
-    { at: 'i', fr: 'H', P: [-4.0, 4.6, 3.0], L: [1.0, 0.9, -0.9], push: 0.06, fov: 48 },                    // high from the stairs
-    { at: 'knock', fr: 'H', P: [-1.0, 1.6, 0.2], L: [-1.0, 1.45, -4.4], fov: 40 },                          // the door: knock, knock, knock
+  13: [
+    { tag: 'row', L: [148.3, 1.2, 4], a: -150, e: 5, r: 11, push: 0.08, pan: 8, roll: [0, 1.5], fov: 50 },                                // everyone sits; Benji stands
+    { at: 'never', tag: 'prof', P: [152.8, 2.0, 4.7], L: [148.3, 1.62, 3.95], push: 0.06, fov: 30 },                        // heads together, frontal
   ],
-  14: [ // "I grabbed the bell and rang it as hard as I could. Daniel? It's Sophie."
-    { fr: 'H', L: [-2.85, 1.1, -1.35], a: 22, e: 2, r: 3.3, pan: -14, fov: 46 },                            // he grabs it (whip): face and bell
-    { at: 'rang', fr: 'H', L: [-2.95, 1.5, -1.5], a: 14, e: -18, r: 2.8, push: 0.1, shake: 0.02, fov: 50 }, // low: ringing with all his strength
-    { at: 'daniel', tag: 'porch', fr: 'H', P: [2.2, 2.0, -3.2], P1: [2.2, 1.9, -3.6], L: [2.2, 1.5, -6.6], fov: 32 }, // through the curtains: Sophie
+  14: [
+    { tag: 'two', L: [148.3, 1.45, 3.95], a: 60, e: 0, r: 3.0, push: 0.08, fov: 42 },
+    { at: 'behind', tag: 'ots', L: [147.98, 1.95, 4.2], a: 75, e: 6, r: 1.9, push: 0.12, fov: 38 },
   ],
-  15: [ // "It was her. She was standing on my doorstep, completely dry, smiling. Her feet weren't touching the ground."
-    { fr: 'H', P: [2.2, 2.2, -2.6], P1: [2.2, 2.15, -3.1], L: [2.2, 1.6, -6.6], fov: 40 },                   // through the window
-    { at: 'she', P: [9.7, 1.45, 4.5], P1: [9.45, 1.45, 4.9], L: [8, 1.75, 8.6], fov: 48 },                   // outside: full figure on his doorstep
-    { at: 'smiling', P: [8.3, 2.15, 6.5], L: [8, 2.3, 8.6], crash: 0.35, fov: 40 },                           // CRASH: the smile
-    { at: 'her', P: [9.9, 0.7, 7.85], L: [8, 0.9, 8.6], L1: [8, 1.0, 8.6], push: 0.08, fov: 52 },          // low: her feet off the boards
+  15: [
+    { tag: 'ben', L: [148.3, 1.58, 3.95], a: 100, e: -4, r: 2.0, push: 0.1, fov: 40 },
+    { at: 'wherever', tag: 'two', L: [148.1, 1.7, 4.05], a: 75, e: -14, r: 3.4, pan: 6, roll: [0, 2], fov: 48 },
+    { at: "i'm", tag: 'top', P: [153, 9, 8], L: [148.3, 1, 3.95], push: -0.1, fov: 40 },           // one dot
   ],
-  16: [ // "she started knocking again. But this time, she wasn't outside. She was knocking from inside my house."
-    { fr: 'H', P: [1.8, 1.5, 0.4], L: [-1.0, 1.4, -4.4], push: 0.08, fov: 44 },                                       // the door again
-    { at: 'but', fr: 'H', P: [2.1, 2.75, 3.1], L: [-0.6, 1.5, -4.0], push: 0.1, fov: 44 },                  // over Dan's shoulder: the door has gone quiet
-    { at: 'she', fr: 'H', P: [-4.0, 4.8, 3.4], L: [1.0, 0.9, 0.5], push: 0.08, fov: 52 },                   // high: he turns to the house
-    { at: 'inside', fr: 'H', P: [-1.3, 1.15, 2.6], L: [-3.35, 0.9, 3.2], crash: 0.35, fov: 38 },           // CRASH: the cupboard under the stairs
+  16: [
+    { tag: 'steps', L: [-17.2, 1.6, 10.2], a: 190, e: -2, r: 4.6, push: 0.1, fov: 44 },
+    { at: 'like', tag: 'page', L: [-17.4, 1.9, 10.2], a: 180, e: -8, r: 1.8, push: 0.1, fov: 40 },
   ],
-  17: [ // the old photograph
-    { fr: 'O', P: [1.7, 1.3, 2.2], L: [-1.9, 2.6, -4.2], push: 0.08, fov: 46 },                           // low: the mayor shows the photo
-    { at: 'it', fr: 'O', P: [-2.2, 3.0, -1.6], P1: [-2.2, 3.0, -2.1], L: [-2.2, 3.0, -4.38], fov: 38 },      // the photograph
-    { at: 'every', fr: 'O', P: [-2.8, 3.0, -2.3], P1: [-1.6, 3.0, -2.3], L: [-2.8, 3.05, -4.38], L1: [-1.6, 3.05, -4.38], roll: [0, 2], fov: 30 }, // along the turned heads
-    { at: 'except', fr: 'O', P: [-2.2, 2.85, -2.5], L: [-2.2, 2.72, -4.38], crash: 0.55, push: 0.08, fov: 34 }, // CRASH: the one who looks
+  17: [
+    { tag: 'pell', L: [69.9, 2.0, 4.0], a: 82, e: 3, r: 8, push: 0.06, fov: 36 },                                        // Mr. Pell, the far dial behind
+    { at: 'took', tag: 'claw', L: [69.9, 2.6, 4.0], a: 125, e: -14, r: 6, push: 0.05, crash: 0.38, fov: 56 },          // CRASH on 'took'
+    { at: 'walker', tag: 'lift', L: [69.9, 4.5, 4.0], a: 40, e: 2, r: 9, pan: -14, roll: [0, -2.5], fov: 50 },
+    { at: 'two', tag: 'book', P: [-17.22, 1.3, 1.6], L: [-17.22, 0.05, 1.6], up: [0, 0, -1], push: 0.08, fov: 40 },          // the book: 212, TAKEN
   ],
-  18: [ // "I asked the mayor how long she'd been there. He said, since the beginning."
-    { tag: 'dan', fr: 'O', P: [1.35, 2.2, 1.7], L: [0, 2.0, -3.3], push: 0.06, fov: 42 },                   // over Dan's shoulder
-    { at: 'he', fr: 'O', P: [0, 2.12, -1.5], L: [0, 2.15, -3.3], push: 0.2, fov: 32 },                       // the mayor, close
+  18: [
+    { tag: 'row', L: [148.6, 1.6, 2.6], a: -60, e: -4, r: 4.2, push: 0.1, fov: 46 },                                     // the baker forgot his pie
+    { at: 'went', tag: 'pie', L: [0, 0, 0], trk: ['baker', [0, 1.4, 0]], a: 90, e: -6, r: 3.6, push: 0.1, fov: 46 },
+    { at: 'three', tag: 'wide', L: [139, 3.2, 4.2], a: 80, e: 4, r: 10, push: 0.04, pan: 10, roll: [0, 2], fov: 52 },
+    { at: 'steps', tag: 'chalk', L: [138.8, 0.2, 5.0], a: 270, e: 62, r: 3.2, push: 0.08, fov: 40 },
   ],
-  19: [ // "A photograph of my father. Behind him in the water was another version of himself. But it was smiling."
-    { fr: 'O', P: [1.3, 2.7, -0.6], P1: [1.8, 2.85, -1.6], L: [2.2, 3.0, -4.38], fov: 40 },                 // the second photo
-    { at: 'behind', fr: 'O', P: [2.2, 2.8, -2.5], P1: [2.2, 2.72, -2.85], L: [2.2, 2.75, -4.38], L1: [2.2, 2.62, -4.38], fov: 40 }, // toward the water half
-    { at: 'but', fr: 'O', P: [2.2, 2.6, -2.9], L: [2.2, 2.55, -4.38], crash: 0.3, fov: 40 },                  // CRASH: it was smiling
+  19: [
+    { tag: 'lie', L: [-25.2, 0.3, 2.8], a: 200, e: 34, r: 9.5, push: 0.1, fov: 40 },
+    { at: 'woke', tag: 'sit', L: [-25.2, 0.9, 2.8], a: 115, e: 8, r: 4.6, push: 0.1, fov: 42 },
+    { at: 'back', tag: 'top', P: [-25.2, 6.2, 2.8], L: [-25.2, 0, 2.8], up: [0, 0, 1], push: 0.12, roll: [0, 2], fov: 48 },
+    { at: 'untouched', tag: 'wall', L: [-21, 1.7, -1.6], a: 20, e: -8, r: 4.2, push: 0.06, pan: 12, roll: [0, 2], fov: 50 },
   ],
-  20: [ // "He hadn't fallen into the lake. He'd seen his reflection. And something had seen him back."
-    { L: [13, 1.5, -13], a: 70, e: 8, r: 7, push: 0.06, fov: 44 },                                       // dad alone at the end of the dock
-    { at: "he'd", L: [13, 0.9, -13.3], a: 198, e: 4, r: 6, push: 0.12, fov: 52 },                          // from the water: he and his reflection
-    { at: 'and', L: [13, 0.2, -13.3], a: 160, e: 9, r: 5.2, crash: 0.3, crashAt: 'back', fov: 50 },          // low over the water: its arms come up and pull him in
+  20: [
+    { tag: 'kneel', L: [-23.2, 1.0, 2.7], a: 250, e: 4, r: 4.4, push: 0.08, fov: 44 },
+    { at: 'miracle', tag: 'page', P: [-21.52, 1.3, 3.4], L: [-21.52, 0.05, 3.4], up: [0, 0, -1], push: 0.1, fov: 40 },
   ],
-  21: [ // "Tomorrow was the town's annual lake festival. That night I went to the lake. I broke the biggest rule in town."
-    { tag: 'cal', fr: 'O', P: [3.0, 2.7, -1.0], P1: [3.6, 2.8, -2.6], L: [4.2, 2.8, -4.4], fov: 40 },         // the calendar: LAKE FESTIVAL
-    { at: 'that', tag: 'gate', P: [12.6, 1.4, 1.0], L: [8.2, 1.0, 7.0], push: 0.08, fov: 46 },               // he sneaks out of the gate
-    { at: 'i', tag: 'sign', P: [-0.2, 0.85, -1.2], L: [-2.5, 1.5, -4.3], push: 0.2, fov: 42 },                // low: past the warning sign
+  21: [
+    { tag: 'read', L: [-17, 1.3, 1.75], a: 180, e: 2, r: 3.6, push: 0.08, fov: 44 },                                      // the dial behind him
+    { at: 'for', tag: 'lapse', L: [-17, 4.0, 2.4], a: 185, e: 4, r: 10, push: 0.04, pan: 12, roll: [0, 2], fov: 50 },                             // an hour passes
   ],
-  22: [ // "I stood on the bridge and looked down. Then I saw him. My father. Standing directly beneath me. he was holding a piece of paper. Don't let them ring the bell."
-    { P: [-2.8, 1.0, -23.6], P1: [-3.3, 1.0, -23.1], L: [-6, 1.9, -18.4], fov: 44 },                        // from the water: Dan alone at the bridge rail, looking down
-    { at: 'then', P: [-7.4, 5.4, -16.4], P1: [-7.2, 5.0, -16.8], L: [-6.0, 0, -22], fov: 44 },           // over the rail: down into the water
-    { at: 'standing', P: [-6.4, 3.4, -18.2], P1: [-6.2, 3.1, -18.7], L: [-6, -1.2, -23.2], L1: [-6, -1.7, -23.5], fov: 55 }, // dad beneath him
-    { at: "don't", P: [-6.3, 3.2, -18.5], L: [-6, -1.5, -23.4], crash: 0.3, fov: 52 },                       // CRASH: the note
+  22: [
+    { tag: 'ride', L: [13, 1.2, 4.6], a: 160, e: -6, r: 6, pan: 10, roll: [0, 2], fov: 48 },
+    { at: 'fell', tag: 'crash', L: [16.0, 0.8, 5.6], a: 75, e: 4, r: 4.6, push: 0.18, fov: 52 },
+    { at: 'broke', tag: 'cast', L: [14.5, 0.8, 11.7], a: 115, e: 24, r: 4.4, push: 0.14, fov: 42 },   // the white cast on his leg, Daniel crouched behind it
   ],
-  23: [ // "Suddenly, every church bell in town started ringing. It wasn't 8 PM It was midnight."
-    { tag: 'dan', L: [-6, 2.7, -18.4], a: 0, e: -16, r: 2.4, crash: 0.25, fov: 42 },                          // CRASH: his head snaps up
-    { at: 'church', tag: 'bell', P: [-16.1, 9.1, 9.8], L: [-17, 10.5, 15.0], roll: [0, -2], shake: 0.03, fov: 50 }, // the bell
-    { at: 'ringing', tag: 'out', P: [-11, 2.6, 1.5], P1: [-11.6, 2.8, 2.6], L: [-17, 9.4, 14], L1: [-17, 9.6, 14.2], roll: [0, 2], fov: 50 }, // every window lights up
-    { at: 'it', tag: 'bell', P: [-16.2, 6.3, 6.2], L: [-17, 8.5, 13.2], crash: 0.35, crashAt: 'midnight', fov: 40 }, // the clock says midnight, the bell swinging above it; CRASH on "midnight"
+  23: [
+    { tag: 'steps', L: [8.1, 1.3, 7.7], a: 195, e: 32, r: 4.0, push: 0.1, fov: 44 },
+    { at: 'go', tag: 'ben', L: [8.4, 1.5, 8.05], a: 165, e: 8, r: 3.0, push: 0.12, fov: 40 },
   ],
-  // ---- placeholder voice from here: cuts at fractions of the line ----
-  24: [ // everyone walks to the lake / the mayor raises his arms / the festival has begun
-    { P: [0.5, 3.4, 6.0], P1: [0.3, 3.1, 4.0], L: [0, 1.4, -6], fov: 54 },                                  // behind the heads, walking with them
-    { at: 0.47, L: [0, 2.4, -6], a: 0, e: 25, r: 3.4, push: 0.15, fov: 46 },                               // low: the mayor
-    { at: 0.82, L: [0.6, 1.5, -3.4], a: 170, e: 13, r: 9.5, push: 0.12, roll: [0, -1.5], fov: 48 },       // from over the water: the wall of cheering faces
+  24: [
+    { tag: 'dan', L: [7.05, 1.3, 7.95], a: 125, e: 10, r: 2.8, push: 0.1, fov: 40 },
+    { at: 'so', tag: 'two', L: [7.7, 1.0, 7.9], a: 200, e: 15, r: 5, push: 0.06, pan: 8, roll: [0, -1.5], fov: 42 },
   ],
-  25: [ // the reflections stop copying / they climb out / pale hands over the edge
-    { P: [-1.0, 3.2, 1.5], P1: [-0.9, 3.0, 0.6], L: [0, 0.6, -10], fov: 52 },                                        // over the crowd to the water
-    { at: 0.37, P: [2.8, 0.7, -10.6], L: [-0.1, 0.7, -8.5], push: 0.06, fov: 50 },                           // water level: one climbs out
-    { at: 0.6, P: [0, 3.6, 0.2], P1: [0, 3.5, -0.5], L: [0, 0.8, -9], fov: 56 },                             // behind the crowd: all of them
+  25: [
+    { tag: 'dial', L: [-17, 8.3, 2.5], a: 195, e: -8, r: 3.2, push: 0.06, fov: 38 },                                         // 11:40
+    { at: 'tried', tag: 'lift', L: [8.1, 1.2, 6.6], a: 225, e: -4, r: 4.8, push: 0.1, fov: 46 },
+    { at: 'fell', tag: 'fall', L: [7.5, 0.4, 6.7], a: 240, e: 20, r: 6.2, push: 0.16, fov: 50 },
   ],
-  26: [ // his eyes / completely black / we've been waiting a very long time for you
-    { L: [0, 2.2, -6], a: 0, e: -6, r: 2.7, push: 0.08, fov: 36 },
-    { at: 0.38, L: [0, 2.2, -6], a: -8, e: -2, r: 2.0, crash: 0.4, crashAt: 0.52, fov: 36 },                  // CRASH: black eyes
-    { at: 0.64, L: [0, 2.0, -6], a: 25, e: -20, r: 3.5, push: 0.1, fov: 44 },                                // low: "we've been waiting"
+  26: [
+    { tag: 'dial', L: [-17, 8.25, 2.5], a: 175, e: -14, r: 2.8, push: 0.12, fov: 38 },
+    { at: 'whole', tag: 'legs', L: [8.3, 0.9, 6.5], a: 210, e: 40, r: 6, push: -0.12, pan: -10, roll: [0, -2], fov: 50 },              // legs stream past, then up
   ],
-  27: [ // my reflection in the water / smiled, waving / opened its mouth / dad's voice: don't let them take your place
-    { P: [-6.8, 1.3, -28], P1: [-6.6, 1.2, -26.6], L: [-6, 0.3, -18.4], fov: 50 },
-    { at: 0.2, P: [-4.4, 0.9, -26.4], P1: [-4.5, 0.88, -25.8], L: [-6, 0.1, -18.4], roll: [0, 1.5], fov: 50 }, // low over the water from the right: Dan frozen above, his reflection waving below                // closer: Dan frozen above, his reflection smiling and waving below
-    { at: 0.47, P: [-6.25, 0.95, -22.7], L: [-6.0, -1.8, -18.4], push: 0.12, fov: 46 },                         // the reflection talks
-    { at: 0.79, P: [-6.3, 1.0, -23.0], L: [-6, -2.5, -18.4], crash: 0.35, fov: 40 },                         // CRASH: its face
+  27: [
+    { tag: 'crane', L: [8.3, 0.6, 6.6], a: 100, e: 52, r: 15, push: 0.04, crash: 0.45, crashAt: 'closest', roll: [0, -2], fov: 50 },   // the empty street; CRASH on 'closest'
+    { at: 'people', tag: 'low', P: [11.4, 2.0, 6.85], L: [-17, 1.0, 4.3], fov: 44, fov1: 39 },                         // OTS of the two: the lit clock at the end of the street
   ],
-  28: [ // ran home / mirror covered in water / knocking from the other side / my own voice
-    { tag: 'run', L: [0, 0, 0], trk: ['dan', [0, 1.3, 0]], P: [8.6, 0.6, 7.4], P1: [8.5, 0.62, 7.0], fov: 46 },
-    { at: 0.2, fr: 'B', P: [0.8, 2.4, 2.6], L: [5.4, 2.4, 1.2], push: 0.2, fov: 44 },                       // push onto the wet mirror
-    { at: 0.49, fr: 'B', P: [5.0, 2.2, 1.7], P1: [5.0, 2.2, 1.5], L: [3.0, 1.75, 1.0], fov: 46 },           // from the mirror: his face as it knocks
-    { at: 0.71, fr: 'B', P: [1.6, 2.2, 1.45], L: [5.4, 2.1, 1.1], push: 0.18, fov: 40 },                     // over his shoulder: "let me out"
+  28: [
+    { tag: 'face', L: [8.0, 1.25, 6.45], a: 63, e: 4, r: 1.8, push: 0.1, fov: 40 },
+    { at: 'biscuit', tag: 'pov', P: [8.6, 3.1, 5.6], L: [19, 0.6, 12], trk: ['dog', [0, 0.4, 0], 0.85], push: 0.08, fov: 40 },   // over the fence, the lens follows Biscuit   // clear of the porch column: Biscuit stays in view
+    { at: 'circle', tag: 'top', P: [19, 14, 12.2], L: [19, 0, 12], up: [0, 0, -1], push: 0.08, roll: [0, 3], fov: 44 },
   ],
-  29: [ // mom forgets my birthday / my friend doesn't know his dog / tomorrow everyone looks at the water
-    { L: [5.0, 1.3, 5.5], P: [2.6, 1.5, 0.4], push: 0.08, fov: 48 },
-    { at: 0.28, P: [-2.6, 2.2, 0.8], P1: [-2.1, 2.2, 1.0], L: [1.6, 1.4, 6.2], L1: [1.9, 1.4, 6.2], roll: [0, 1], fov: 46 }, // the friend and the dog he no longer knows
-    { at: 0.58, tag: 'town', P: [0, 11, 8], P1: [0, 10, 5.5], L: [0, 0, -18], fov: 50 },                  // aerial: the whole town at the shore
+  29: [
+    { tag: 'eyes', L: [8.0, 1.24, 6.45], a: 63, e: 2, r: 1.4, push: 0.12, fov: 36 },
+    { at: 'always', tag: 'around', L: [19, 0.5, 12], a: -120, e: 4, r: 0.7, fov: 52 },
+    { at: 'ten', tag: 'post', L: [19, 0.45, 12], a: 160, e: 2, r: 1.8, crash: 0.38, fov: 38 },                       // CRASH on 'ten'
   ],
-  30: [ // nobody believes me / I disappeared three years ago
-    { P: [5, 1.7, -2.4], P1: [5, 1.75, -3.0], L: [5, 1.5, 4], fov: 44 },
-    { at: 0.6, L: [5, 1.0, 4], a: 200, e: 34, r: 5, push: -0.1, fov: 44 },                                 // high, pulling away as he fades
+  30: [
+    { tag: 'clip', P: [22.5, 2.2, 10.0], L: [19.5, 0.6, 11.4], push: 0.1, fov: 44 },
+    { at: 'dragged', tag: 'drag', L: [0, 0, 0], trk: ['dan', [0.35, 0.7, 0]], a: 190, e: 10, r: 5.2, push: 0.1, fov: 48 },
+    { at: 'clock', tag: 'pole', P: [-8, 1.2, -1.2], L: [-17, 6.5, 2.6], push: 0.15, fov: 40 },
   ],
-  31: [ // the person living in my house isn't me
-    { P: [8, 0.8, 3.0], P1: [8, 0.95, 4.2], L: [8, 2.4, 9], fov: 40 },
-    { at: 0.44, P: [8, 2.0, 5.6], L: [8, 2.15, 8.95], crash: 0.5, crashAt: 0.55, fov: 40 },                  // CRASH: black eyes
+  31: [
+    { tag: 'dial', L: [-17, 8.25, 2.5], a: 180, e: -4, r: 2.2, push: 0.08, fov: 38 },
+    { at: 'tied', tag: 'tie', L: [-17.1, 0.6, 2.0], a: 100, e: 35, r: 4.2, push: 0.12, fov: 40 },
+    { at: 'clock', tag: 'up', P: [-15.9, 0.3, 1.2], L: [-17, 7.6, 2.7], push: 0.1, roll: [0, 2], fov: 50 },
   ],
-  32: [ // so if you ever visit our town / never look at the lake after dark
-    { P: [0.5, 3.0, -31], P1: [0.4, 2.8, -29.2], L: [0, 2.2, 0], fov: 46 },                                  // our town across the dark lake; in the water, reflections with no one above them
-    { at: 0.42, P: [0.2, 7.2, -9.0], P1: [0.2, 5.6, -10.4], L: [0.3, 0, -13.2], L1: [0.3, 0, -13.6], roll: [0, 2], fov: 50 },
-    { at: 0.66, P: [0, 3.0, -7], P1: [0, 2.0, -9.2], L: [0, -2, -14], fov: 50, fov1: 42 },                  // down to the surface
+  32: [
+    { tag: 'ben', L: [-19.5, 0.95, 2.8], a: 125, e: 4, r: 2.6, push: 0.08, fov: 42 },
+    { at: 'pulled', tag: 'leash', L: [-18.3, 0.7, 2.6], a: 150, e: 10, r: 3.4, push: 0.16, fov: 42 },
+  ],
+  33: [
+    { tag: 'top', P: [-17, 13, 5.8], L: [-17, 0, 3.0], up: [-1, 0, 0], push: 0.1, roll: [0, -3], fov: 46 },          // straight down: he walks round the pole
+    { at: 'and', tag: 'two', L: [-17, 1.6, 2.8], a: 180, e: 6, r: 11.5, push: 0.06, fov: 50 },   // both seated, one each side of the pole, the leash taut
+  ],
+  34: [
+    { tag: 'top', P: [-17, 11, 5.4], L: [-17, 0, 3.0], up: [-1, 0, 0], push: 0.1, roll: [0, 2], fov: 48 },          // top-down: Benji - knot - me, five bands each side
+    { at: 'five#1', tag: 'me', P: [-17.05, 0.7, 2.45], L: [-14.5, 0.95, 2.85], push: 0.12, fov: 42 },
+  ],
+  35: [
+    { tag: 'up', P: [-17, 0.6, -5.4], L: [-17, 5.0, 2.8], push: 0.08, fov: 60 },
+    { at: 'hand', tag: 'side', L: [-17, 3.8, 2.2], a: 145, e: 12, r: 9.5, push: 0.06, pan: 10, roll: [0, 2], fov: 52 },
+    { at: 'between', tag: 'top', P: [-20.2, 12.5, -0.6], L: [-17, 0, 2.5], push: 0.06, fov: 50 },
+  ],
+  36: [
+    { tag: 'toB', L: [-17.6, 3.6, 2.4], a: 125, e: -4, r: 8, pan: -10, roll: [0, -2], fov: 56 },
+    { at: 'benji', tag: 'ben', P: [-15.0, 1.2, -3.2], L: [-18.7, 3.2, 2.8], push: 0.12, roll: [0, -1.5], fov: 60 },   // Benji low in frame, the claw and the bell over him
+    { at: 'it', tag: 'toD', L: [-16.4, 3.6, 2.4], a: 235, e: -4, r: 8, pan: 10, roll: [0, 2], fov: 56 },
+    { at: 'me', tag: 'dan', P: [-11.6, 1.2, -1.9], L: [-15.2, 2.6, 2.8], push: 0.15, fov: 58 },   // Daniel in frame under the claw
+  ],
+  37: [
+    { tag: 'top', P: [-22.5, 9.5, -2.5], L: [-17, 2.5, 2.4], push: 0.08, roll: [0, 2], fov: 54 },
+    { at: 'closest', tag: 'side', L: [-17, 4.3, 2.4], a: 160, e: 6, r: 9.5, crash: 0.35, fov: 54 },
+  ],
+  38: [
+    { tag: 'wide', L: [-17, 3.4, 2.8], a: 180, e: -4, r: 10, push: -0.12, pan: -8, roll: [0, 1.5], fov: 56 },   // pull-out: the hand hangs over nobody
+  ],
+  39: [
+    { tag: 'bell', P: [-17.25, 5.5, 2.35], L: [-17.65, 7.4, 2.8], roll: [0, 2], fov: 58 },                               // the twelfth bell
+    { at: 'back', tag: 'wide', L: [-17, 4.2, 2.8], a: 170, e: -6, r: 11, push: -0.1, fov: 56 },
+  ],
+  40: [
+    { tag: 'ben', L: [-19.5, 1.15, 2.8], a: 135, e: -10, r: 2.4, push: 0.1, fov: 44 },
+    { at: 'took', tag: 'ots', P: [-20.6, 1.4, 1.5], L: [-14.5, 1.0, 2.9], push: 0.04, crash: 0.32, fov: 34 },          // OTS, CRASH on 'Took'
+  ],
+  41: [
+    { tag: 'run', L: [0, 0, 0], trk: ['ben', [0, 1.7, 0]], a: 120, e: -2, r: 5.0, push: 0.06, pan: 10, roll: [0, 2], fov: 48 },
+    { at: 'always', tag: 'book', P: [-17, 3.0, 9.6], L: [-17, 0.97, 10.5], push: 0.12, roll: [0, 2], fov: 40 },
+    { at: 'clock', tag: 'top', L: [0, 0, 0], trk: ['ben', [0, 0, 0]], a: 0, e: 88, r: 18, up: [1, 0, 0], push: 0.1, fov: 50 },
+  ],
+  42: [
+    { tag: 'run', L: [0, 0, 0], trk: ['ben', [0, 1.6, 0]], a: 70, e: 25, r: 6.0, pan: 8, fov: 46 },
+    { at: 'fast', tag: 'last', L: [148, 1.4, 3.95], a: 100, e: 4, r: 6.0, push: 0.06, fov: 46 },
+  ],
+  43: [
+    { tag: 'prof', P: [152.8, 2.0, 4.7], L: [148.3, 1.62, 3.95], push: 0.08, fov: 30 },
+    { at: 'even', tag: 'match', P: [-17, 16, -1.0], L: [-17, 0, 2.8], crash: 0.3, fov: 46 },
+  ],
+  44: [
+    { tag: 'crane', L: [-17, 0, 2.8], a: 160, e: 48, r: 21, push: 0.1, pan: 8, roll: [0, -2], fov: 46 },
+    { at: 'clock', tag: 'low', P: [-13.8, 1.0, -0.6], L: [-17, 3.5, 2.8], push: 0.08, fov: 60 },
+    { at: 'leash', tag: 'ring', L: [-17, 0.6, 2.8], a: 200, e: 14, r: 4.5, pan: 10, roll: [0, 2], fov: 44 },
+  ],
+  45: [
+    { tag: 'top', P: [-17, 30, 2.85], L: [-17, 0, 2.8], up: [0, 0, 1], push: -0.12, roll: [0, 3], fov: 44 },
+    { at: 'nobody', tag: 'dial', L: [-17, 8.3, 2.5], a: 180, e: -4, r: 2.8, push: 0.08, fov: 38 },
+  ],
+  46: [
+    { tag: 'us', L: [-17, 0.95, 8.95], a: 172, e: -4, r: 2.7, push: 0.08, fov: 40 },
+    { at: 'to', tag: 'end', L: [-17, 1.6, 8.95], a: 160, e: 14, r: 3.0, push: -0.35, roll: [0, 1], fov: 46 },            // pull out: the two, the ring, the lanterns
   ],
 };
 
-// helper state used by shots
-let clockMid, clipboardOnDock, bellInHand, houseDoorMesh, houseDoorHole, bellClapper, handClapper;
-function curtains(open) { curtainL.position.x = 0.8 - open * 1.2; curtainR.position.x = 2.2 + open * 1.2; }
-function hallCurtains(open) { hallCurtL.position.x = 1.5 - open * 1.2; hallCurtR.position.x = 2.9 + open * 1.2; }
-let houseWins = [];
-function setWindowsStaggered(k) { houseWins.forEach((m, i) => { const on = clamp(k * houseWins.length - i * 0.6, 0, 1); m.emissiveIntensity = on * 1.6; }); }
-function houseDoorOpen(open) { if (houseDoorMesh) houseDoorMesh.visible = !open; if (houseDoorHole) houseDoorHole.visible = open; }
-let knockTimes = []; // absolute times of "Knock" words, filled from captions
-let curT = 0;
-// a startled jolt on every knock: anticipation, spring up, settle back
-function knockFlinch() { let f = 0; for (const k of knockTimes) { const dt = curT - k; if (dt > -0.15 && dt < 1.5) f = Math.max(f, pop(dt, 6, 0.4) * (1 - spr(dt - 0.3, 2.5, 0.7))); } return f; }
-function knockFlinchAt(dt) { return dt > -0.15 && dt < 1.5 ? pop(dt, 6, 0.4) * (1 - spr(dt - 0.3, 2.5, 0.7)) : 0; }
-function knockShake(ln) { let s = 0; for (const k of knockTimes) { const dt = curT - k; if (dt >= 0 && dt < 0.25) s = Math.max(s, 1 - dt / 0.25); } return s; }
 
 // ---------- captions ----------
 let CAPS = [], TIMING, TOTAL, FLASHES = [];
@@ -1821,7 +2156,7 @@ function buildCaptions() {
 }
 function drawCaption(t) {
   const c = CAPS.find(c => t >= c.s && t < c.e + 0.12); if (!c) return;
-  const txt = c.words.map(o => o.w).join(' ').replace(/[^A-Za-z0-9' ]/g, '');
+  const txt = c.words.map(o => o.w).join(' ').replace(/(\d):(\d)/g, '$1\u0001$2').replace(/[^A-Za-z0-9' \u0001]/g, '').replace(/\u0001/g, ':');
   const sc = 0.85 + 0.15 * spr(t - c.s, 9, 0.5);
   ctx.save(); ctx.translate(W / 2, H * 0.66); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   let fs = Math.round(W * 0.085); ctx.font = `800 ${fs}px Cap`;
@@ -1835,14 +2170,15 @@ function drawCaption(t) {
 const GRADE = {
   day: 'saturate(1.32) contrast(1.14) brightness(1.02) sepia(0.08)',
   dusk: 'saturate(1.25) contrast(1.14) sepia(0.06)',
-  fog: 'saturate(1.05) contrast(1.08)',
-  night: 'saturate(1.04) contrast(1.16) brightness(1.04)',
+  fog: 'saturate(1.14) contrast(1.08) sepia(0.12)',
+  night: 'saturate(1.08) contrast(1.16) brightness(1.05)',
   indoor: 'saturate(1.15) contrast(1.14) brightness(1.06)',
+  morning: 'saturate(1.34) contrast(1.13) brightness(1.05) sepia(0.1)',
   office: 'saturate(1.28) contrast(1.14) sepia(0.1)',
 };
 // cheap bloom: a quarter-size copy keeps only the bright parts (brightness + contrast act as a soft threshold),
 // is blurred at two radii and screened back on top: halos round the sun, lamps, windows and glints
-const BLOOM = { day: [0.62, 3.2, 0.55], dusk: [0.62, 3.0, 0.6], fog: [0.6, 3.0, 0.35], night: [0.72, 3.6, 0.75], indoor: [0.7, 3.4, 0.7], office: [0.62, 3.2, 0.5] };
+const BLOOM = { day: [0.62, 3.2, 0.55], dusk: [0.62, 3.0, 0.6], fog: [0.6, 3.0, 0.35], night: [0.72, 3.6, 0.75], indoor: [0.7, 3.4, 0.7], office: [0.62, 3.2, 0.5], morning: [0.62, 3.2, 0.55] };
 const bc1 = document.createElement('canvas'), bc2 = document.createElement('canvas');
 bc1.width = Math.ceil(W / 4); bc1.height = Math.ceil(H / 4); bc2.width = Math.ceil(W / 12); bc2.height = Math.ceil(H / 12);
 const bx1 = bc1.getContext('2d'), bx2 = bc2.getContext('2d');
@@ -1869,134 +2205,179 @@ function grade(t, shot, u) {
   const end = TOTAL - t; if (end < 1.2) { ctx.fillStyle = `rgba(0,0,0,${clamp(1 - end / 1.2)})`; ctx.fillRect(0, 0, W, H); }
 }
 
+
+// ---------- misc props created at boot ----------
+let knockTimes = [], curT = 0;
+function curtains(open) { curtainL.position.x = 0.4 - open * 1.1; curtainR.position.x = 2.6 + open * 1.1; }
+const fill = new THREE.DirectionalLight(0xc8d8ff, 0); scene.add(fill); scene.add(fill.target); // night: a soft key from the camera side, so faces read
+function extraProps() {
+  PR.pencil = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 6), std(0xe8c030)); PR.pencil.castShadow = true; world.add(PR.pencil);
+  PR.knot = new THREE.Group(); world.add(PR.knot); PR.knot.position.set(C.x, 0.95, C.z);
+  const km = std(0xc22a2a, { roughness: 0.7 });
+  const t1 = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 6, 18), km); t1.rotation.x = PI / 2; PR.knot.add(t1);
+  const t2 = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 6, 18), km); t2.rotation.x = PI / 2; t2.position.y = -0.09; PR.knot.add(t2);
+  const kb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), km); kb.position.set(0, -0.05, -0.22); PR.knot.add(kb);
+}
+// the photo on Daniel's nightstand: Benji carrying him at six (rendered from the 3D street at boot, then warmed)
+function bakePiggyPhoto() {
+  const w = 512, h = 384, rt = new THREE.WebGLRenderTarget(w, h); rt.texture.colorSpace = THREE.SRGBColorSpace;
+  allChars.forEach(resetChar); dog.visible = false; armReset();
+  setLook('day', v3(8, 0, 4));
+  piggy(v3(8, 0.16, 6.6), RY_S + 0.2, { t: 0.4, cf: 'grin', rf: 'happy' });
+  CH.ben.g.scale.setScalar(0.82); CH.dan.g.scale.setScalar(0.8); // they were six
+  piggy(v3(8, 0.16, 6.6), RY_S + 0.2, { t: 0.4, cf: 'grin', rf: 'happy' });
+  lookPass();
+  const pc = new THREE.PerspectiveCamera(40, w / h, 0.1, 400); pc.position.set(8.6, 1.5, 2.4); pc.lookAt(8.05, 1.3, 6.6);
+  renderer.setRenderTarget(rt); renderer.render(scene, pc); renderer.setRenderTarget(null);
+  const px = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px);
+  allChars.forEach(ch => ch.g.scale.setScalar(1));
+  const tx = canvasTex(w, h, (g) => {
+    const img = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = ((h - 1 - y) * w + x) * 4, o = (y * w + x) * 4;
+      img.data[o] = Math.min(255, px[i] * 1.05 + 14); img.data[o + 1] = Math.min(255, px[i + 1] * 0.98 + 8); img.data[o + 2] = px[i + 2] * 0.85; img.data[o + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    g.strokeStyle = '#fbf6ea'; g.lineWidth = 18; g.strokeRect(0, 0, w, h);
+  });
+  tx.flipY = false; photoMat.map = tx; photoMat.needsUpdate = true;
+}
+
 // ---------- timeline ----------
 function shotStart(i) { return i === 0 ? 0 : TIMING.timing[i].start - 0.05; }
 function shotAt(t) { let i = 0; for (let k = 0; k < TIMING.timing.length; k++) if (t >= shotStart(k)) i = k; return i; }
-function renderFrame(t) {
+function stage(t) {
   curT = t;
   const i = shotAt(t), s0 = shotStart(i), s1 = i + 1 < TIMING.timing.length ? shotStart(i + 1) : TOTAL;
-  const d = s1 - s0, lt = t - s0, u = clamp(lt / d); CUR.i = i; CUR.lt = lt; CUR.d = d; pickSub();
-  allChars.forEach(resetChar); dog.visible = false; shoes.visible = false; porchLight.intensity = 0; banners.visible = false; note.userData.active = false;
-  clipboardOnDock.visible = false; bellInHand.visible = false; handbell.visible = true; mirrorWet.visible = false; houseDoorOpen(false);
-  bellTower.rotation.z = 0; frontDoor.position.z = -4.4; mirror.position.x = BED.x + 5.36;
-  memorial.visible = i >= 11; danGate.userData.hinge.rotation.y = 0; handClapper.rotation.z = 0; gripBell(0); clockMid.visible = false;
-  rowboat.position.y = 0.04 * Math.sin(t * 1.3); rowboat.rotation.z = 0.025 * Math.sin(t * 0.9 + 1); // moored: bobs on the swell
+  const d = s1 - s0, lt = t - s0, u = clamp(lt / d); CUR.i = i; CUR.lt = lt; CUR.d = d; CUR.memory = false; CUR.fill = undefined; CUR.noShadow = false; pickSub();
+  allChars.forEach(resetChar); dog.visible = false; PET.visible = false; armReset(); setClock(11, 0); CLK.bell.rotation.z = 0; CLK.clap.rotation.z = 0;
+  for (const k of ['shoe', 'pie', 'walker', 'book', 'pencil', 'knot', 'chalk380', 'bikeRide', 'bikeDown', 'cast', 'pigeons', 'blanket']) PR[k].visible = false;
+  PR.sneakers.forEach(s => s.visible = false); PR.leash.forEach(m => m.visible = false); ringGroup.visible = false;
+  PR.bikeLean.visible = i >= 12 && i < 22; PR.alarm.material = alarmMats[0]; PR.danGate.userData.hinge.rotation.y = 0;
+  porchLight.intensity = 0; curtains(0); farDial.visible = false;
   SHOTS[i](u, lt, d, i);
-  bellClapper.rotation.z = -0.55 * bellTower.rotation.z; // the clapper hangs nearer plumb: it lags the bell and strikes the lip
-  if (bellInHand.visible) handClapper.rotation.z = 0.45 * Math.sin(t * 22 - 0.9);
+  if (curLook.indoor) farDial.visible = true;
+  if (dialHalo.visible && camera.position.distanceTo(DIAL) < 18) dialHalo.visible = false;
+  if ((curLook.night && !curLook.indoor) || CUR.fill) { camera.updateMatrixWorld(); fill.position.copy(camera.position).add(v3(0, 1.5, 0)); fill.target.position.copy(camera.position).add(camera.getWorldDirection(v3(0, 0, 0)).multiplyScalar(10)); fill.intensity = CUR.fill ?? 0.95; } else fill.intensity = 0;
+  return { i, u };
+}
+function renderFrame(t) {
+  const { i, u } = stage(t);
   lookPass();
-  warm.castShadow = warm.intensity > 0 && !!curLook.indoor; // the room light throws real shadows indoors
+  warm.castShadow = warm.intensity > 0 && !!curLook.indoor;
+  sun.castShadow = !CUR.noShadow; // a few crowded night street shots skip the moon shadow to stay inside the frame budget
   renderer.render(scene, camera);
-  ctx.filter = GRADE[curLookName] || GRADE.day; ctx.drawImage(glCanvas, 0, 0); ctx.filter = 'none';
-  bloom(); grade(t, i, u); drawCaption(t);
+  ctx.filter = (GRADE[curLookName] || GRADE.day) + (CUR.memory ? ' sepia(0.32) saturate(1.15) brightness(1.06)' : ''); ctx.drawImage(glCanvas, 0, 0); ctx.filter = 'none';
+  bloom(); grade(t, i, u);
+  if (CUR.memory) { // a memory: warm, soft, a little faded
+    ctx.fillStyle = 'rgba(255,236,200,0.07)'; ctx.fillRect(0, 0, W, H);
+  }
+  drawCaption(t);
 }
 
 // ---------- boot ----------
 async function boot() {
   const loader = new GLTFLoader();
-  const names = ['house_a', 'house_b', 'house_c', 'house_d', 'bridge', 'dock', 'townhall', 'handbell', 'frame', 'rock', 'bed', 'nightstand', 'desk', 'chair', 'door', 'curtain', 'dog', 'shoe', 'clipboard',
-    'st_hydrant', 'st_trashcan', 'st_sign', 'st_stopsign', 'st_postbox', 'st_planter', 'st_picket_fence', 'st_gate', 'st_lamp_classic', 'st_bench_park', 'st_hedge', 'st_flowerbed', 'st_bicycle', 'st_crates',
-    'nt_oak', 'nt_oak2', 'nt_birch', 'nt_pine_tall', 'nt_bush_round', 'nt_bush_flower', 'nt_reeds', 'nt_lilypads', 'nt_rocks_shore', 'nt_grass_tuft', 'nt_log', 'nt_mushrooms',
-    'in_rug', 'in_lamp_table', 'in_lamp_floor', 'in_bookshelf_full', 'in_toy_box', 'in_poster', 'in_wardrobe', 'in_coat_rack', 'in_shoe_rack', 'in_plant_pot', 'in_file_cabinet', 'in_corkboard', 'in_ceiling_lamp',
-    'fs_stall', 'fs_lantern_string', 'fs_banner_pole', 'fs_torch', 'fs_rowboat', 'fs_lifebuoy_post', 'fs_warning_sign', 'fs_picnic_table', 'fs_bell_post'];
+  const names = ['house_a', 'house_b', 'house_c', 'house_d', 'townhall', 'frame', 'bed', 'nightstand', 'curtain', 'dog', 'shoe',
+    'st_hydrant', 'st_trashcan', 'st_stopsign', 'st_postbox', 'st_planter', 'st_picket_fence', 'st_gate', 'st_lamp_classic', 'st_bench_park', 'st_hedge', 'st_flowerbed', 'st_crates',
+    'nt_oak', 'nt_oak2', 'nt_birch', 'nt_pine_tall', 'nt_bush_round', 'nt_bush_flower', 'nt_grass_tuft', 'nt_log',
+    'in_rug', 'in_lamp_table', 'in_bookshelf_full', 'in_toy_box', 'in_poster', 'in_corkboard', 'fs_torch',
+    'cl_square_clock', 'cl_porch_post', 'cl_mayor_book', 'cl_bike', 'cl_bike_down', 'cl_cast', 'cl_sign_dollar', 'cl_town_edge_sign', 'cl_walker', 'cl_pie'];
   await Promise.all(names.map(async n => G[n] = await loader.loadAsync(`../assets/${n}.glb`)));
   const mc = await (await fetch('../assets/rbx/meta_crowd.json')).json(), mv = await (await fetch('../assets/rbx/meta_cast_v2.json')).json();
   for (const [k, v] of Object.entries(mc)) AVMETA['av_' + k] = v;
   for (const [k, v] of Object.entries(mv)) AVMETA['av2_' + k] = v;
   try { loadClips(await (await fetch('../anims/r6.json')).json()); } catch (e) { console.warn('anims/r6.json missing: procedural walk only'); }
-  const crowdFiles = [...new Set(Array.from({ length: Math.max(NC, NP, NR) }, (_, i) => crowdAv(i)).concat(['av_crowd_15']))];
-  const rb = ['daniel', 'dad', 'mayor', 'sophie', 'mom', 'friend'].map(a => 'av2_' + a).concat(crowdFiles, ['m_house_small', 'm_mailbox', 'm_pine', 'm_clock']);
+  const crowdFiles = [...new Set(AVN.concat([10, 15, 38]).map(crowdAv))];
+  const rb = ['daniel', 'mayor', 'mom', 'friend'].map(a => 'av2_' + a).concat(crowdFiles, ['m_mailbox']);
   await Promise.all(rb.map(async n => RBX[n] = await loader.loadAsync(`../assets/rbx/${n}.glb`)));
   await document.fonts.load('900 40px Cap'); await document.fonts.load('700 40px Fred'); await loadFaces();
   TIMING = await (await fetch('../build/timing.json')).json(); TOTAL = TIMING.total + 1.6;
-  buildOutdoor(); buildInteriors(); buildCast(); buildLampFx();
-  // misc props
-  clipboardOnDock = place('clipboard', v3(13.3, 0.45, -9.6), 0.4, 1.1);
-  // the hand bell in Daniel's fist (arm-local studs): the hand grips the handle, the bell hangs past the fist
-  bellInHand = place('handbell', v3(0, 0, 0), 0, 1.1, null, { parent: CH.dan.P.ArmR, shadow: true }); bellInHand.position.set(0, -2.35, 0);
-  // the town-hall bell swings on the 'BellPivot' empty (rotation.z); its clapper on 'ClapperPivot'
-  bellTower = townhall.getObjectByName('BellPivot') || new THREE.Object3D(); bellClapper = townhall.getObjectByName('ClapperPivot') || new THREE.Object3D();
-  handClapper = bellInHand.getObjectByName('ClapperPivot') || new THREE.Object3D();
-  // the tower clock at midnight (line 23): a painted dial over the model's 8:00 hands (clock centre: townhall.py CZ/CR/TW x 1.6)
-  clockMid = new THREE.Mesh(new THREE.CircleGeometry(0.66, 40), new THREE.MeshStandardMaterial({ roughness: 0.6, map: canvasTex(256, 256, (g, w) => {
-    g.fillStyle = '#efe6cf'; g.beginPath(); g.arc(128, 128, 128, 0, 2 * PI); g.fill(); g.fillStyle = '#2a2622';
-    for (let i = 0; i < 12; i++) { g.save(); g.translate(128, 128); g.rotate(i * PI / 6); const L = i % 3 ? 14 : 26, Wd = i % 3 ? 6 : 11; g.fillRect(-Wd / 2, -116, Wd, L); g.restore(); }
-    g.save(); g.translate(128, 128); g.fillRect(-7, -66, 14, 72); g.rotate(0.05); g.fillRect(-4, -100, 8, 106); g.restore(); // hour + minute hand, both on 12
-    g.fillStyle = '#b8902a'; g.beginPath(); g.arc(128, 128, 9, 0, 2 * PI); g.fill();
-  }) }));
-  clockMid.position.set(-17, 7.81, 12.94); clockMid.rotation.y = PI; world.add(clockMid); clockMid.visible = false;
-  // house window materials for the staggered lights (outdoor town only)
-  // (sorted along the street so the lights go out / come on as a wave across the town)
-  houseWins = windowMats.filter(m => m.name === 'Window').sort((a, b) => (a.userData.hx ?? 0) - (b.userData.hx ?? 0));
-  // Daniel's front door: the 'Door' node of house_a at (8, 0, 13); its leaf spans x 7.35..8.65, y 0.45..2.85, z 9.15..9.4
-  if (danHouse) danHouse.traverse(n => { if (n.name === 'Door' && !houseDoorMesh) houseDoorMesh = n; });
-  houseDoorHole = addBox(world, [1.3, 2.4, 0.06], [8, 1.65, 9.32], new THREE.MeshBasicMaterial({ color: 0x1a0f06 }));
-  bakePhotos();
+  buildTown(); buildBedroom(); buildCast(); extraProps(); buildLampFx();
   buildCaptions(); buildSubs();
+  CUR.i = 12; CUR.d = 1; bakePiggyPhoto();
   window.EVENTS = buildEvents(); FLASHES = window.EVENTS.filter(e => e.id === 'sting').map(e => e.t);
-  if (Q.get('lab')) window.LAB = { S, CH, cam, look, v3, camera, renderer, scene, allChars, resetChar, walk, pose, CUR, ctx, glCanvas, CLIPS, setCurT: x => { curT = x; },
-    // render one hand-set test frame: setup() places characters and the camera (camera.position / lookAt), no shot logic
-    frame(setup) { allChars.forEach(resetChar); dog.visible = false; shoes.visible = false; banners.visible = false; setup(); lookPass(); renderer.render(scene, camera); ctx.drawImage(glCanvas, 0, 0); } };
+  if (Q.get('lab')) window.LAB = { THREE, S, CH, cam, look, setLook, v3, camera, renderer, scene, allChars, resetChar, walk, pose, CUR, ctx, glCanvas, CLIPS, CLK, PR, arm, armReset, setClock, piggy, dogPose, leash, ropePts, showBook, stage, SUBS,
+    setCurT: x => { curT = x; },
+    renderCam(t, f) { stage(t); f(camera, CH, v3); lookPass(); sun.castShadow = !CUR.noShadow; renderer.render(scene, camera); ctx.filter = GRADE[curLookName] || GRADE.day; ctx.drawImage(glCanvas, 0, 0); ctx.filter = 'none'; },
+    frame(setup) { allChars.forEach(resetChar); dog.visible = false; armReset(); setup(); lookPass(); renderer.render(scene, camera); ctx.drawImage(glCanvas, 0, 0); } };
   window.TOTAL = TOTAL; window.renderFrame = renderFrame; window.SUBS = SUBS; window.shotStart = shotStart; window.READY = true;
   if (Q.get('t')) renderFrame(+Q.get('t'));
 }
 
 // sound-effect cues (absolute seconds), read by the audio mixer (src/audio.py).
-// Most cues are not typed in as times: the cut is dry-run here (every shot staged at 60 Hz without rendering) and the
-// sounds are read off what actually happens on screen: each heel strike of a walking character (surface from where the
-// foot lands, level from the camera distance), every swing of the town-hall bell to its lip, each hit of the hand bell's
-// clapper while it is being shaken, the gate opening, the lock rattling, bodies breaking the water, and the ambience
-// under every sub-shot (look / indoors / near the lake / crowd / festival torches). Story beats on top are placed by hand
-// on words (lines 0-23, the user's voice) or on fractions of the line (24-32, placeholder voice).
+// The cut is dry-run here (every shot staged at 60 Hz without rendering) and the object sounds are read off what happens
+// on screen: footsteps, every strike of the pole's bell (bellSwing's strikes), every minute jump of the dial (the clunk),
+// the iron hand (creak while it bends / swings, a rush when it swoops, the claw clamping, a whoosh when it lifts someone),
+// Biscuit's barks (dogPose's bark), the clock's tick (tense lines, only while the dial is in frame), the race (running
+// feet + kids while runners are in frame). The user's rule: if something makes a sound it is ON SCREEN when it sounds - the
+// dry run drops (and reports in window.SOUND_CHECK, vis false) any object sound whose source is off frame.
+// Story beats on top are placed by hand on WORDS of the line (W(line, word)); object beats carry a probe (a world point
+// that has to be in frame at that moment) and go through the same check.
 function buildEvents() {
   const ev = [], L = i => TIMING.timing[i], at = (i, f) => L(i).start + (L(i).end - L(i).start) * f;
-  const W = (i, w, after = 0, fb = 0.5) => { const x = lineWordTime(i, w, after); return x === null ? at(i, fb) : x; }; // absolute word time
-  const sub = (i, k) => { const o = SUBS[i] && SUBS[i][k]; return o ? shotStart(i) + o.t0 : at(i, 0); };
-  const subTag = (i, tag) => { for (const o of SUBS[i] || []) if (o.s.tag === tag) return shotStart(i) + o.t0; return null; };
-  const crashT = (i, k) => shotStart(i) + SUBS[i][k].tc;
+  const W = (i, w, after = 0, fb = 0.5) => { const x = lineWordTime(i, w, L(i).start + after); return x === null ? at(i, fb) : x; }; // absolute word time
   const push = (t, id, o = {}) => { if (t !== null && t >= 0 && t < TOTAL) ev.push({ t: +t.toFixed(3), id, ...o }); };
+  const check = []; window.SOUND_CHECK = check;
+
+  // object beats keyed to words: [time, id, opts, probe() -> world point(s) that must be in frame]
+  const beats = [];
+  const beat = (t, id, o, probe) => beats.push({ t, id, o: o || {}, probe });
+  const dogP = () => dog.position.clone().add(v3(0, 0.4, 0)), chP = id => () => CH[id].g.position.clone().add(v3(0, 0.8, 0));
+  beat(W(6, 'in'), 'alarm', { g: 0.8 }, () => PR.alarm.getWorldPosition(v3(0, 0, 0)));          // the alarm clock goes off (in frame)
+  beat(W(9, 'leash'), 'leash', { g: 0.6 }, () => [dogP(), postRing()]);                                // Biscuit hits the end of his leash
+  beat(W(18, 'eighty'), 'splat', { g: 0.9 }, () => PR.pie.getWorldPosition(v3(0, 0, 0)));              // the pie lands face down
+  beat(W(22, 'fell'), 'bike', { g: 1 }, () => [PR.bikeRide.getWorldPosition(v3(0, 0, 0)), PR.bikeDown.getWorldPosition(v3(0, 0, 0))]); // Benji's bike goes over
+  beat(W(22, 'fell') + 0.42, 'bodyfall', { g: 0.8 }, chP('ben'));
+  beat(W(3, 'first') + 0.3, 'bodyfall', { g: 0.6 }, chP('c14'));                                       // yanked back off the line
+  beat(W(25, 'fell') + 0.1, 'bodyfall', { g: 0.9 }, chP('dan'));                                       // Daniel's knees give
+  beat(W(30, 'grabbed'), 'leash', { g: 0.4 }, () => handPos('dan'));                                   // he unclips the leash
+  beat(W(31, 'tied'), 'leash', { g: 0.5 }, () => KB.clone());                                          // the knot cinched on the pole
+  beat(W(32, 'pulled'), 'leash', { g: 1.0 }, () => [KB.clone(), handPos('ben')]);                      // the snap tight
 
   // ---------- 1. dry run ----------
-  const DT = 1 / 60, _walk = walk; let walkers = [];
+  const DT = 1 / 60, _walk = walk, _bell = bellSwing, _arm = arm, _dogPose = dogPose;
+  let walkers = [], strikes = [], armO = null, dogs = [];
   walk = (id, a, b, u, t, o = {}) => { const ch = _walk(id, a, b, u, t, o); walkers.push({ id, o }); return ch; };
-  const feet = {}, lastStep = {}, bellS = { p: 0, dp: 0 }, hb = { p: null, cp: 0, dcp: 0 }, once = new Set(), segs = [], ys = {};
+  bellSwing = (ss, t, A) => { for (const s of ss) { const h = s + 0.1; if (h > t - DT + 1e-7 && h <= t + 1e-7) strikes.push({ late: t - h, last: s === ss[ss.length - 1] && ss.length > 9 }); } return _bell(ss, t, A); };
+  arm = o => { armO = o && o.ext > 0 ? { ext: o.ext, open: o.open ?? 1 } : null; return _arm(o); };
+  dogPose = (pos, ry, o = {}) => { const r = _dogPose(pos, ry, o); if (o.bark !== undefined) dogs.push({ d: o.d || dog, dt: (o.t || 0) - o.bark }); return r; };
+  const feet = {}, lastStep = {}, segs = [];
+  let mh = { r: null, n: -1, i: -1 }, hand = { n: -1 }, lastLift = -9, lastSwoop = -9, lastTick = -1, creakOn = null;
+  const creaks = [];
   const foot = v3(0, 0, 0), wp = v3(0, 0, 0), frustum = new THREE.Frustum(), pm = new THREE.Matrix4();
-  const TOWER = v3(-17, 9.5, 15);
+  const inView = p => (Array.isArray(p) ? p : [p]).some(q => q && frustum.containsPoint(q));
+  const dist = p => camera.position.distanceTo(Array.isArray(p) ? p[0] : p);
   const surf = (ch, p) => {
     if (curLook.indoor || p.x > 250) return 'wood';
-    if (p.y > 0.3) return 'wood';                                         // dock, bridge, porch boards
-    if (p.z > 0.5 && p.z < 7.5 && Math.abs(p.x) < 80) return 'stone';     // road + sidewalks
-    if (p.x < -10 && p.z > 0 && p.z < 13) return 'stone';                // town-hall square cobbles
+    if (p.y > 0.3) return 'wood';                                          // porch boards, town-hall steps
+    if (p.x > -29 && p.x < -5 && p.z > -4 && p.z < 12) return 'stone';    // the square
+    if (p.z > 0.5 && p.z < 7.5 && p.x < 170) return 'stone';               // road + sidewalks
     return 'grass';
   };
+  // the tense stretches where the clock ticks (while a dial is in frame): the cold open up to "closest", 11:30, 11:40 -> midnight
+  const TENSE = [[0, W(0, 'closest')], [L(1).start, L(3).end], [L(4).start, W(4, 'whole')], [L(25).start, L(27).end + 0.2], [L(30).start, W(35, 'midnight')]];
+  let bi = 0; beats.sort((a, b) => a.t - b.t);
   for (let n = 0, t = 0; t < TOTAL; n++, t = n * DT) {
-    // stage the frame exactly as renderFrame does, but do not draw it
-    curT = t;
-    const i = shotAt(t), s0 = shotStart(i), s1 = i + 1 < TIMING.timing.length ? shotStart(i + 1) : TOTAL;
-    const d = s1 - s0, lt = t - s0, u = clamp(lt / d); CUR.i = i; CUR.lt = lt; CUR.d = d; pickSub();
-    allChars.forEach(resetChar); dog.visible = false; shoes.visible = false; porchLight.intensity = 0; banners.visible = false; note.userData.active = false;
-    clipboardOnDock.visible = false; bellInHand.visible = false; handbell.visible = true; mirrorWet.visible = false; houseDoorOpen(false);
-    bellTower.rotation.z = 0; frontDoor.position.z = -4.4; mirror.position.x = BED.x + 5.36;
-    danGate.userData.hinge.rotation.y = 0; handClapper.rotation.z = 0; gripBell(0);
-    walkers = [];
-    SHOTS[i](u, lt, d, i);
-    if (bellInHand.visible) handClapper.rotation.z = 0.45 * Math.sin(t * 22 - 0.9);
+    walkers = []; strikes = []; armO = null; dogs = [];
+    const { i } = stage(t);
     camera.updateMatrixWorld(true); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
     const key = i + ':' + CUR.k, indoor = !!curLook.indoor;
 
     // footsteps: heel strike = the moment a foot is furthest forward (local -Z) in the stride
     const near = walkers.map(w => ({ ...w, ch: CH[w.id] })).map(w => ({ ...w, dist: w.ch.g.position.distanceTo(camera.position) })).sort((a, b) => a.dist - b.dist);
+    let runners = 0, kids = 0;
     near.forEach((w, rank) => {
-      const ch = w.ch, crowd = /^[cpr]\d/.test(w.id); ch.g.updateMatrixWorld(true);
+      const ch = w.ch, crowd = /^c\d/.test(w.id); ch.g.updateMatrixWorld(true);
+      if (crowd && (w.o.speed || 9) >= 13 && frustum.containsPoint(ch.g.position)) { runners++; if (KIDS.includes(+w.id.slice(1))) kids++; }
       for (const leg of ['LegL', 'LegR']) {
         foot.set(0, -2, 0); ch.P[leg].localToWorld(foot); ch.g.worldToLocal(foot);
         const f = -foot.z, k = key + ':' + w.id + ':' + leg, F = feet[k];
         if (F && F.n === n - 1) {
           const df = f - F.f, mx = Math.max(F.mx, Math.abs(f)), last = lastStep[key + w.id] ?? -9;
-          // a real plant: the swing turns back, well forward of the hip, and not within 0.2 s of this character's last step
-          if (F.df > 0 && df <= 0 && f > 0.4 * mx && f > 0.03 && t - last > 0.2 && rank < (crowd ? 3 : 6)) {
-            const inView = frustum.containsPoint(ch.g.position), run = (w.o.speed || 9) >= 13;
-            const g = clamp(3.2 / Math.max(0.5, w.dist), 0.06, 1) * (inView ? 1 : 0.5) * (crowd ? 0.6 : 1) * (w.o.sneak ? 0.7 : 1) * (run ? 1.25 : 1);
+          if (F.df > 0 && df <= 0 && f > 0.4 * mx && f > 0.03 && t - last > 0.2 && rank < (crowd ? 4 : 6)) {
+            const vis = frustum.containsPoint(ch.g.position), run = (w.o.speed || 9) >= 13;
+            const g = clamp(3.2 / Math.max(0.5, w.dist), 0.06, 1) * (vis ? 1 : 0.5) * (crowd ? 0.6 : 1) * (w.o.sneak ? 0.7 : 1) * (run ? 1.25 : 1);
             if (g > 0.07) { push(t, 'step', { s: surf(ch, ch.g.position), g: +g.toFixed(2), run, leg: leg === 'LegL' ? 0 : 1 }); lastStep[key + w.id] = t; }
           }
           feet[k] = { f, df, n, mx };
@@ -2004,136 +2385,114 @@ function buildEvents() {
       }
     });
 
-    // the town-hall bell: the clapper strikes the lip at each end of the swing
-    const bz = bellTower.rotation.z, dbz = bz - bellS.p;
-    if (bellS.n === n - 1 && bellS.dp * dbz < 0 && Math.abs(bz) > 0.12 && frustum.containsPoint(TOWER)) { // the user's rule: never hear the bell without seeing it
-      const dist = camera.position.distanceTo(TOWER), g = clamp(14 / Math.max(4, dist), 0.25, 1) * (indoor ? 0.45 : 1);
-      push(t, 'bell', { g: +g.toFixed(2), muffled: indoor || dist > 30, side: bz > 0 ? 1 : 0 });
-    }
-    bellS.p = bz; bellS.dp = dbz; bellS.n = n;
-
-    // the hand bell: a clapper hit at each end of its swing, only while the bell itself is being shaken
-    if (bellInHand.visible) {
-      bellInHand.getWorldPosition(wp); const cz = handClapper.rotation.z, dcz = cz - hb.cp;
-      const sp = hb.p && hb.n === n - 1 ? wp.distanceTo(hb.p) / DT : 0; hb.sp = hb.n === n - 1 ? lerp(hb.sp || 0, sp, 0.3) : 0;
-      if (hb.n === n - 1 && hb.dcp * dcz < 0 && hb.sp > 0.35 && frustum.containsPoint(wp)) push(t, 'handbell_hit', { g: +clamp(hb.sp / 1.6, 0.3, 1).toFixed(2) });
-      hb.p = (hb.p || v3(0, 0, 0)).copy(wp); hb.cp = cz; hb.dcp = dcz; hb.n = n;
-    }
-
-    // props that move on screen
-    if (danGate.userData.hinge && danGate.userData.hinge.rotation.y < -0.02 && !once.has('gate' + key)) { once.add('gate' + key); push(t, 'gate'); }
-    if (frontDoor.position.z !== -4.4 && i === 2 && !once.has('lock' + key)) { once.add('lock' + key); push(t, 'lock'); }
-    for (const id of ['dad', ...Array.from({ length: NP }, (_, j) => 'p' + j)]) { // bodies breaking the surface
-      const ch = CH[id]; if (!ch || !ch.g.userData.active) continue;
-      const y = ch.g.position.y, k = key + id, Y = ys[k];
-      if (Y && Y.n === n - 1) {
-        if (id === 'dad' && Y.y > -0.4 && y <= -0.4) push(t - 0.05, 'splash', { g: 1 });                  // dad goes in
-        if (id !== 'dad' && Y.y < -1.2 && y >= -1.2) push(t, 'splash_s', { g: +(0.35 + 0.3 * hash(+id.slice(1), 3)).toFixed(2) }); // one hauls itself out
+    // the pole's bell: one strike per bellSwing strike, as the clapper reaches the lip (only when the bell is in frame)
+    if (strikes.length) {
+      CLK.ob.updateMatrixWorld(true); CLK.bell.getWorldPosition(wp);
+      for (const s of strikes) {
+        const vis = frustum.containsPoint(wp), ts = t - s.late; check.push({ t: +ts.toFixed(2), i, what: 'bell', vis });
+        if (vis) push(ts, 'pole_bell', { g: +clamp(14 / Math.max(3, camera.position.distanceTo(wp)), 0.45, 1).toFixed(2), last: s.last || undefined });
       }
-      ys[k] = { y, n };
+    }
+    // the dial: a minute jump (the hand was resting, now it moves inside the same shot) = the clunk
+    const r = CLK.mh.rotation.z;
+    if (mh.n === n - 1 && mh.i === i && mh.still && Math.abs(r - mh.r) > 1e-4 && !CLK.on) {
+      CLK.mh.getWorldPosition(wp); const vis = frustum.containsPoint(wp); check.push({ t: +t.toFixed(2), i, what: 'clunk', vis });
+      if (vis) push(t, 'clunk', { g: +clamp(10 / Math.max(2, camera.position.distanceTo(wp)), 0.35, 1).toFixed(2) });
+    }
+    mh = { r, n, i, still: mh.n === n - 1 && Math.abs(r - mh.r) < 1e-5 };
+    // the clock's tick: in the tense stretches, every half second while the dial is in frame (tick / tock)
+    const tk = Math.floor(t / 0.5);
+    if (tk !== lastTick && TENSE.some(([a, b]) => t >= a && t < b) && !indoor) {
+      lastTick = tk; const dd = camera.position.distanceTo(DIAL);
+      if (frustum.containsPoint(DIAL) && dd < 70) push(tk * 0.5, 'tick1', { g: +clamp(6 / Math.max(2, dd), 0.18, 1).toFixed(2), tock: tk % 2 });
+    }
+    // the hand: creak while it bends or swings, a rush when it swoops, the clamp, a whoosh when it lifts someone
+    if (armO) {
+      CLK.ob.updateMatrixWorld(true); const cl = CLK.claw.getWorldPosition(v3(0, 0, 0));
+      const piv = [CLK.root, CLK.j1, CLK.j2, CLK.claw].map(o => o.getWorldPosition(v3(0, 0, 0))), pts = [cl];
+      for (let j = 0; j < 3; j++) for (let k = 0; k < 6; k++) pts.push(piv[j].clone().lerp(piv[j + 1], k / 6)); // along the arm, not just its joints
+      if (armO.ext < 0.35) pts.push(DIAL);
+      const vis = inView(pts), dd = Math.min(...pts.map(p => camera.position.distanceTo(p)));
+      if (hand.n === n - 1 && hand.i === i) {
+        const dExt = Math.abs(armO.ext - hand.ext) / DT, vel = cl.clone().sub(hand.cl).divideScalar(DT), sp = vel.length();
+        const bend = (dExt > 0.04 && armO.ext < 0.999) || (sp > 0.25 && sp < 14);
+        if (bend) {
+          if (creakOn && t - creakOn.e < 0.2) { creakOn.e = t; creakOn.vis = creakOn.vis || vis; creakOn.d = Math.min(creakOn.d, dd); }
+          else { creakOn = { s: t, e: t, vis, d: dd, i }; creaks.push(creakOn); }
+        }
+        if (sp > 14 && hand.sp <= 14 && t - lastSwoop > 0.8) { check.push({ t: +t.toFixed(2), i, what: 'swoop', vis }); if (vis) push(t - 0.1, 'whoosh', { g: 0.5 }); lastSwoop = t; }
+        if (armO.open <= 0.3 && hand.open > 0.3) { check.push({ t: +t.toFixed(2), i, what: 'clamp', vis }); if (vis) push(t, 'clamp', { g: +clamp(16 / Math.max(3, dd), 0.5, 1).toFixed(2) }); }
+        if (armO.open <= 0.3 && vel.y > 2.5 && hand.vy <= 2.5 && t - lastLift > 1.2) { check.push({ t: +t.toFixed(2), i, what: 'lift', vis }); if (vis) push(t - 0.05, 'lift', { g: 0.8 }); lastLift = t; }
+        hand = { n, i, ext: armO.ext, open: armO.open, cl, sp, vy: vel.y };
+      } else hand = { n, i, ext: armO.ext, open: armO.open, cl, sp: 0, vy: 0 };
+    }
+    // Biscuit's bark (dogPose's bark time), only with the dog in frame
+    for (const d of dogs) if (d.dt >= -1e-7 && d.dt < DT - 1e-7) {
+      const p = d.d.position.clone().add(v3(0, 0.4, 0)), vis = frustum.containsPoint(p); check.push({ t: +t.toFixed(2), i, what: 'bark', vis });
+      if (vis) push(t, 'bark', { g: +clamp(5 / Math.max(1, camera.position.distanceTo(p)), 0.45, 1).toFixed(2) });
+    }
+    // word-keyed object beats due in this frame
+    while (bi < beats.length && beats[bi].t < t + DT) {
+      const b = beats[bi++]; if (b.t < t - DT) continue;
+      const p = b.probe ? b.probe() : null, vis = !p || inView(p); check.push({ t: +b.t.toFixed(2), i, what: b.id, vis });
+      if (vis) push(b.t, b.id, b.o);
     }
 
     // what the ambience is under this frame
-    let crowd = 0; for (const ch of allChars) if (/^[cp]\d/.test(ch.id) && ch.g.userData.active) crowd++;
-    const lake = !indoor && Math.hypot(camera.position.x - LAKE.x, camera.position.z - LAKE.z) < LR + 7;
-    const amb = indoor ? (curLookName === 'office' ? 'room_day' : 'room_night') : curLookName;
-    const st = { amb, lake, crowd: crowd >= 5 && i !== 29 && i !== 32 ? (i >= 24 ? 'fest' : 'town') : '', fire: !indoor && banners.visible };
+    let crowd = 0; for (const ch of allChars) if (/^c\d/.test(ch.id) && ch.g.userData.active) crowd++;
+    const amb = indoor ? 'room_night' : curLookName === 'morning' ? 'day' : curLookName;
+    const st = { amb, crowd: crowd >= 6 && runners < 4 ? (i >= 44 ? 'end' : 'town') : '', fire: !indoor && camera.position.x > 120 && curLook.night,
+      race: runners >= 4 ? 'race' : '', kids: kids >= 1 && runners >= 4 ? 'kids' : '' };
     const cur = segs[segs.length - 1];
-    if (cur && cur.amb === st.amb && cur.lake === st.lake && cur.crowd === st.crowd && cur.fire === st.fire) cur.e = t + DT;
+    if (cur && ['amb', 'crowd', 'fire', 'race', 'kids'].every(k => cur[k] === st[k])) cur.e = t + DT;
     else segs.push({ ...st, s: t, e: t + DT });
   }
-  walk = _walk;
-  // ambience beds: one per run of sub-shots that share it (short runs merge into the one before: no 1-frame blips)
+  walk = _walk; bellSwing = _bell; arm = _arm; dogPose = _dogPose;
+  // the hand's iron creak: one cue per bend, as long as the bend (heard only if the hand was in frame)
+  for (const c of creaks) { check.push({ t: +c.s.toFixed(2), i: c.i, what: 'iron', vis: c.vis }); if (c.vis && c.e - c.s > 0.08) push(c.s, 'iron', { dur: +Math.min(3, c.e - c.s + 0.25).toFixed(3), g: +clamp(18 / Math.max(3, c.d), 0.45, 1).toFixed(2) }); }
   const bed = (field, val, id, extra = {}) => {
     let run = null;
+    const out = () => push(run.s, id, { dur: +(run.e - run.s).toFixed(3), ...extra, ...(field === 'crowd' ? { kind: run.v } : {}) });
     for (const s of segs) {
       const v = s[field]; const ok = val === undefined ? !!v : v === val;
-      if (ok && run && Math.abs(run.e - s.s) < 0.02) run.e = s.e;
-      else if (ok) { if (run) push(run.s, id, { dur: +(run.e - run.s).toFixed(3), ...extra, ...(field === 'crowd' ? { kind: run.v } : {}) }); run = { s: s.s, e: s.e, v }; }
+      if (ok && run && Math.abs(run.e - s.s) < 0.02 && run.v === v) run.e = s.e;
+      else if (ok) { if (run) out(); run = { s: s.s, e: s.e, v }; }
     }
-    if (run) push(run.s, id, { dur: +(run.e - run.s).toFixed(3), ...extra, ...(field === 'crowd' ? { kind: run.v } : {}) });
+    if (run) out();
   };
-  for (const a of ['day', 'night', 'dusk', 'fog', 'room_night', 'room_day']) bed('amb', a, 'amb', { kind: a });
-  bed('lake', true, 'lap'); bed('fire', true, 'fire');
-  bed('crowd', 'town', 'murmur', {}); bed('crowd', 'fest', 'murmur', {});
+  for (const a of ['day', 'night', 'dusk', 'fog', 'room_night']) bed('amb', a, 'amb', { kind: a });
+  bed('fire', true, 'fire'); bed('crowd', undefined, 'murmur', {}); bed('race', 'race', 'stampede'); bed('kids', 'kids', 'kids');
+  // doors banging along the street as the town sets off at 11:30 (the houses are in the telephoto race frame)
+  for (const s of segs) if (s.race && s.s >= L(4).start && s.s < L(4).end) { [0.15, 0.55, 1.05].forEach((o, j) => { if (s.s + o < s.e) push(s.s + o, j === 1 ? 'door_open' : 'door_close', { g: 0.45 - 0.08 * j }); }); break; }
 
-  // ---------- 2. story beats, placed by hand ----------
-  // 0 the hook: a low hit under the first frame
+  // ---------- 2. score beats on words (no on-screen source: hits, stings, swells, the crash-zoom rush) ----------
+  for (const [k, list] of Object.entries(SUBS)) for (const o of list) if (o.s.crash) push(shotStart(+k) + o.tc - 0.12, 'zoom');  // every crash zoom
   push(0.02, 'boom', { g: 0.5 });
-  // 1 "when you turn around": he whips round (cloth + hit); "there's nobody there"
-  push(sub(1, 2) - 0.08, 'swish'); push(sub(1, 2), 'hit', { g: 0.6 });
-  push(W(1, 'someone'), 'whisper', { g: 0.6 });
-  // 2 8 PM: the tower clock; curtains drawn up and down the street (the bell itself comes from the dry run)
-  push(crashT(2, 0) - 0.12, 'zoom');
-  const tc = W(2, 'curtains'); [[0, 0.55], [0.35, 0.32], [0.8, 0.22]].forEach(([dt, g]) => push(tc + dt, 'curtain', { g }));
-  // 3 day: a whoosh into the daylight (the biggest change of place in the film)
-  push(shotStart(3) - 0.25, 'whoosh', { g: 0.5 });
-  // 4 "doesn't wave back"
-  push(crashT(4, 3) - 0.12, 'zoom'); push(crashT(4, 3), 'sting');
-  // 5 dad on the dock: the boards creak under him
-  push(at(5, 0.05), 'creak', { g: 0.5 });
-  // 6 three years gone: low hit on the cut, the empty dock creaks in the fog
-  push(at(6, 0), 'boom', { g: 0.8 }); push(at(6, 0.45), 'creak', { g: 0.4 });
-  // 7 his voice from the garden
-  push(sub(7, 1), 'hit', { g: 0.45 }); push(W(7, 'daniel'), 'whisper');
-  // 8 he almost opens the curtains (a hand on the cloth, then nothing)
-  push(W(8, 'opened'), 'curtain', { g: 0.25 });
-  // 9 the next morning
-  push(shotStart(9) - 0.2, 'whoosh', { g: 0.45 }); push(sub(9, 1), 'door_open', { g: 0.6 }); push(crashT(9, 4), 'hit', { g: 0.4 });
-  // 10 Sophie: the MISSING poster, "didn't have a brother"
-  push(crashT(10, 1), 'hit', { g: 0.5 }); push(W(10, 'brother', W(10, "didn't")), 'sting');
-  // 11 only her shoes
-  push(at(11, 0) - 0.05, 'boom', { g: 0.6 });
-  // 12 the hand bells handed out; a tick-tock in the hall
-  push(sub(12, 1) + 0.15, 'handbell_hit', { g: 0.3 });
-  // 13 the hall clock strikes 8, then the three knocks
-  const tCl = subTag(13, 'clock'); if (tCl !== null) push(tCl, 'tick', { dur: +(sub(13, 2) - tCl).toFixed(3) });
-  push(crashT(13, 1), 'chime');
-  // (the shot code makes the door / mirror jump on every 'knock' word: line 13 door, 28 mirror; 12 and 16 are placed below)
-  knockTimes.forEach(k => { const ln = shotAt(k); if (ln === 28) push(k, 'knock_glass'); else if (ln !== 12 && ln !== 16) push(k, 'knock'); });
-  const tK12 = W(12, 'knocks'); [0.05, 0.3, 0.55].forEach(dt => push(tK12 + dt, 'knock', { g: 0.45 })); // "if you heard three knocks" (the door, frontal)
-  // 14 he grabs the bell (the ringing comes from the dry run)
-  push(at(14, 0.01), 'swish', { g: 0.6 });
-  // 15 "smiling" / her feet off the ground
-  push(crashT(15, 2) - 0.12, 'zoom'); push(crashT(15, 2), 'sting'); push(sub(15, 3), 'whisper', { g: 0.5 });
-  // 16 knocking again on the door; then from the cupboard under the stairs
-  const tK = W(16, 'knocking'); [0, 0.3, 0.6].forEach(dt => push(tK + dt, 'knock', { g: 0.7 }));
-  push(crashT(16, 3) - 0.12, 'zoom'); push(crashT(16, 3), 'boom'); [0.08, 0.36, 0.64].forEach(dt => push(crashT(16, 3) + dt, 'knock_in'));
-  // 17 the photograph: everyone looks away, except one
-  push(crashT(17, 3) - 0.12, 'zoom'); push(crashT(17, 3), 'sting');
-  // 19 "but it was smiling"
-  push(crashT(19, 2), 'sting');
-  // 20 dad falls in (the splash comes from the dry run)
-  push(crashT(20, 2), 'hit', { g: 0.6 });
-  // 21 that night: a whoosh out of the office
-  push(sub(21, 1) - 0.2, 'whoosh', { g: 0.45 });
-  // 22 the bridge creaks; "don't let them ring the bell"
-  push(at(22, 0.02), 'creak', { g: 0.45 }); push(crashT(22, 3), 'sting');
-  // 23 every bell in town; his head snaps up; midnight
-  push(at(23, 0), 'swish', { g: 0.6 }); { const tb = subTag(23, 'bell') ?? at(23, 0); push(tb, 'bells', { dur: +(L(24).start - tb + 0.25).toFixed(3) }); }
-  push(crashT(23, 3) - 0.12, 'zoom'); push(crashT(23, 3), 'boom');
-  // ---- placeholder voice from here: fractions of the line ----
-  // 24 the town walks down to the lake (crowd feet), the mayor raises his arms, the cheer
-  push(at(24, 0), 'whoosh', { g: 0.4 }); push(at(24, 0), 'shuffle', { dur: +(at(24, 0.62) - at(24, 0)).toFixed(3) });
-  push(at(24, 0.8), 'cheer');
-  // 25 the water heaves; hands over the edge (splashes from the dry run); the crowd gasps
-  push(at(25, 0.05), 'rumble'); push(at(25, 0.45), 'gasp');
-  // 26 black eyes
-  push(crashT(26, 1) - 0.12, 'zoom'); push(crashT(26, 1), 'sting');
-  // 27 his reflection talks with dad's voice
-  push(at(27, 0.47), 'whisper'); push(crashT(27, 3) - 0.12, 'zoom'); push(crashT(27, 3), 'sting');
-  // 28 he slams the door and locks it; the mirror drips
-  push(at(28, 0.16), 'door_close'); push(at(28, 0.18), 'lock'); push(at(28, 0.21), 'drip');
-  // 30 he fades
-  push(at(30, 0.6), 'swell');
-  // 31 the door stands open; black eyes
-  push(at(31, 0.01), 'door_open', { g: 0.5 }); push(crashT(31, 1) - 0.12, 'zoom'); push(crashT(31, 1), 'sting'); push(crashT(31, 1), 'boom', { g: 0.7 });
-  // 32 every reflection looks up
-  push(at(32, 0.85), 'sting');
-  // a low drone under the scares (from the first sign of trouble to the end of the beat)
-  [[W(1, 'someone'), L(1).end + 0.3], [W(4, 'something'), L(4).end + 0.4], [W(7, 'heard'), L(8).end + 0.4], [W(10, "didn't"), L(11).end + 0.5],
-   [W(13, 'knocks'), L(16).end + 0.3], [W(17, 'except'), L(17).end], [W(19, 'behind'), L(20).end + 0.4], [W(22, 'then'), L(23).end],
-   [at(25, 0), L(28).end + 0.3], [at(30, 0.4), TOTAL]].forEach(([a, b]) => push(a, 'drone', { dur: +(b - a).toFixed(3) }));
+  push(W(1, 'grabs'), 'hit', { g: 0.6 }); push(W(1, 'one'), 'gasp', { g: 0.5 });
+  push(W(2, 'back'), 'sting');
+  push(W(3, 'comes'), 'rumble'); push(W(3, 'first'), 'gasp');
+  push(W(4, 'whole'), 'whoosh', { g: 0.45 });
+  push(shotStart(5), 'whoosh', { g: 0.35 }); push(W(5, 'dollar'), 'hit', { g: 0.45 });
+  push(shotStart(7) - 0.2, 'whoosh', { g: 0.35 });
+  push(W(10, 'long'), 'hit', { g: 0.35 });
+  push(W(17, 'took'), 'hit', { g: 0.5 });
+  push(W(19, 'untouched'), 'gasp', { g: 0.45 });
+  push(W(20, 'miracle'), 'hit', { g: 0.4 });
+  push(W(22, 'broke'), 'hit', { g: 0.5 });
+  push(W(23, 'run'), 'hit', { g: 0.4 });
+  push(W(27, 'closest'), 'boom', { g: 0.45 });
+  push(W(29, 'ten'), 'hit', { g: 0.45 });
+  push(W(35, 'midnight'), 'boom', { g: 0.6 });
+  push(W(38, 'one'), 'sting', { g: 0.8 });
+  push(W(39, 'empty') + 0.1, 'swell', { g: 0.35 });
+  push(W(40, 'grinned'), 'swell', { g: 0.3 });
+  push(shotStart(41), 'whoosh', { g: 0.3 }); push(shotStart(44), 'whoosh', { g: 0.3 });
+  push(W(44, 'whole'), 'cheer', { g: 0.35 });
+  // a low drone under the dread (the hand coming, the nights at the line, 11:40 -> midnight)
+  [[0, L(3).end + 0.3], [W(25, 'at'), L(27).end + 0.2], [W(34, 'five'), L(39).end + 0.4]].forEach(([a, b]) => push(a, 'drone', { dur: +(b - a).toFixed(3) }));
+  // the count, for the log: the twelve at midnight
+  const mid = ev.filter(e => e.id === 'pole_bell' && e.t >= L(35).start - 0.1 && e.t < L(39).end + 0.5);
+  window.BELL_COUNT = { midnight: mid.length, twelfth: mid[11] ? +(mid[11].t - W(39, 'twelfth')).toFixed(2) : null };
   return ev.sort((a, b) => a.t - b.t);
 }
 boot();

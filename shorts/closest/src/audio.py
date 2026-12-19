@@ -231,10 +231,10 @@ def voice_babble(d, f0, lively):  # one far-off talker: syllables of a buzz thro
         s += rng.uniform(0.25, 1.2) / (1.5 if lively else 1)
     return out
 def murmur(d, kind):
-    lively = kind == 'fest'; nv = 18 if lively else 9
+    lively = kind in ('fest', 'end'); nv = 18 if kind == 'fest' else 14 if kind == 'end' else 9
     x = sum(voice_babble(d, rng.uniform(95, 250), lively) * rng.uniform(0.4, 1.0) for _ in range(nv))
     x = lp(x, 2600) + bp(noise(d), 300, 1500) * 0.02 * np.sqrt(np.mean(x ** 2)) / 0.01
-    return fades(rms_to(x, -31 if lively else -36), 0.25, 0.3)
+    return fades(rms_to(x, -31 if kind == 'fest' else -34 if kind == 'end' else -37), 0.6 if kind == 'end' else 0.25, 0.3)
 def shuffle(d):  # a crowd walking: many feet, out of step
     x = np.zeros(int(d * SR) + SR)
     for s in rng.uniform(0, d, int(d * 11)):
@@ -251,14 +251,109 @@ def bells(d):  # every church in town: far bells out of step with each other
         b = bell([196, 233, 175, 262, 147][i % 5], 4) * (0.5 + 0.3 * rng.random()); j = int(s * SR); x[j:j + len(b)] += b[:len(x) - j]
     return norm(lp(x, 2500), 0.8)
 
+# ---------------- "In this town" (closest) cues ----------------
+POLE = bell(174.6, 4.0, (0.5, 1, 1.19, 1.5, 2.0, 2.51, 2.69, 3.03))     # the pole clock's own bell (F3, a little brighter than the lake tower)
+def pole_bell(last=False):
+    x = POLE * (0.92 + 0.08 * rng.random())
+    c = bp(noise(0.05), 800, 5000) * env(0.05, 0.0003, 0.01); x = x.copy(); x[:len(c)] += c * 0.6        # the clapper's clank on the lip
+    t = t_(len(x) / SR); x += np.sin(2 * np.pi * 87 * t) * np.exp(-t / 0.5) * 0.25                     # the iron crown hums under it
+    if last:  # the twelfth: struck harder, rings longer
+        y = bell(174.6, 6.5, (0.5, 1, 1.19, 1.5, 2.0, 2.51, 2.69, 3.03)); x = fit(x, len(y)) * 0.6 + y * 0.6
+    return norm(x, 0.95)
+def clunk():  # the minute hand jumps: a heavy latch thump, a click, a short iron ring
+    d = 0.6; t = t_(d)
+    x = np.sin(2 * np.pi * 72 * t) * np.exp(-t / 0.07) + bp(noise(d), 200, 2500) * env(d, 0.0005, 0.015) * 0.7
+    x += sum(np.sin(2 * np.pi * f * t + k) * np.exp(-t / (0.12 / (1 + k))) / (2 + k) for k, f in enumerate((910, 1370, 2240)))
+    x[:int(0.03 * SR)] += fit(click(), int(0.03 * SR)) * 0.5
+    return norm(x, 0.85)
+def iron(d=1.0):  # the iron hand bending: a slow stick-slip groan through metal resonances + a ratchet under it
+    d = max(0.35, d); t = t_(d)
+    rate = 9 + 14 * np.sin(np.pi * t / d) ** 2 + 4 * np.sin(2 * np.pi * 0.9 * t)
+    ph = np.cumsum(rate / SR); pulses = np.diff(np.floor(ph), prepend=0) * (0.5 + 0.5 * rng.random(len(t)))
+    res = sum(bp(pulses, f * 0.93, f * 1.07, 2) * a for f, a in ((143, 1.0), (311, 0.8), (523, 0.55), (887, 0.35), (1460, 0.2)))
+    groan = bp(noise(d), 90, 420) * (0.5 + 0.5 * np.sin(2 * np.pi * 2.3 * t) ** 2) * 0.05
+    rat = np.diff(np.floor(np.cumsum(np.full(len(t), 16.0) / SR)), prepend=0); rat = bp(rat, 2500, 6000) * 0.25
+    x = res + groan + rat
+    return norm(x * np.minimum(1, t / 0.06) * np.minimum(1, (d - t) / 0.2), 0.75)
+def clamp():  # the claw shuts: an iron clank, a thump
+    d = 0.9; t = t_(d)
+    x = sum(np.sin(2 * np.pi * f * t + k) * np.exp(-t / (0.35 / (1 + 0.6 * k))) / (1 + 0.5 * k) for k, f in enumerate((412, 1033, 1687, 2459, 3321)))
+    x = x * np.minimum(1, t / 0.001) + np.sin(2 * np.pi * (60 + 50 * np.exp(-t / 0.05)) * t) * np.exp(-t / 0.12) * 1.4
+    x += bp(noise(d), 800, 7000) * env(d, 0.0003, 0.012) * 1.2
+    return norm(x, 0.9)
+def lift():  # someone is snatched up: a big downward-pitched rush that rises away
+    w = pitch(wav('whoosh_1'), 0.75); d = len(w) / SR; t = t_(d)
+    x = w + bp(noise(d), 120, 600) * np.sin(np.pi * np.minimum(1, t / d)) * 0.25
+    return norm(x, 0.8)
+def bark(n=1):  # Biscuit: a medium dog's "rowf" through three formants, a little breath after
+    out = np.zeros(int((0.32 * n + 0.2) * SR))
+    for k in range(n):
+        d = 0.17 + 0.03 * rng.random(); t = t_(d); f0 = (470 - 190 * (t / d) ** 0.7) * (1 + 0.05 * rng.standard_normal())
+        src = 2 * ((np.cumsum(f0 / SR)) % 1) - 1 + rng.standard_normal(len(t)) * 0.35
+        x = bp(src, 500, 800) * 1.0 + bp(src, 1200, 1800) * 0.7 + bp(src, 2500, 3300) * 0.35
+        x *= np.minimum(1, t / 0.012) * np.exp(-np.maximum(0, t - 0.05) / 0.06)
+        j = int(k * 0.32 * SR); out[j:j + len(x)] += x * (1 if k == 0 else 0.8)
+    b = bp(noise(0.15), 700, 2500) * env(0.15, 0.02, 0.05) * 0.08; j = int((0.32 * n - 0.1) * SR); out[j:j + len(b)] += b[:len(out) - j]
+    return norm(out, 0.85)
+def leash():  # webbing snapping taut + the clip ring rattling
+    d = 0.5; t = t_(d)
+    x = bp(noise(d), 900, 6500) * env(d, 0.0004, 0.018) * 1.3 + bp(noise(d), 150, 700) * env(d, 0.001, 0.03) * 0.6
+    ring = sum(np.sin(2 * np.pi * f * t + k) * np.exp(-t / 0.09) / (1 + k) for k, f in enumerate((2870, 4130, 5560)))
+    x += ring * 0.35
+    for s in (0.06, 0.11):  # the ring knocks twice against the clip
+        j = int(s * SR); c = ring[:int(0.08 * SR)] * 0.25; x[j:j + len(c)] += c
+    return norm(x, 0.8)
+def bike():  # Benji's bike going over: a metal clatter, the bell ding of the handlebar, spokes ticking, a thump
+    d = 1.4; x = np.zeros(int(d * SR))
+    for s in (0.0, 0.07, 0.16, 0.3, 0.42):
+        dd = 0.45; t = t_(dd); fs = rng.uniform(600, 3800, 4)
+        r = sum(np.sin(2 * np.pi * f * t) * np.exp(-t / rng.uniform(0.04, 0.15)) for f in fs) / 4 + bp(noise(dd), 1500, 7000) * env(dd, 0.0003, 0.01)
+        j = int(s * SR); x[j:j + len(r)] += r * rng.uniform(0.6, 1.0)
+    t = t_(d); x += np.sin(2 * np.pi * 70 * t) * np.exp(-t / 0.1) * 0.8                                  # frame hits the road
+    for s in np.arange(0.5, 1.3, 0.06 + 0.0):                                                            # the wheel spinning down
+        j = int(s * SR); c = hp(noise(0.006), 3000) * 0.12 * (1.3 - s); x[j:j + len(c)] += c
+    ding = bell(2100, 0.8, (1, 2.4, 3.9)) * 0.15; j = int(0.1 * SR); x[j:j + len(ding)] += ding[:len(x) - j]
+    return norm(x, 0.85)
+def splat():  # the pie, face down
+    d = 0.5; t = t_(d)
+    x = lp(noise(d), 1200) * env(d, 0.002, 0.06) * 1.2 + bp(noise(d), 200, 900) * env(d, 0.001, 0.1)
+    for k in range(5):
+        bt = t_(0.05); f0 = rng.uniform(250, 600); b = np.sin(2 * np.pi * f0 * bt * (1 + 2 * bt)) * np.exp(-bt / 0.02) * 0.2
+        j = int(rng.uniform(0.02, 0.25) * SR); x[j:j + len(b)] += b
+    return norm(x, 0.8)
+def alarm():  # bedside alarm: two pairs of square beeps
+    x = np.zeros(int(1.2 * SR))
+    for s in (0, 0.14, 0.55, 0.69):
+        t = t_(0.09); b = np.sign(np.sin(2 * np.pi * 2048 * t)) * np.minimum(1, t / 0.003) * np.minimum(1, (0.09 - t) / 0.003); j = int(s * SR); x[j:j + len(b)] += b
+    return norm(lp(x, 6000), 0.5)
+def tick1(tock=False):  # one tick (or the lower tock) of the clock's escapement
+    d = 0.06; t = t_(d)
+    x = bp(noise(d), 1700 if tock else 2500, 7000) * env(d, 0.0003, 0.004) + np.sin(2 * np.pi * (900 if tock else 1300) * t) * np.exp(-t / 0.008) * 0.4
+    return norm(x, 0.7)
+def stampede(d):  # the whole town running: a carpet of running feet on the road, out of step
+    x = np.zeros(int(d * SR) + SR)
+    for s in rng.uniform(0, d, int(d * 26)):
+        c = step('stone', rng.uniform(0.15, 0.45), True); j = int(s * SR); x[j:j + len(c)] += c[:len(x) - j]
+    x = lp(x[:int(d * SR)], 4500) + lp(noise(d), 250) * 0.03
+    return fades(rms_to(x, -27), 0.25, 0.4)
+def kids(d):  # kids in the race: high voices, shouts and laughs
+    x = sum(voice_babble(d, rng.uniform(260, 420), True) * rng.uniform(0.5, 1.0) for _ in range(5))
+    for s in np.arange(rng.uniform(0.1, 0.4), d - 0.4, rng.uniform(0.45, 0.8)):  # a "wheee" / a shout glide now and then
+        dd = rng.uniform(0.25, 0.45); t = t_(dd); f = rng.uniform(380, 560) * (1 + 0.35 * np.sin(np.pi * t / dd))
+        v = 2 * ((np.cumsum(f / SR)) % 1) - 1; v = (bp(v, 700, 1100) + bp(v, 1900, 2800) * 0.5) * np.sin(np.pi * t / dd) * 0.3
+        j = int(s * SR); x[j:j + len(v)] += v[:len(x) - j]
+    return fades(rms_to(lp(x, 4000), -33), 0.15, 0.3)
+
 # ---------------- place the cues ----------------
 # GAIN: level of each cue (x the event's own 'g'); BED: cues on the ducked bus
 GAIN = {'bell': 0.42, 'bells': 0.25, 'handbell_hit': 0.22, 'curtain': 0.5, 'lock': 0.5, 'knock': 1.0, 'knock_in': 1.0, 'knock_glass': 0.9,
         'sting': 0.4, 'boom': 0.5, 'hit': 0.5, 'zoom': 0.35, 'whoosh': 0.45, 'swish': 0.45, 'whisper': 0.6, 'splash': 0.6, 'splash_s': 0.25,
         'cheer': 0.55, 'gasp': 0.4, 'rumble': 0.55, 'drip': 0.6, 'drone': 0.45, 'creak': 0.35, 'gate': 0.4, 'door_open': 0.45, 'door_close': 0.6,
         'chime': 0.4, 'tick': 0.7, 'swell': 0.4, 'step': 0.4,
-        'amb': 1.0, 'lap': 1.0, 'fire': 1.0, 'murmur': 1.0, 'shuffle': 0.5}
-BED = {'amb', 'lap', 'fire', 'murmur', 'shuffle', 'drone', 'bells', 'tick'}
+        'amb': 1.0, 'lap': 1.0, 'fire': 1.0, 'murmur': 1.0, 'shuffle': 0.5,
+        'pole_bell': 0.4, 'clunk': 0.5, 'iron': 0.42, 'clamp': 0.55, 'lift': 0.5, 'bark': 0.5, 'leash': 0.45, 'bike': 0.6, 'splat': 0.5,
+        'alarm': 0.3, 'bodyfall': 0.6, 'tick1': 0.22, 'stampede': 1.0, 'kids': 1.0}
+BED = {'amb', 'lap', 'fire', 'murmur', 'shuffle', 'drone', 'bells', 'tick', 'stampede', 'kids'}
 ONE = {'curtain': lambda e: norm(wav('cloth_0'), 0.6), 'lock': lambda e: LOCK, 'knock': lambda e: knock(), 'knock_in': lambda e: knock_in(),
        'knock_glass': lambda e: knock_glass(), 'sting': lambda e: STING, 'boom': lambda e: BOOM, 'hit': lambda e: HIT, 'zoom': lambda e: ZOOM,
        'whoosh': lambda e: norm(wav('whoosh_1'), 0.6), 'swish': lambda e: swish(), 'whisper': lambda e: whisper(), 'splash': lambda e: splash(),
@@ -267,7 +362,11 @@ ONE = {'curtain': lambda e: norm(wav('cloth_0'), 0.6), 'lock': lambda e: LOCK, '
        'chime': lambda e: chime(), 'swell': lambda e: swell(),
        'bell': lambda e: tower_hit(1, e.get('muffled'), 0), 'handbell_hit': lambda e: handbell_hit(1), 'step': lambda e: step(e['s'], 1, e.get('run')),
        'amb': lambda e: amb(e['kind'], e['dur']), 'lap': lambda e: lap(e['dur']), 'fire': lambda e: fire(e['dur']), 'murmur': lambda e: murmur(e['dur'], e.get('kind')),
-       'shuffle': lambda e: shuffle(e['dur']), 'drone': lambda e: drone(e['dur']), 'bells': lambda e: bells(e['dur']), 'tick': lambda e: tick(e['dur'])}
+       'shuffle': lambda e: shuffle(e['dur']), 'drone': lambda e: drone(e['dur']), 'bells': lambda e: bells(e['dur']), 'tick': lambda e: tick(e['dur']),
+       'pole_bell': lambda e: pole_bell(e.get('last')), 'clunk': lambda e: clunk(), 'iron': lambda e: iron(e.get('dur', 1.0)), 'clamp': lambda e: clamp(),
+       'lift': lambda e: lift(), 'bark': lambda e: bark(e.get('n', 1)), 'leash': lambda e: leash(), 'bike': lambda e: bike(), 'splat': lambda e: splat(),
+       'alarm': lambda e: alarm(), 'bodyfall': lambda e: norm(wav('bodyfall_0'), 0.9), 'tick1': lambda e: tick1(e.get('tock')),
+       'stampede': lambda e: stampede(e['dur']), 'kids': lambda e: kids(e['dur'])}
 fx = np.zeros(N); bed = np.zeros(N); miss = set()
 for e in ev['events']:
     i = e['id']
@@ -326,7 +425,7 @@ m = subprocess.run(['ffmpeg', '-v', 'info', '-nostats', '-f', 's16le', '-ar', st
                    input=pcm, capture_output=True, check=True).stderr.decode()
 I_in = float(json.loads(m[m.rindex('{'):m.rindex('}') + 1])['input_i'])
 subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-',
-                '-af', f'volume={-12.9 - I_in:.2f}dB,alimiter=limit=0.83:attack=1:release=80:level=0', '-ar', str(SR), OUT], input=pcm, check=True)
+                '-af', f'volume={-13.5 - I_in:.2f}dB,alimiter=limit=0.8:attack=1:release=80:level=0', '-ar', str(SR), OUT], input=pcm, check=True)
 if os.environ.get('STEMS'):  # debug: write the buses for inspection
     import soundfile as _sf
     for k, x in (('fx', fx), ('bed', bed), ('music', music), ('voice', voice)): _sf.write(f'{os.environ["STEMS"]}/{k}.wav', x[:end].astype(np.float32), SR)
