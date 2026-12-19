@@ -1,4 +1,4 @@
-// "In this town, never be the closest" — three.js animation engine.
+// "In this town" engine (video #4 "The Golden Ticket"): three.js animation engine. Story layer: web/story/*.js (docs/gt_scaffold.md).
 // Every frame is computed statelessly from time t, so rendering is deterministic.
 // Assets come from Blender (assets/*.glb). Timing comes from build/timing.json (narration).
 import * as THREE from 'three';
@@ -236,6 +236,7 @@ function face(kind) {
 
 // ---------- world ----------
 const G = {}; // loaded GLBs
+const PR = {}; // story / engine props by name (steam ...)
 const world = new THREE.Group(); scene.add(world);
 const LAKE = v3(0, 0, -22), LR = 16;
 let water;
@@ -303,8 +304,10 @@ function lampFx(on, focus, indoor, pk = 3.2) {
   for (const L of LAMPS) { if (!L.glass || !LAMP_FX[L.name].inside) continue; const d = L.glass.distanceToSquared(focus); if (d < bd) { bd = d; best = L; } }
   if (best && bd < 100) { prac.position.copy(best.glass); prac.intensity = on ? pk : pk * 0.4; }
 }
-// ground height: the sidewalks are 0.16 kerbs (z 0.55..2.05 and 5.95..7.45)
-const gy = (x, z) => (Math.abs(z - 1.3) < 0.75 || Math.abs(z - 6.7) < 0.75) && x > -80 && x < 60 && (x < -29 || x > -5) ? 0.16 : 0; // no kerb across the square
+// ground height: set by whoever builds the world (the story's common.js, or the demo's legacy town: 0.16 kerbs at z 1.3 / 6.7)
+let GY = (x, z) => 0;
+const gy = (x, z) => GY(x, z);
+const setGround = f => { GY = f; };
 // one hand-typed prop: P('st_trashcan', x, z, ry, s, opts) sits on the ground at (x, z); opts.y overrides the height
 function P(name, x, z, ry = 0, s = 1, o = {}) { return place(name, v3(x, o.y ?? gy(x, z), z), ry, s, o.rc || null, o); }
 // many copies of a small prop as instanced meshes (still hand-placed: every entry is typed in): [x, z, ry, s, y?]
@@ -902,7 +905,7 @@ function quoteSegs(i) {
   return QSC[i] = out;
 }
 // who speaks in a line (one id, or one per quoted stretch); listeners' heads turn to them, their mouth flaps on the words
-const SPK = { 13: 'mom', 14: 'ben', 28: 'hollow', 36: 'hollow', 37: 'hollow', 38: 'hollow', 39: 'hollow', 40: 'hollow', 45: ['mom', 'hollow'], 46: 'dan', 47: 'hollow', 50: 'dan', 51: 'ben', 52: 'hollow' };
+const SPK = {}; // filled by the story's act modules (web/story/act*.js) or the demo
 function speakers() { // the quoted stretches that are live now (started, not yet faded out), oldest first
   const L = SPK[CUR.i]; if (!L || !TIMING) return []; const Q = quoteSegs(CUR.i), out = [];
   for (let k = 0; k < Q.length; k++) if (curT >= Q[k].s - 0.5 && curT <= Q[k].e + 1.6) out.push({ id: Array.isArray(L) ? L[Math.min(k, L.length - 1)] : L, s: Q[k].s, e: Q[k].e });
@@ -947,8 +950,6 @@ function lifePass() {
       if (to) ch._lk = { to, w };
     }
   }
-  // a door swinging open through the lens (the bell shot, 48) would fill the frame with green for a frame or two: skip it there
-  if (SHG.visible && PR.inDoor && PR.inDoor.rotation.y > 0.05) { _db.setFromObject(PR.inDoor); if (_db.distanceToPoint(camera.position) < 0.2) PR.inDoor.visible = false; }
   // lamps: every street-lamp halo shimmers a little, gas torches flicker more
   for (const o of LAMP_OBJS) { const K = o.userData.k; if (!K || !o.isSprite) continue; const n = o.id * 1.7; o.scale.setScalar(K.halo * (1 + (K.flick ? 0.1 : 0.03) * (Math.sin(T * 13 + n) * 0.6 + Math.sin(T * 31 + n * 2) * 0.4))); }
 }
@@ -1015,9 +1016,6 @@ function walk(id, a, b, u, t, o = {}) { // walk from a to b, facing the way it g
   return S(id, pos, face2(a, b) + PI, { walk: t * (o.speed || 9), dist, amp: o.amp ?? ((o.speed || 9) >= 13 ? 1 : 0.75), t, run: (o.speed || 9) >= 13, ...o });
 }
 
-const RING_AX = 1.25; // the ringing arm's forward angle (rad)
-// keep the hand bell upright in the fist whatever the arm's forward angle `ax` (arm-local studs: the grip is 1.9 down the arm)
-function gripBell(ax = 0) { bellInHand.rotation.set(-ax, 0, 0); bellInHand.position.set(0, -1.9 - 0.45 * Math.cos(ax), 0.45 * Math.sin(ax)); }
 function hash(a, b) { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); }
 const SUBS = {}; // line -> [{ t0, t1 (shot-local seconds), s (spec), tc (crash time) }]
 function lineWordTime(i, word, after) { // absolute time of `word` in line i at/after `after`
@@ -1059,8 +1057,14 @@ const tagIs = (...a) => a.includes(CUR.tag);
 function subT(tag) { const L = SUBS[CUR.i]; if (L) for (const o of L) if (o.s.tag === tag) return o.t0; return 0; }
 const _c0 = v3(0, 0, 0), _c1 = v3(0, 0, 0), _cd = v3(0, 0, 0);
 const _wUp = v3(0, 1, 0);
-// cut-away walls of the shop interior (a film set): spec.cut = ['front', 'ceil', 'left', 'right', 'back'] hides those for the shot
-function cutWalls(list = []) { if (!PR.inWalls) return; for (const k in PR.inWalls) for (const n of PR.inWalls[k]) n.visible = !list.includes(k); }
+// cut-away walls (a film set): sets register named wall meshes in WALLS (key -> [Object3D]); a SUB spec's cut: ['room.front', ...]
+// hides those for the sub-shot, every other registered wall is shown
+const WALLS = {};
+function cutWalls(list = []) { for (const k in WALLS) for (const n of WALLS[k]) n.visible = !list.includes(k); }
+// set frames: a SUB spec's fr: 'K' offsets L / L1 / P / P1 / fg / kid / top by FRAMES.K (registered by the story's common.js)
+const FRAMES = {};
+const frameOf = f => (f && FRAMES[f]) || null;
+let CAM_V2 = !!Q.get('camv2');
 function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
   const o = CUR.sub; cutWalls(o && o.s.cut); let roll = 0, f = fov, zoom = 1, wUpOn = false;
   camera.up.set(0, 1, 0);
@@ -1080,7 +1084,7 @@ function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
     const La = V(s.L), Lb = s.L1 ? V(s.L1) : La.clone();
     _c0.copy(La).lerp(Lb, su);
     if (s.trkW) { _c0.copy(watchPos(s.trkW)); if (s.L) _c0.add(v3(...(s.trkO || [0, 0, 0]))); }
-    if (s.trk) { const ch = s.trk[0] === 'dog' ? { g: dog } : CH[s.trk[0]], of = s.trk[1] || [0, 1.5, 0], w = s.trk[2] ?? 1; _c1.copy(ch.g.position).add(v3(of[0], of[1], of[2])); _c0.lerp(_c1, w); }
+    if (s.trk) { const ch = CH[s.trk[0]], of = s.trk[1] || [0, 1.5, 0], w = s.trk[2] ?? 1; _c1.copy(ch.g.position).add(v3(of[0], of[1], of[2])); _c0.lerp(_c1, w); }
     const k = 1 / (1 + (s.push || 0)); // distance factor at the end of the sub-shot
     if (s.a !== undefined) {
       const a = (s.a + (s.pan || 0) * su) * PI / 180, el = (s.e + (s.de || 0) * su) * PI / 180, r = s.r * lerp(1, k, su);
@@ -1111,529 +1115,15 @@ function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
 // hide extras whose body would sit right on the lens (a big blurred block of colour); the hero stays
 function clearLens(R) {
   const c = camera.position;
-  for (const id in CH) { const g = CH[id].g; if (!g.visible || id === 'hollow' || id === 'dan') continue;
+  for (const id in CH) { const g = CH[id].g; if (!g.visible || id === 'dan' || (CUR.keep && CUR.keep.includes(id))) continue;
     const y = clamp(c.y, g.position.y, g.position.y + 3 * g.scale.y), d = Math.hypot(c.x - g.position.x, c.y - y, c.z - g.position.z);
     if (d < R) { g.visible = false; g.userData.active = false; } }
 }
 
-// =====================================================================================================================
-// "NEVER SELL YOUR LAST YEAR" (video #3): the world (docs/shotlist.md section 1, adapted to the built models).
-// The street of "Closest" without the clock pole: Mr. Hollow's shop (ho_shop) replaces house_b at x -31, Mrs. Ruiz at
-// x -5 (her dirt-pool backyard behind), Daniel and Mom at x 8, Mr. Kaplan at x 23 (empty driveway x 15.6), the baker at
-// x 35, the mailman at x 47. Sets far from town: the shop interior SH, the bedroom BED, Mrs. Ruiz's empty front room RZ.
-// =====================================================================================================================
-const SH = v3(460, 0, 0), BED = v3(300, 0, 0), RZ = v3(380, 0, 0);
-const SL = (x, y, z) => v3(SH.x + x, y, SH.z + z);   // shop-interior local -> world
-const BL = (x, y, z) => v3(BED.x + x, y, BED.z + z);
-// camera grammar v2 for every sub-shot (lib/camera.js). The old story ("Hollow") keeps the legacy camera unless ?camv2=1;
-// the demo and the new story switch it on (DEMO sets CAM_V2 = true at boot). A spec with `mv` always uses v2.
-let CAM_V2 = !!Q.get('camv2');
-const frameOf = f => f === 'S' ? SH : f === 'B' ? BED : f === 'R' ? RZ : null;
-// ---- the shop outside (ho_shop at (-31, 0, 13) turned PI: local x -> world -x, local z -> 13 - z) ----
-const SHOPX = -31, SHOPZ = 13;
-const SW_ = (x, y, z) => v3(SHOPX - x, y, SHOPZ - z);          // shop-exterior local -> world
-const DOOR_X = -33.0, WIN_X = -29.95;                           // door centre / display-window centre (world x)
-const DH = v3(-29.95, 0, 8.95);                                 // Daniel's hiding spot under the window
-const QP = k => k === 0 ? v3(-33.0, 0.35, 8.95) : v3(-33.0 - 0.82 * k, 0, 8.05 + (k % 2) * 0.12); // the queue, west along the front
-// ---- inside (ho_shop_interior: room x -4..4, z -3.5..3.5; counter x -2.4..1.6, z -1.45..-0.55, top 1.15; wall of clocks z -3.44)
-const CUP_AT = SL(0.52, 1.15, -0.5);
-const CTOP = 1.15, LEDGER = SL(-0.55, 1.15, -1.0), HS = SL(0.3, 0.15, -1.72), CS = SL(0.35, 0, -0.3), WR = SL(0.12, 1.36, -0.92);
-const IDOOR = SL(2.25, 0, 3.5), IBELL = SL(2.35, 2.87, 3.2), IWIN = SL(-1.4, 1.9, 3.5);
-const PEEK = SL(-1.25, 0, 4.05);                                 // Daniel outside the window (seen from inside)
-const WALLZ = -3.44;
-const RUIZC = SL(0.0, 2.64, -3.3), HARTC = SL(1.77, 0.98, -3.2), MC_AT = SL(0, 3.56, -3.16), MOSS_HOOK = SL(-1.5, 1.75, -3.12);
-// the paid wait along the window wall (the group grows on screen during the count)
-const GRP = [[-3.3, 1.0], [-2.6, 1.25], [-3.5, 1.9], [-2.8, 2.05], [-2.1, 1.7], [-3.3, 2.75], [-2.5, 2.8], [-1.8, 2.45], [-3.6, 0.35], [-2.9, 0.4], [-1.6, 3.05]].map(([x, z]) => SL(x, 0, z));
-// the line inside, from the customer spot back to the door
-const LQ = [[-0.5, -0.08], [0.15, 0.75], [0.85, 1.45], [1.55, 2.15], [2.2, 2.85], [2.25, 3.9], [2.3, 4.8]].map(([x, z]) => SL(x, 0, z));
-let G_ = {}; // story objects
-const PR = {};
-function buildTown() {
-  // the ground, with a hole where Mrs. Ruiz's dirt pool is (her yard mesh carries its own ground there)
-  const sh = new THREE.Shape([new THREE.Vector2(-230, -210), new THREE.Vector2(330, -210), new THREE.Vector2(330, 210), new THREE.Vector2(-230, 210)]);
-  sh.holes.push(new THREE.Path([new THREE.Vector2(-9.95, -26), new THREE.Vector2(-9.95, -18.05), new THREE.Vector2(-0.05, -18.05), new THREE.Vector2(-0.05, -26)].reverse()));
-  const gt = tex('../textures/grass_col.jpg', 1 / 8.36, 1 / 8.36);
-  const ground = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshStandardMaterial({ map: gt, color: 0x9fbf78, roughness: 1 }));
-  ground.rotation.x = -PI / 2; ground.receiveShadow = true; world.add(ground);
-  water = makeWater(); water.visible = false; // engine kept, story without a lake
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(260, 4), new THREE.MeshStandardMaterial({ map: tex('../textures/asphalt_col.jpg', 65, 1), color: 0x9a9690, roughness: 1 }));
-  road.rotation.x = -PI / 2; road.position.set(50, 0.02, 4); road.receiveShadow = true; world.add(road);
-  for (const z of [1.3, 6.7]) for (const [x0, x1] of [[-80, -29], [-5, 60]]) {
-    const L = x1 - x0, sw = new THREE.Mesh(new THREE.BoxGeometry(L, 0.16, 1.5), new THREE.MeshStandardMaterial({ map: tex('../textures/concrete_col.jpg', L / 2.67, 0.6), color: 0xd8d2c8, roughness: 1 }));
-    sw.position.set((x0 + x1) / 2, 0.08, z); sw.receiveShadow = true; world.add(sw);
-  }
-  const LOUVER = { house_a: [132, 24, 20], house_b: [44, 82, 55], house_c: [93, 117, 93], house_d: [22, 22, 24] };
-  const house = (x, z, v) => {
-    const rc = {}; if (v[2]) rc.Wall = v[2]; if (v[3]) rc.Shutter = v[3]; if (v[4]) rc.DoorPaint = v[4];
-    const o = place(v[0], v3(x, 0, z), PI, 1, rc, { clone: true, shadow: true }); if (v[1]) o.scale.x = -1;
-    if (v[3]) {
-      const c = new THREE.Color(v[3]), a = LOUVER[v[0]]; c.convertLinearToSRGB();
-      const k = [c.r * 255 / Math.max(a[0], 18), c.g * 255 / Math.max(a[1], 18), c.b * 255 / Math.max(a[2], 18)].map(q => Math.pow(Math.min(q, 6), 2.2));
-      o.traverse(n => { if (n.isMesh && n.material.name === 'Louver') n.material.color.setRGB(k[0], k[1], k[2]); });
-    }
-    return o;
-  };
-  const HV = { [-44]: ['house_c', 1, 0xfff4ea, null, 0x2f4a6a], [-5]: ['house_d', 1, 0xfff2c8, 0x6a5a20, 0xd8a020], 8: ['house_a', 0, null, null, null],
-    23: ['house_c', 0, 0xd8dcd0, 0x3a3a3a, 0x5a2a1a], 35: ['house_b', 1, 0xfff0f0, 0x2a4a6a, 0x6a2a2a], 47: ['house_d', 0, 0xfffaf0, 0x5a2a1a, 0x2a4a3a] };
-  for (const x of [-44, -5, 8, 23, 35, 47]) { const o = house(x, 13, HV[x]); if (x === 8) PR.danHouse = o; if (x === -5) PR.ruizHouse = o; if (x === 23) PR.kapHouse = o; }
-  const BV = [['house_b', 1, 0xe8e2d4], ['house_a', 1, 0xe4ece4, 0x2a4a3a, 0x2a3a5a], ['house_c', 1, 0xfff0e6], ['house_d', 0, 0xfff8f0, 0x6a2a20], ['house_a', 0, 0xfff4f4, 0x1a1a1a, 0x1a2a4a], ['house_b', 0, 0xe0e8f0, 0x3a2a5a]];
-  [-24, -10, 4, 18, 32, 46].forEach((x, i) => house(x, 30, BV[i]));
-  townhall = place('townhall', v3(-17, 0, 15), PI, 1.6, null, { shadow: true });
-  buildShopOutside(); dressSquare2(); dressStreet2(); buildYard(); buildDriveway(); buildParty();
-}
-let townhall;
-// ---------- small clocks built in code (the master clock MC, the window clock outside, the tweed clock): face canvas + 3 hands ----------
-function clockFace(style) {
-  return canvasTex(256, 256, (g, w) => {
-    const c = w / 2; g.fillStyle = style.bg; g.beginPath(); g.arc(c, c, c - 2, 0, 2 * PI); g.fill();
-    g.strokeStyle = style.ink; g.lineWidth = 6; g.beginPath(); g.arc(c, c, c - 14, 0, 2 * PI); g.stroke();
-    g.fillStyle = style.ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${style.big ? 34 : 28}px Cap`;
-    const R = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
-    for (let k = 0; k < 12; k++) { const a = k / 12 * 2 * PI; g.fillText(style.arabic ? String(k || 12) : R[k], c + Math.sin(a) * (c - 44), c - Math.cos(a) * (c - 44)); }
-    for (let k = 0; k < 60; k++) { const a = k / 60 * 2 * PI, l = k % 5 ? 6 : 12; g.lineWidth = k % 5 ? 2 : 4; g.beginPath(); g.moveTo(c + Math.sin(a) * (c - 18), c - Math.cos(a) * (c - 18)); g.lineTo(c + Math.sin(a) * (c - 18 - l), c - Math.cos(a) * (c - 18 - l)); g.stroke(); }
-    if (style.label) { g.font = '900 20px Cap'; g.fillText(style.label, c, c + 52); }
-  });
-}
-function makeClock(r, style, o = {}) {
-  const g = new THREE.Group(), gold = std(0xc89a3a, { metalness: 0.5, roughness: 0.35 });
-  const back = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.08, r * 1.08, r * 0.22, 40), std(style.case || 0x3a2416)); back.rotation.x = PI / 2; back.position.z = -r * 0.11; g.add(back);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, r * 0.07, 8, 40), gold); g.add(rim);
-  const fm = new THREE.MeshStandardMaterial({ map: clockFace(style), roughness: 0.5, emissive: 0xffe6b0, emissiveIntensity: 0.12 }); fm.emissiveMap = fm.map;
-  const face = new THREE.Mesh(new THREE.CircleGeometry(r * 0.98, 40), fm); face.position.z = 0.004; g.add(face);
-  const hand = (L, w, col, z) => { const p = new THREE.Group(); p.position.z = z; const m = new THREE.Mesh(new THREE.BoxGeometry(w, L, 0.012), std(col, { roughness: 0.4 })); m.position.y = L * 0.4; p.add(m); g.add(p); return p; };
-  g.hh = hand(r * 0.55, r * 0.09, 0x1a1410, 0.016); g.mh = hand(r * 0.82, r * 0.06, 0x1a1410, 0.026);
-  if (o.sec) g.sh = hand(r * 0.9, r * 0.025, 0xc02018, 0.036);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.07, 10, 8), gold); cap.position.z = 0.04; g.add(cap);
-  if (o.pend) { // a short pendulum under it (swings in the clock's plane)
-    g.pend = new THREE.Group(); g.pend.position.set(0, -r * 1.05, 0.02); g.add(g.pend);
-    const rod = new THREE.Mesh(new THREE.BoxGeometry(0.02, r * 1.1, 0.01), gold); rod.position.y = -r * 0.55; g.pend.add(rod);
-    const bob = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.22, r * 0.22, 0.02, 20), gold); bob.rotation.x = PI / 2; bob.position.y = -r * 1.1; g.pend.add(bob);
-  }
-  if (o.plate) {
-    const pm = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.3, map: canvasTex(256, 64, (gg, w, h) => { gg.fillStyle = '#c49a48'; gg.fillRect(0, 0, w, h); gg.strokeStyle = '#6e4e1e'; gg.lineWidth = 5; gg.strokeRect(4, 4, w - 8, h - 8); gg.fillStyle = '#38240e'; gg.font = '900 34px Cap'; gg.textAlign = 'center'; gg.fillText(o.plate, w / 2, 45); }) });
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(r * 1.5, r * 0.38), pm); pl.position.set(0, -(o.pend ? r * 2.5 : r * 1.32), 0.01); g.add(pl); g.plate = pl;
-  }
-  g.traverse(n => { if (n.isMesh) n.castShadow = true; });
-  return g;
-}
-function setTime(clk, h, m, s = 0) { // h, m may be fractional (the overshoot of a minute jump)
-  clk.hh.rotation.z = -2 * PI * ((h % 12) + m / 60) / 12; clk.mh.rotation.z = -2 * PI * m / 60;
-  if (clk.sh) { const f = s - Math.floor(s); clk.sh.rotation.z = -2 * PI * (f > 0 ? Math.floor(s) - 1 + spr(f, 9, 0.3) : s) / 60; } // each second snaps in with an overshoot
-}
-// ---------- Mr. Hollow's shop, outside ----------
-function buildShopOutside() {
-  const ob = place('ho_shop', v3(SHOPX, 0, SHOPZ), PI, 1, null, { clone: true, shadow: true }); PR.shopOut = ob;
-  PR.extDoor = ob.getObjectByName('Door'); PR.extBell = ob.getObjectByName('DoorBell');
-  ob.traverse(n => { if (n.isMesh && n.material.name === 'LampGlass') PR.lanternMat = n.material;
-    if (n.isMesh && n.material.name === 'Window') { const i = windowMats.indexOf(n.material); if (i >= 0) windowMats.splice(i, 1); n.material = PR.shopWin || n.material.clone(); n.material.emissive.set(0xffa040); PR.shopWin = n.material; } });
-  // the window clock in the display (the shop's hours read through the glass from the street)
-  PR.winClock = makeClock(0.26, { bg: '#f4ead2', ink: '#2a1a10', case: 0x5a2a18 }); PR.winClock.position.copy(SW_(-0.3, 2.35, 3.2)); PR.winClock.rotation.y = PI; world.add(PR.winClock);
-  // the OPEN / CLOSED card hanging inside the door glass (2-sided: flips round)
-  const card = (txt, col) => new THREE.MeshStandardMaterial({ roughness: 0.8, map: canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#f2ead6'; g.fillRect(0, 0, w, h); g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(6, 6, w - 12, h - 12); g.fillStyle = col; g.font = '900 64px Cap'; g.textAlign = 'center'; g.fillText(txt, w / 2, 88); }), emissive: 0xffffff, emissiveIntensity: 0.15 });
-  PR.sign = new THREE.Group(); PR.sign.position.copy(SW_(2.0, 2.15, 3.32)); PR.sign.rotation.y = PI; world.add(PR.sign);
-  const cf = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.25), card('OPEN', '#1a7a2a')); cf.position.z = 0.003; PR.sign.add(cf);
-  const cb = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.25), card('CLOSED', '#b0201a')); cb.rotation.y = PI; cb.position.z = -0.003; PR.sign.add(cb);
-  // the lantern's light pool + halo (switched with the shop hours, not with the night look)
-  const haloM = new THREE.SpriteMaterial({ map: glowTex([[0, 'rgba(255,240,200,1)'], [0.12, 'rgba(255,200,120,0.75)'], [0.4, 'rgba(255,150,60,0.22)'], [1, 'rgba(255,120,40,0)']]), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
-  PR.lanternHalo = new THREE.Sprite(haloM); PR.lanternHalo.scale.setScalar(1.6); PR.lanternHalo.position.copy(SW_(-3.05, 3.05, 4.2)); world.add(PR.lanternHalo);
-  // nothing else of the $1 era: the front yard is clear cobbles up to the queue
-  const cob = new THREE.MeshStandardMaterial({ map: tex('../textures/cobble_col.jpg', 4, 0.8), roughness: 0.95, color: 0xc8c0b4, polygonOffset: true, polygonOffsetFactor: -1 });
-  const yard = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.95), cob); yard.rotation.x = -PI / 2; yard.position.set(-36.4, 0.025, 8.4); yard.receiveShadow = true; world.add(yard);
-}
-// ---------- Mr. Hollow's shop, inside: the room, THE WALL OF CLOCKS, the master clock, the ledger, the bell ----------
-const CW = { min: [], hr: [], pend: [] };
-function buildShopInside() {
-  SHG = new THREE.Group(); world.add(SHG);
-  const ob = place('ho_shop_interior', SH.clone(), 0, 1, null, { clone: true, shadow: true, parent: SHG }); PR.shopIn = ob;
-  ['Floor', 'Ceiling', 'WallBack', 'WallLeft', 'WallRight', 'WallFront'].forEach(n => PR['sh' + n] = ob.getObjectByName(n));
-  PR.inWalls = { ceil: [], front: [], left: [], right: [], back: [] };
-  ob.traverse(n => { if (!n.isMesh) return; const k = n.name === 'Ceiling' ? 'ceil' : /^Cube014/.test(n.name) ? 'front' : /^Cube006/.test(n.name) ? 'left' : /^Cube010/.test(n.name) ? 'right' : n.name === 'WallBack' ? 'back' : null; if (k) PR.inWalls[k].push(n); });
-  PR.inDoor = ob.getObjectByName('Door'); PR.inBell = ob.getObjectByName('DoorBell');
-  ob.traverse(n => { if (n.isMesh && n.material.name === 'NightPane') { n.material.transparent = true; n.material.opacity = 0.28; n.material.depthWrite = false; n.material.color.set(0x3a4a70); n.renderOrder = 3; } });
-  const wall = place('ho_clock_wall', SL(0, 0, WALLZ), 0, 1, null, { clone: true, shadow: false, parent: SHG }); PR.wall = wall;
-  wall.traverse(n => {
-    let m;
-    if ((m = /^Hand_(\d+)$/.exec(n.name))) CW.min.push({ o: n, z0: n.rotation.z, i: +m[1] });
-    if ((m = /^HandH_(\d+)$/.exec(n.name))) CW.hr.push({ o: n, z0: n.rotation.z });
-    if ((m = /^Pend_(\d+)$/.exec(n.name))) CW.pend.push({ o: n, i: +m[1] });
-    if (n.isMesh && n.material.name === 'ClockFace') { n.material = n.material.clone(); n.material.emissive = new THREE.Color(0xffe2b0); n.material.emissiveMap = n.material.map; n.material.emissiveIntensity = 0.16; }
-    if (n.isMesh) n.receiveShadow = true;
-  });
-  // the master clock: the only one with a seconds hand, it shows the real time
-  PR.mc = makeClock(0.36, { bg: '#f6ecd4', ink: '#22160c', case: 0x2a160c, big: true }, { sec: true }); PR.mc.position.copy(MC_AT); SHG.add(PR.mc);
-  // E. Moss's tweed clock (line 4: it drops out of the swirl into Hollow's hand, then hangs on the wall)
-  PR.moss = makeClock(0.13, { bg: '#e8dcc0', ink: '#3a2a1a', case: 0x6a5a42, arabic: true }, { pend: true, plate: 'E. MOSS' }); SHG.add(PR.moss);
-  // name plates the camera reads up close: WALTER HART (Benji's grandpa), ROSA RUIZ (over the modelled plate)
-  const plate = (txt, w = 0.3, h = 0.075) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.3, map: canvasTex(320, 80, (g, W2, H2) => { g.fillStyle = '#c49a48'; g.fillRect(0, 0, W2, H2); g.strokeStyle = '#6e4e1e'; g.lineWidth = 5; g.strokeRect(4, 4, W2 - 8, H2 - 8); g.fillStyle = '#38240e'; g.font = '900 40px Cap'; g.textAlign = 'center'; g.fillText(txt, W2 / 2, 56); }) }));
-  PR.plateRuiz = plate('ROSA RUIZ', 0.26, 0.065); PR.plateRuiz.position.copy(RUIZC).add(v3(0, -0.34, 0.255)); SHG.add(PR.plateRuiz);
-  PR.plateHart = plate('WALTER HART', 0.3, 0.07); PR.plateHart.position.copy(HARTC).add(v3(0, -0.36, 0.1)); SHG.add(PR.plateHart);
-  // the ledger (open) on the counter + the closed one, the fountain pen
-  PR.ledger = place('ho_ledger', LEDGER.clone(), 0, 1, null, { clone: true, parent: SHG }); PR.ledgerCover = PR.ledger.getObjectByName('FrontCover');
-  PR.ledger.traverse(n => { if (n.isMesh && n.material.name === 'Page') { n.material = n.material.clone(); PR.pageMat = n.material; } });
-  PR.pen = new THREE.Group(); SHG.add(PR.pen);
-  const pbody = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.2, 10), std(0x101014, { roughness: 0.25 })); pbody.position.y = 0.11; PR.pen.add(pbody);
-  const nib = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.04, 10), std(0xd8b048, { metalness: 0.7, roughness: 0.3 })); nib.rotation.x = PI; nib.position.y = -0.0; PR.pen.add(nib);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 10), std(0xd8b048, { metalness: 0.7, roughness: 0.3 })); band.position.y = 0.04; PR.pen.add(band);
-  PR.pen.traverse(n => { if (n.isMesh) n.castShadow = true; });
-  // a cup of tea by the lamp, steaming all night (life in every H4)
-  PR.cup = new THREE.Group(); PR.cup.position.copy(CUP_AT); SHG.add(PR.cup);
-  { const china = std(0xf2ece0, { roughness: 0.3 }), rimC = std(0xc89a3a, { metalness: 0.6, roughness: 0.3 });
-    const sau = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.085, 0.015, 24), china); sau.position.y = 0.008; PR.cup.add(sau);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.042, 0.075, 20, 1, true), china); body.position.y = 0.052; PR.cup.add(body);
-    const tea = new THREE.Mesh(new THREE.CircleGeometry(0.054, 20), std(0x5a2a10, { roughness: 0.15 })); tea.rotation.x = -PI / 2; tea.position.y = 0.08; PR.cup.add(tea);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.057, 0.004, 6, 24), rimC); rim.rotation.x = PI / 2; rim.position.y = 0.089; PR.cup.add(rim);
-    const hd = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.007, 6, 12, PI * 1.2), china); hd.position.set(0.062, 0.055, 0); hd.rotation.z = -PI * 0.6; PR.cup.add(hd);
-    PR.cup.traverse(n => { if (n.isMesh) n.castShadow = true; }); }
-  // Hollow's riser behind the counter (he looms over everyone)
-  addBox(SHG, [2.6, 0.15, 1.0], [-0.5, 0.075, -2.05], new THREE.MeshStandardMaterial({ map: planks(0x3a2416, 9), roughness: 0.8 }));
-  // the night street outside the window and door: sidewalk, a lamp, the dark houses opposite
-  addBox(SHG, [24, 0.2, 14], [0, -0.1, 10.6], new THREE.MeshStandardMaterial({ map: tex('../textures/cobble_col.jpg', 6, 4), roughness: 0.95, color: 0x8a8478 }));
-  const I = (n, px, pz, ry, sc = 1) => place(n, SL(px, 0, pz), ry, sc, null, { parent: SHG });
-  I('st_lamp_classic', 4.6, 6.4, PI + 0.2); I('st_lamp_classic', -6.2, 7.2, PI); I('st_trashcan', -3.6, 5.6, 0.4); I('st_hedge', 6.8, 9.6, 0.1);
-  for (const [x, z, ry] of [[-6, 17.5, PI], [7, 18.5, PI + 0.05]]) place('house_d', SL(x, 0, z), ry, 1, null, { parent: SHG, clone: true });
-  PR.inLight = new THREE.PointLight(0xa8bcff, 0, 14, 1.3); PR.inLight.position.copy(SL(4.6, 3.4, 6.2)); SHG.add(PR.inLight); // the lamp outside (moon-blue spill)
-}
-const wallSpot = new THREE.SpotLight(0xffc27a, 0, 11, 0.62, 0.75, 1.3); scene.add(wallSpot); scene.add(wallSpot.target); wallSpot.position.copy(SL(0.4, 5.4, 0.8)); wallSpot.target.position.copy(SL(-0.3, 2.9, WALLZ));
-let SHG; // the shop-interior group (hidden when we are elsewhere: frame budget)
-// ---------- wall time: every wall clock's minute hand moves together; MC shows h:m:s ----------
-// m: minutes after 11:00 (fractional while a jump overshoots), s: seconds on MC
-function wallTime(h, m, s = 0) {
-  const dm = (h - 11) * 60 + m;
-  const tk = tick(curT); for (const c of CW.min) c.o.rotation.z = c.z0 - dm / 60 * 2 * PI + tk * (0.8 + 0.4 * ((c.i * 7) % 5) / 4); // every hand ticks with the pendulums
-  for (const c of CW.hr) c.o.rotation.z = c.z0 - dm / 720 * 2 * PI;
-  setTime(PR.mc, h, m, s);
-}
-// pendulums: all in unison (period 1 s), a kick after a jump (k > 0)
-function pendulums(t, kick = 0) {
-  const a = 0.26 * Math.sin(2 * PI * t) * (1 + kick);
-  for (const p of CW.pend) p.o.rotation.z = a * (p.i < 2 ? 0.55 : 1);
-  if (PR.moss.pend) PR.moss.pend.rotation.z = a;
-  PR.moss.mh.rotation.z = -2 * PI * 0.62 + tick(t); PR.moss.hh.rotation.z = -2 * PI * 0.31;
-}
-// a minute jump on a word: m0 until tj, then m0+1 with the overshoot (the clunk)
-const jump = (m0, tj, t) => m0 + (t < tj ? 0 : spr(t - tj, 7, 0.35));
-// ---------- the bell over the door: strikes (local times) kick a swing that decays ----------
-function bellRing(bell, strikes, t, A = 0.55) {
-  let a = 0; for (const s of strikes) { const dt = t - s; if (dt >= -0.05 && dt < 4) a += A * Math.sin(Math.max(0, dt + 0.05) * 2 * PI * 2.2) * Math.exp(-Math.max(0, dt) * 1.6); }
-  bell.rotation.x = a;
-}
-// ---------- the square ----------
-function dressSquare2() {
-  const cob = new THREE.MeshStandardMaterial({ map: tex('../textures/cobble_col.jpg', 24 / 2.5, 13.6 / 2.5), roughness: 0.95, color: 0xd8cfc0, polygonOffset: true, polygonOffsetFactor: -1 });
-  const sq = new THREE.Mesh(new THREE.PlaneGeometry(24, 13.6), cob); sq.rotation.x = -PI / 2; sq.position.set(-17, 0.03, 2.8); sq.receiveShadow = true; world.add(sq);
-  const sq2 = new THREE.Mesh(new THREE.PlaneGeometry(13, 3.2), new THREE.MeshStandardMaterial({ map: tex('../textures/cobble_col.jpg', 13 / 2.5, 3.2 / 2.5), roughness: 0.95, color: 0xd8cfc0, polygonOffset: true, polygonOffsetFactor: -1 }));
-  sq2.rotation.x = -PI / 2; sq2.position.set(-17.6, 0.032, 10.6); sq2.receiveShadow = true; world.add(sq2);
-  const edge = std(0x8a8680, { roughness: 1 });
-  for (const x of [-29.1, -4.9]) addBox(world, [0.25, 0.04, 13.6], [x, 0.02, 2.8], edge);
-  for (const [x, z, ry] of [[-28.2, -3.2, 0.4], [-5.8, -3.2, -0.4], [-28.2, 8.8, 2.7], [-5.8, 8.8, -2.7]]) P('st_lamp_classic', x, z, ry);
-  P('st_bench_park', -22.6, -2.6, 0.5); P('st_bench_park', -11.4, -2.6, -0.5); P('st_bench_park', -21.6, 8.6, PI - 0.3); P('st_bench_park', -12.3, 9.15, PI + 0.4);
-  P('st_planter', -25.4, -3.4, 0.03, 0.85); P('st_planter', -8.6, -3.5, -0.05, 0.85); P('st_flowerbed', -20.9, 9.9, 0, 0.8); P('st_flowerbed', -13.3, 10.0, 0.08, 0.75);
-  P('st_postbox', -7.4, 8.4, -0.2); P('st_trashcan', -9.0, -3.1, 0.3);
-  const nb = new THREE.Group(); nb.position.set(-25.6, 0, 8.6); nb.rotation.y = 0.4 + PI; world.add(nb); // notice board: the town's rules
-  addBox(nb, [0.12, 2.3, 0.12], [-0.85, 1.15, -0.05], std(0x5a3d22)); addBox(nb, [0.12, 2.3, 0.12], [0.85, 1.15, -0.05], std(0x5a3d22));
-  place('in_corkboard', v3(0, 1.55, 0), 0, 1, null, { parent: nb });
-  const note = (l, col, x, y, rz) => addBox(nb, [0.5, 0.36, 0.01], [x, y, 0.1], new THREE.MeshStandardMaterial({ roughness: 0.9, map: canvasTex(240, 170, (g, w, h) => {
-    g.fillStyle = '#f4eedf'; g.fillRect(0, 0, w, h); g.fillStyle = col; g.textAlign = 'center'; g.font = '900 34px Cap'; l.forEach((s, i) => g.fillText(s, w / 2, 48 + i * 44)); }) }), [0, 0, rz]);
-  note(['SHOP HOURS', '11 - 12'], '#1a3a6a', -0.45, 1.95, -0.04); note(['ONE', 'A NIGHT'], '#8a1a1a', 0.42, 1.9, 0.05); note(['LOST CAT', '2 YEARS REWARD'], '#1a1a1a', 0, 1.35, 0.02);
-  PR.pigeons = new THREE.Group(); world.add(PR.pigeons);
-  const pg = std(0x8a8c94), pk = std(0xe0a040);
-  for (const [x, z, ry] of [[-14.2, 7.6, 0.4], [-19.9, 7.2, 2.2], [-15.6, -1.95, -0.8], [-20.6, -1.1, 1.1], [-12.9, 0.8, 3.0], [-22.2, 4.9, 2.0]]) {
-    const b = new THREE.Group(); b.position.set(x, 0.03, z); b.rotation.y = ry; PR.pigeons.add(b);
-    addBox(b, [0.14, 0.13, 0.26], [0, 0.12, 0], pg); addBox(b, [0.1, 0.1, 0.1], [0, 0.23, 0.12], pg); addBox(b, [0.03, 0.03, 0.06], [0, 0.22, 0.2], pk); addBox(b, [0.12, 0.03, 0.12], [0, 0.12, -0.17], std(0x6a6c74), [0.3, 0, 0]);
-  }
-}
-// ---------- the street: lamps, fences, front gardens; a tree screen on the south side ----------
-function dressStreet2() {
-  for (const [x, z, ry, rz] of [[-38.5, 1.0, 0.1, 0], [1.2, 1.0, -0.08, 0], [12.8, 1.0, 0.04, 0], [25.0, 1.0, 0.3, 0.07], [37.6, 1.0, -0.15, 0], [-0.7, 6.9, PI - 0.1, 0], [29.0, 6.9, PI + 0.2, 0], [49.5, 6.9, PI, 0], [-36.0, 6.9, PI + 0.1, 0]]) P('st_lamp_classic', x, z, ry, 1, { rz });
-  P('st_stopsign', -2.8, 6.95, PI - 0.08); P('st_hydrant', 19.4, 1.9, 0.6); P('st_hydrant', -33.5, 1.9, 2.1);
-  P('nt_oak', -17.8, 24, 0.4, 1.15); P('nt_pine_tall', 40.5, 20, 0.3, 1.1); P('nt_pine_tall', -38, 21.5, 2.0, 1.1); P('nt_oak2', 14.4, 22.5, 1.1, 0.92); P('nt_birch', 27.4, 19.6, 1.3);
-  // Odell (x -44), Ruiz (-5), Daniel (8), Kaplan (23), the baker (35), the mailman (47)
-  fence(-48.9, 7.62, 0, 0.7); fence(-46.1, 7.62, 0.02, 0.68, { rz: 0.03 }); PR.odellGate = gate(-44, 7.62, 0); P('nt_log', -47.7, 8.7, 0.08, 0.8);
-  fence(-8.1, 7.62, 0, 0.7); PR.ruizGate = gate(-5, 7.62, 0); fence(-1.9, 7.62, 0, 0.7);
-  P('nt_bush_flower', -7.6, 8.6, 1.2, 0.8); P('nt_bush_flower', -2.6, 8.7, 2.2, 0.75); P('st_flowerbed', -3.6, 8.9, 0.02, 0.6);
-  fence(5.95, 7.62, 0, 0.7); fence(3.1, 7.62, 0.01, 0.68); fence(10.05, 7.62, 0, 0.7); fence(12.4, 7.62, 0, 0.4);
-  PR.danGate = gate(8, 7.62, 0);
-  place('m_mailbox', v3(6.4, 0.16, 7.1), PI + 0.06, 0.36); P('st_trashcan', 11.9, 8.75, 0.3); P('st_flowerbed', 4.6, 8.85, 0.04, 0.82);
-  addBox(world, [1.2, 0.02, 0.7], [8, 0.46, 8.75], std(0x7a2424, { roughness: 1 })); // welcome mat
-  fence(18.2, 7.62, 0, 0.4); fence(20.4, 7.62, 0.01, 0.7); PR.kapGate = gate(23, 7.62, 0); fence(25.6, 7.62, -0.01, 0.7);
-  P('st_crates', 38.6, 8.6, 0.2, 0.62); P('st_planter', 32.2, 8.35, 0.1, 0.85, { y: 0.45 }); fence(41.6, 7.62, 0.01, 0.6); PR.bakerGate = gate(35, 7.62, 0);
-  P('st_hedge', 44.0, 8.2, 0); P('nt_bush_flower', 49.9, 8.7, 2.2, 0.7); P('st_trashcan', 50.6, 8.8, -0.4); PR.mailGate = gate(47, 7.62, 0);
-  for (const [x, ry] of [[-2.5, 0.02], [0.3, -0.03], [3.1, 0.01], [5.9, 0.04], [8.7, -0.02], [11.5, 0.03], [14.3, 0], [17.1, -0.04], [19.9, 0.02], [22.7, 0.05], [25.5, -0.01], [28.3, 0.02],
-    [-31.0, 0.03], [-33.8, -0.02], [-36.6, 0.01], [-39.4, 0.04], [-42.2, -0.03], [-45.0, 0.02]]) P('st_hedge', x, -2.2, ry, 1.05);
-  inst('nt_oak', [[-1, -6.5, 0.3, 1.1], [9, -7.5, 1.2, 1.0], [21, -6.2, 2.0, 1.15], [33, -8, 0.6, 1.0], [-34, -7, 2.4, 1.05], [-46, -6.4, 0.9, 1.1], [45, -7.2, 1.7, 1.0]], { shadow: true });
-  inst('nt_oak2', [[4, -9.5, 0.8, 1.0], [15, -10.5, 2.6, 1.05], [27, -9.5, 1.1, 0.95], [-12, -9.5, 0.3, 1.1], [-24, -10, 1.9, 1.0], [-40, -10.5, 2.9, 1.05], [52, -10, 0.2, 1.0]], { shadow: true });
-  inst('nt_pine_tall', [[-6, -12, 0.4, 1.1], [-18, -13, 1.4, 1.2], [-30, -12.5, 2.2, 1.1], [10, -13, 0.9, 1.15], [24, -14, 2.7, 1.1], [38, -12, 1.2, 1.2], [-52, -12, 0.5, 1.1], [58, -13, 2.0, 1.1], [70, 2, 0.4, 1.2], [72, 8, 1.4, 1.1], [-62, 3, 2.2, 1.2]]);
-  inst('nt_grass_tuft', [[-45.4, 8.0, 0.3, 1.2], [-43.1, 9.0, 1.0, 1.3], [2.3, 7.95, 4.4, 0.8], [6.9, 8.0, 0.6, 0.6], [13.2, 8.0, 2.2, 0.8], [27.4, 8.0, 3.7, 0.9], [39.8, 8.1, 1.2, 1.0], [45.6, 8.0, 5.0, 0.8]]);
-  // Kaplan's porch: the rocking chair and the car key on its nail
-  PR.rocker = place('chair', v3(26.0, 0.45, 9.0), PI + 0.3, 1, null, { clone: true });
-  PR.bike = P('st_bicycle', 0, 0, 0, 1); PR.bike.visible = false; // the kids' bikes (lines 5, 14)
-}
-// ---------- Mrs. Ruiz's backyard (ho_dirt_pool behind house x -5): the pool that is a hole of dirt ----------
-function buildYard() {
-  PR.yard = place('ho_dirt_pool', v3(-5, 0, 22), PI, 1, null, { clone: true, shadow: true });
-  // the lounger + lemonade, the diving board on a pivot at the -X end, the clothesline with a swimsuit
-  const wood = std(0xe8e0d0), blue = std(0x2a7ad0);
-  const lo = new THREE.Group(); lo.position.set(-8.6, 0, 19.6); lo.rotation.y = 0.5; world.add(lo); PR.lounger = lo;
-  addBox(lo, [0.7, 0.08, 1.9], [0, 0.38, 0], blue); addBox(lo, [0.7, 0.08, 0.8], [0, 0.62, -0.95], blue, [0.7, 0, 0]);
-  for (const [x, z] of [[-0.3, -0.8], [0.3, -0.8], [-0.3, 0.8], [0.3, 0.8]]) addBox(lo, [0.05, 0.38, 0.05], [x, 0.19, z], wood);
-  PR.board = new THREE.Group(); PR.board.position.set(-7.85, 0.32, 22.4); world.add(PR.board);
-  addBox(world, [0.5, 0.32, 0.7], [-8.1, 0.16, 22.4], std(0xd8d4c8));
-  addBox(PR.board, [1.9, 0.07, 0.5], [0.95, 0.04, 0], std(0x3a8ad8, { roughness: 0.5 }));
-  const line = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 6, 4), std(0xeeeeee)); line.rotation.z = PI / 2; line.position.set(-5, 1.75, 25.3); world.add(line);
-  for (const x of [-8, -2]) addBox(world, [0.06, 1.8, 0.06], [x, 0.9, 25.3], wood);
-  PR.suit = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.55), new THREE.MeshStandardMaterial({ color: 0xff5a8a, side: THREE.DoubleSide, roughness: 0.7 }));
-  PR.suitP = new THREE.Group(); PR.suitP.position.set(-5.4, 1.75, 25.3); PR.suitP.add(PR.suit); PR.suit.position.y = -0.27; world.add(PR.suitP);
-  PR.lemon = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.13, 10), new THREE.MeshStandardMaterial({ color: 0xfff27a, transparent: true, opacity: 0.85 })); world.add(PR.lemon);
-  PR.flam = new THREE.Group(); world.add(PR.flam); PR.flam.position.set(-3.6, -0.95, 22.6); // a second (upright) flamingo float on the dirt floor
-  const pk = std(0xff7aa8, { roughness: 0.35 });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.13, 8, 20), pk); ring.rotation.x = PI / 2; ring.position.y = 0.13; PR.flam.add(ring);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.6, 8), pk); neck.position.set(0, 0.45, -0.32); neck.rotation.x = -0.2; PR.flam.add(neck);
-  const hd = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), pk); hd.position.set(0, 0.77, -0.36); PR.flam.add(hd);
-  const bk = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.12, 8), std(0x222222)); bk.position.set(0, 0.74, -0.47); bk.rotation.x = -PI / 2; PR.flam.add(bk);
-  PR.dust = new THREE.Group(); world.add(PR.dust); const dm = new THREE.SpriteMaterial({ map: glowTex([[0, 'rgba(150,110,70,0.8)'], [0.5, 'rgba(140,100,60,0.35)'], [1, 'rgba(0,0,0,0)']]), transparent: true, depthWrite: false });
-  for (let k = 0; k < 14; k++) { const s = new THREE.Sprite(dm); PR.dust.add(s); }
-}
-function dust(c, t0, t, spread = 1) { // a puff of dirt at c from local time t0
-  const dt = t - t0; PR.dust.visible = dt > 0 && dt < 1.6; if (!PR.dust.visible) return;
-  PR.dust.children.forEach((s, k) => { const a = k / 14 * 2 * PI + hash(k, 3), r = (0.3 + 1.2 * hash(k, 5)) * (1 - Math.exp(-dt * 3)) * spread;
-    s.position.set(c.x + Math.cos(a) * r, c.y + 0.2 + 0.9 * hash(k, 7) * (1 - Math.exp(-dt * 2)), c.z + Math.sin(a) * r); s.scale.setScalar((0.4 + 0.5 * hash(k, 9)) * (0.6 + dt) * spread); s.material.opacity = clamp(1 - dt / 1.6); });
-}
-// ---------- Kaplan's driveway (ho_car_cover): the tarp lies on nothing ----------
-function buildDriveway() {
-  PR.drive = place('ho_car_cover', v3(15.6, 0, 11.3), PI, 1, null, { clone: true, shadow: true });
-  PR.drive.traverse(n => { if (n.isMesh && n.material.name === 'Tarp' && !PR.tarp) PR.tarp = n; });
-  if (PR.tarp) { PR.tarp.material = PR.tarp.material.clone(); PR.tarp0 = { p: PR.tarp.position.clone(), r: PR.tarp.rotation.clone(), s: PR.tarp.scale.clone() }; }
-  // the red-fob car key on a nail by Kaplan's door
-  PR.key = new THREE.Group(); const fob = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.025), std(0xd02020, { roughness: 0.3 })); PR.key.add(fob);
-  const kb = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.07, 0.006), std(0xc8c8d0, { metalness: 0.8, roughness: 0.3 })); kb.position.y = -0.07; PR.key.add(kb); PR.key.scale.setScalar(1.6); world.add(PR.key);
-}
-function tarpPose(o = {}) { // lift: 0..1 corner up, fly: 0..1 billow up and away
-  const T = PR.tarp; if (!T) return; T.position.copy(PR.tarp0.p); T.rotation.copy(PR.tarp0.r); T.scale.copy(PR.tarp0.s);
-  if (o.lift) { T.rotation.x += -0.35 * o.lift; T.position.y += 0.3 * o.lift; }
-  if (o.fly) { const f = o.fly; T.position.y += 3.2 * f * f + 0.6 * f; T.position.x += 1.6 * f; T.rotation.z += 1.4 * f * f; T.rotation.x += 0.5 * Math.sin(f * 7) * f; T.scale.z = T.scale.z * (1 + 1.6 * Math.sin(PI * Math.min(f * 1.4, 1))); }
-}
-// ---------- the street party (ho_party in front of Daniel's house) ----------
-function buildParty() {
-  PR.party = place('ho_party', v3(8, 0, 3.9), PI, 1, null, { clone: true, shadow: true });
-  PR.candles = []; PR.flames = []; PR.balloons = [];
-  PR.party.traverse(n => { if (n.isMesh && n.material && n.material.name === 'Banner') { PR.banner = n; PR.banner0 = n.position.y; } }); // QA: raised for the group photo (L18)
-  PR.party.traverse(n => { let m; if ((m = /^Candle_(\d+)$/.exec(n.name))) PR.candles[+m[1]] = n; if ((m = /^Balloon_(\d+)$/.exec(n.name))) PR.balloons[+m[1]] = { o: n, r: n.rotation.clone() }; if (/^Flame_/.test(n.name)) PR.flames.push(n); });
-  PR.tables = [P('fs_picnic_table', 3.2, 4.2, 0.1), P('fs_picnic_table', 13.4, 3.6, -0.08)];
-  PR.lanterns = place('fs_lantern_string', v3(8, 0, 2.6), 0, 1, null, { clone: true });
-  // the age card hanging under the banner ("9" / "10" / "11")
-  PR.ageCard = {}; for (const n of [9, 10, 11]) {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(0.36, 32), new THREE.MeshStandardMaterial({ roughness: 0.6, map: canvasTex(256, 256, (g, w) => { g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(w / 2, w / 2, w / 2 - 2, 0, 2 * PI); g.fill(); g.strokeStyle = '#e04a2a'; g.lineWidth = 14; g.stroke(); g.fillStyle = '#d0302a'; g.font = '900 150px Cap'; g.textAlign = 'center'; g.fillText(String(n), w / 2, w / 2 + 54); }) }));
-    m.position.set(8, 1.88, 4.72); m.rotation.y = PI; world.add(m); PR.ageCard[n] = m;
-  }
-  // the tripod camera (its flash is the on-screen source of the flash cue)
-  const cam_ = new THREE.Group(); cam_.position.set(11, 0, 0.4); world.add(cam_); PR.tripod = cam_;
-  for (let k = 0; k < 3; k++) { const a = k / 3 * 2 * PI, l = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.4, 6), std(0x222222)); l.position.set(Math.cos(a) * 0.18, 0.66, Math.sin(a) * 0.18); l.rotation.set(Math.sin(a) * 0.15, 0, -Math.cos(a) * 0.15); cam_.add(l); }
-  addBox(cam_, [0.26, 0.17, 0.14], [0, 1.42, 0], std(0x1a1a1e)); const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 14), std(0x0a0a0a)); lens.rotation.x = PI / 2; lens.position.set(0, 1.42, 0.1); cam_.add(lens);
-  PR.flash = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.02), new THREE.MeshBasicMaterial({ color: 0xffffff })); PR.flash.position.set(0.08, 1.54, 0.08); cam_.add(PR.flash);
-}
-// ---------- Mrs. Ruiz's empty front room (20b): bare boards, pale squares where the frames hung ----------
-function buildRuizRoom() {
-  const g = room(RZ, 0xd8c8a0, 0x9a7a52);
-  const pale = std(0xeee2c4, { roughness: 1 });
-  for (const [x, y, w, h] of [[-2.2, 2.6, 0.8, 1.0], [-0.8, 2.9, 0.6, 0.7], [1.4, 2.5, 1.2, 0.9], [3.2, 2.8, 0.5, 0.6]]) addBox(g, [w, h, 0.01], [x, y, -4.44], pale);
-  addBox(g, [1.6, 0.01, 1.0], [0.6, 0.012, -1.2], std(0xb89a6e, { roughness: 1 })); // where the rug was
-  place('in_window_frame', v3(RZ.x + 3.6, 0, RZ.z - 4.45), 0, 1, null, { parent: world });
-  PR.rzLight = new THREE.PointLight(0xffd8a0, 0, 12, 1.2); PR.rzLight.position.set(RZ.x + 3.5, 2.6, RZ.z - 3.6); world.add(PR.rzLight);
-  PR.motes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 240 }, (_, k) => [RZ.x - 2 + hash(k, 1) * 6, 0.4 + hash(k, 2) * 3, RZ.z - 4 + hash(k, 3) * 6][k % 3]), 3)),
-    new THREE.PointsMaterial({ color: 0xfff0c8, size: 0.025, transparent: true, opacity: 0.7 })); world.add(PR.motes);
-}
 
-
-// ---------- the bedroom (far away from the town): bed, nightstand + alarm clock, the window, the calendar, the "12" balloon, three photos ----------
-let alarmMats = {}, photoMats = [], curtainL, curtainR, porchLight;
-function buildBedroom() {
-  const I = (g, n, x, y, z, ry = 0, s = 1, o = {}) => place(n, v3(x, y, z), ry, s, o.rc || null, { parent: g, ...o });
-  const b = room(BED, 0x8fb2d6, 0x9a6b42, 1.5); windowIn(b, 1.5); outsideBackdrop(b, 1.5); PR.bedRoom = b;
-  I(b, 'bed', -3.4, 0, -2.4, 0, 1, { rc: { Blanket: 0x2f6fde } });
-  I(b, 'nightstand', -1.5, 0, -4.02, 0.03); I(b, 'in_lamp_table', -1.82, 1.0, -4.12, 0.4);
-  const clk = addBox(b, [0.3, 0.2, 0.12], [-1.2, 1.1, -3.9], std(0x2a2a2e), [0, -0.35, 0]);
-  for (const s of ['11:28', '11:29', '11:30']) alarmMats[s] = new THREE.MeshBasicMaterial({ map: canvasTex(128, 64, (g) => { g.fillStyle = '#100808'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#ff3a28'; g.font = '700 44px Cap'; g.textAlign = 'center'; g.fillText(s, 64, 48); }) });
-  PR.alarm = addBox(clk, [0.24, 0.13, 0.01], [0, 0, 0.065], alarmMats['11:29']);
-  // three framed photos above the bed: Daniel at 3, 6 and 9, his watch on 1 in every one
-  for (const [k, z] of [[0, -3.0], [1, -2.2], [2, -1.4]]) {
-    const f = I(b, 'frame', -5.42, 2.75, z, PI / 2, 0.26);
-    f.traverse(n => { if (n.isMesh && n.material.name === 'Photo') photoMats[k] = n.material = new THREE.MeshBasicMaterial({ color: 0xffffff }); });
-  }
-  I(b, 'in_toy_box', -4.6, 0, 1.4, PI / 2 + 0.1); I(b, 'in_poster', 5.44, 3.1, -0.6, -PI / 2); I(b, 'in_rug', 0.6, 0, 0.4, 0.12); I(b, 'in_bookshelf_full', -5.12, 0, 3.4, PI / 2);
-  // the calendar: tomorrow circled in red
-  const cal = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.9), new THREE.MeshStandardMaterial({ roughness: 0.9, map: canvasTex(360, 450, (g, w, h) => {
-    g.fillStyle = '#fbf8f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#c0302a'; g.fillRect(0, 0, w, 86); g.fillStyle = '#fff'; g.font = '900 52px Cap'; g.textAlign = 'center'; g.fillText('DECEMBER', w / 2, 64);
-    g.fillStyle = '#333'; g.font = '700 24px Cap';
-    for (let d = 1; d <= 31; d++) { const c = (d + 1) % 7, r = Math.floor((d + 1) / 7); g.fillText(String(d), 30 + c * 50, 132 + r * 60); }
-    const d = 20, c = (d + 1) % 7, r = Math.floor((d + 1) / 7), x = 30 + c * 50, y = 124 + r * 60;
-    g.strokeStyle = '#e0201a'; g.lineWidth = 6; g.beginPath(); g.ellipse(x, y, 28, 26, 0, 0, 2 * PI); g.stroke();
-    g.fillStyle = '#e0201a'; g.font = '900 46px Cap'; g.fillText('DANIEL 12!', w / 2, h - 30); g.font = '900 40px Cap'; g.fillText('\u2665', x + 34, y - 18);
-  }) }));
-  cal.position.copy(BL(-1.7, 2.45, -4.43)); world.add(cal); PR.cal = cal;
-  // the "12" foil balloon tied to the bed post
-  PR.balloon12 = new THREE.Group(); world.add(PR.balloon12);
-  const bm = new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0.6, side: THREE.DoubleSide, transparent: true, alphaTest: 0.5, map: canvasTex(256, 200, (g, w, h) => { g.fillStyle = '#d8b030'; g.font = '900 190px Cap'; g.textAlign = 'center'; g.fillText('12', w / 2, h - 18); g.strokeStyle = '#fff4b0'; g.lineWidth = 5; g.strokeText('12', w / 2, h - 18); }) });
-  const bq = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.48), bm); bq.position.y = 1.0; PR.balloon12.add(bq);
-  const st = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.8, 4), std(0xffffff)); st.position.y = 0.4; PR.balloon12.add(st);
-  PR.balloon12.position.copy(BL(-2.45, 0.95, -1.55));
-  curtainL = I(b, 'curtain', 0.2, 2.5, -4.3, 0, 1, { rc: { Curtain: 0x3f5fa0 } }); curtainR = I(b, 'curtain', 2.8, 2.5, -4.3, PI, 1, { rc: { Curtain: 0x3f5fa0 } });
-  PR.blanket = addBox(world, [1.1, 0.3, 1.3], [BED.x - 3.4, 0.98, -2.3], std(0x2f6fde, { roughness: 0.9 }));
-  porchLight = new THREE.PointLight(0x9ab4ff, 0, 9, 1.2); porchLight.position.set(BED.x + 1.5, 3.4, -5.6); world.add(porchLight);
-  // the far street through the window: the shop's warm window is a tiny lit rectangle at the end
-  PR.farShop = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.35), new THREE.MeshBasicMaterial({ color: 0xffc070, fog: false })); PR.farShop.position.set(BED.x + 3.6, 1.9, -26); world.add(PR.farShop);
-}
-function curtains(open) { curtainL.position.x = 0.4 - open * 1.1; curtainR.position.x = 2.6 + open * 1.1; }
-// ---------- the ledger: spreads drawn on its 'Page' material (one UV spread: left page | right page) ----------
-const NAMES11 = ['MOM', 'KAPLAN', 'RUIZ', 'BAKER', 'MAILMAN', 'ODELL', 'VOSS', 'MARSH', 'LIN', 'COLE', 'BIRD'];
-const NAMES12 = ['MOM', 'KAPLAN', 'BAKER', 'MAILMAN', 'ODELL', 'VOSS', 'MARSH', 'LIN', 'COLE', 'BIRD', 'KHAN', 'RUIZ'];
-const BOOK = {};
-// kind: 'yA_B' = year A on the left page, year B on the right; 'y12_n' = year 11 | year 12 with n lines ticked;
-// 'y12b' = BENJI written over RUIZ; 'y13' = year 12 (paid) | year 13 (empty). 'cover' shows only the gilt name.
-function spread(kind) {
-  if (BOOK[kind]) return BOOK[kind];
-  const t = canvasTex(1024, 720, (g, w, h) => {
-    g.fillStyle = '#efe4c8'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.14)'; g.fillRect(w / 2 - 8, 0, 16, h);
-    g.strokeStyle = 'rgba(120,90,60,0.3)'; g.lineWidth = 2; for (let y = 150; y < h - 20; y += 44) { g.beginPath(); g.moveTo(40, y); g.lineTo(w / 2 - 30, y); g.moveTo(w / 2 + 30, y); g.lineTo(w - 40, y); g.stroke(); }
-    const ink = '#2a1a10', red = '#9a1a14';
-    const T = (s, x, y, sz, col = ink, f = 'Cap', wt = 900) => { g.fillStyle = col; g.font = `${wt} ${sz}px ${f}`; g.fillText(s, x, y); };
-    const page = (x0, yr, names, o = {}) => { // one page: heading, the price, the names (numbered, a watch doodle "-1" each)
-      g.textAlign = 'left';
-      T(`YEAR ${yr}`, x0, 66, 50, red); T(`${yr} YEAR${yr > 1 ? 'S' : ''}`, x0 + (yr > 9 ? 236 : 210), 66, 34, ink);
-      g.fillStyle = red; g.fillRect(x0, 82, 420, 4);
-      const n = o.lines ?? names.length, sz = n > 11 ? 30 : n > 8 ? 34 : 40, dy = n > 11 ? 40 : n > 8 ? 44 : 52;
-      for (let k = 0; k < n; k++) {
-        const y = 140 + k * dy; T(String(k + 1) + '.', x0, y, sz * 0.9, red, 'Cap', 800);
-        const nm = names[k]; if (!nm) continue;
-        const shaky = nm === 'RUIZ' && !o.strike;
-        g.save(); if (shaky) { g.translate(x0 + 70, y); g.rotate(-0.04); g.translate(-(x0 + 70), -y); }
-        T(nm, x0 + 70, y, sz, ink, 'Fred', 700); g.restore();
-        if (o.ticks !== undefined ? k < o.ticks : !o.empty) { g.strokeStyle = '#2a6a2a'; g.lineWidth = 6; g.beginPath(); g.moveTo(x0 + 330, y - 12); g.lineTo(x0 + 345, y); g.lineTo(x0 + 372, y - 30); g.stroke(); }
-        g.fillStyle = 'rgba(42,26,16,0.75)'; g.font = `700 ${sz * 0.6}px Cap`; g.fillText('-1', x0 + 390, y);
-        if (o.strike && nm === 'RUIZ' && k === 11) { g.strokeStyle = red; g.lineWidth = 7; g.beginPath(); g.moveTo(x0 + 60, y - 10); g.lineTo(x0 + 230, y - 14); g.stroke();
-          if (o.benji) { g.save(); g.translate(x0 + 150, y - 26); g.rotate(-0.06); T('BENJI', -60, 0, 40, '#1a2a6a', 'Fred', 700); g.restore(); } }
-      }
-    };
-    const L = 50, R = w / 2 + 44;
-    let m;
-    if ((m = /^y(\d+)_(\d+)$/.exec(kind)) && kind !== 'y12_' ) {
-      const a = +m[1], b = +m[2];
-      if (a === 11 && b <= 12 && kind.startsWith('y11')) { page(L, 11, NAMES11); page(R, 12, NAMES12, { lines: 12, ticks: b, strike: true }); }
-      else { page(L, a, NAMES11.slice(0, a)); page(R, b, NAMES11.slice(0, b)); }
-    } else if (kind === 'y12b') { page(L, 11, NAMES11); page(R, 12, NAMES12, { lines: 12, ticks: 12, strike: true, benji: true }); }
-    else if (kind === 'y13') { page(L, 12, NAMES12.slice(0, 11).concat(['BENJI'])); page(R, 13, [], { lines: 13, empty: true }); g.strokeStyle = '#9a1a14'; g.lineWidth = 6; g.beginPath(); g.arc(R + 250, 50, 46, 0, 2 * PI); g.stroke(); }
-  });
-  t.flipY = false; return BOOK[kind] = t;
-}
-function showLedger(kind, open = 1) {
-  PR.ledger.visible = true;
-  if (PR.pageMat.map !== spread(kind)) { PR.pageMat.map = spread(kind); PR.pageMat.color.set(0xc4b49a); /* a toned page: the ink stays readable under the lamp */ PR.pageMat.needsUpdate = true; }
-  if (PR.ledgerCover) PR.ledgerCover.rotation.z = -PI * (1 - open);
-}
-// ---------- the cast ----------
-const AVN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45];
-const crowdAv = n => 'av_crowd_' + String(n).padStart(2, '0');
-const KIDS = [9, 31, 17, 24, 1, 7, 33];
-const NAMED = { hollow: 37, kaplan: 15, ruiz: 6, baker: 10, mail: 4, odell: 22, voss: 19, marsh: 16, lin: 27, cole: 13, bird: 25, khan: 2, moss: 44 };
-const PARTY = AVN.filter(n => !Object.values(NAMED).includes(n) && !KIDS.includes(n)); // townsfolk who only come to the party
-// the eleven who pay tonight, in order, with their watch before -> after (docs/shotlist.md 3.1)
-const PAYERS = [['mom', 9], ['kaplan', 4], ['baker', 12], ['mail', 20], ['odell', 7], ['voss', 15], ['marsh', 2], ['lin', 30], ['cole', 11], ['bird', 5], ['khan', 18]];
-const STRAP = { dan: 0x2a62d8, mom: 0xff6aa8, ben: 0xff8a1a, kaplan: 0x6a3a1a, ruiz: 0xd8a020, baker: 0xf0f0f0, mail: 0x2a3a8a, odell: 0x2a9a6a, voss: 0x1a1a1a, marsh: 0x9a3ac2, lin: 0xc02a2a, cole: 0x4a4a4a, bird: 0x3ac2c2, khan: 0x8a6a2a, moss: 0x5a4a32 };
-const WTX = {};
-function WT(txt, red) {
-  const k = txt + (red ? 'r' : ''); if (WTX[k]) return WTX[k];
-  const t = canvasTex(256, 200, (g, w, h) => {
-    g.fillStyle = '#0c1410'; g.fillRect(0, 0, w, h); g.fillStyle = red ? '#ff3a28' : '#fff2d0'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = `900 ${txt.length > 1 ? 140 : 168}px Cap`; g.fillText(txt, w / 2, h / 2 + 8);
-  });
-  t.flipY = false; return WTX[k] = t;
-}
-function hatMesh(kind) { // head-joint studs (the head top is ~1.2 above the neck)
-  const g = new THREE.Group();
-  if (kind === 'baker') { const wm = std(0xf8f6f0, { roughness: 0.8 }); const band = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.6, 0.7, 16), wm); band.position.y = 1.15; g.add(band); const puff = new THREE.Mesh(new THREE.SphereGeometry(0.82, 16, 10), wm); puff.scale.set(1, 0.62, 1); puff.position.y = 1.75; g.add(puff); }
-  if (kind === 'top') { const h = G.ho_tophat.scene.clone(true); h.scale.setScalar(2.2); h.position.y = 1.08; g.add(h); }
-  if (kind === 'cap') { const m = std(0x2a3a8a); const c = new THREE.Mesh(new THREE.SphereGeometry(0.66, 16, 8, 0, 2 * PI, 0, PI / 2), m); c.position.y = 1.05; c.scale.y = 0.55; g.add(c); const br = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.6), m); br.position.set(0, 1.08, -0.6); g.add(br); }
-  if (kind === 'sun') { const m = std(0xffd23a, { roughness: 0.8 }); const br = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.5, 0.06, 28), m); br.position.y = 1.08; g.add(br); const d = new THREE.Mesh(new THREE.SphereGeometry(0.66, 18, 9, 0, 2 * PI, 0, PI / 2), m); d.position.y = 1.08; g.add(d); const rb = new THREE.Mesh(new THREE.CylinderGeometry(0.67, 0.67, 0.16, 20), std(0xff5a7a)); rb.position.y = 1.16; g.add(rb); }
-  if (kind === 'party') { const cols = [0xff4a6a, 0x3a8aff, 0xffd23a, 0x3ac26a, 0xb05ad8]; const c = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.2, 14), std(cols[Math.floor(Math.random() * 0) + (hatMesh.k = ((hatMesh.k || 0) + 1) % 5)])); c.position.set(0.1, 1.65, 0); c.rotation.z = -0.12; g.add(c); const p = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), std(0xffffff)); p.position.set(0.17, 2.27, 0); g.add(p); }
-  if (kind === 'cap_swim') { const c = new THREE.Mesh(new THREE.SphereGeometry(0.68, 16, 8, 0, 2 * PI, 0, PI / 2), std(0xffffff, { roughness: 0.3 })); c.position.y = 0.95; g.add(c); }
-  g.traverse(n => { if (n.isMesh) n.castShadow = true; }); return g;
-}
-function buildCast() {
-  makeChar('dan', { av: 'av2_daniel' });
-  makeChar('ben', { av: 'av2_friend' });
-  makeChar('mom', { av: 'av2_mom' });
-  makeChar('mia', { av: 'av2_sophie' }); // Daniel's little sister (the new story)
-  makeChar('hollow', { av: crowdAv(37), scale: 1.3, face: 'f_c_neutral', bodyCol: 0x34303a, skin: '#e6e0d6', hideHair: true, fmap: { smile: 'f_evil' } });
-  for (const [id, n] of Object.entries(NAMED)) if (id !== 'hollow') makeChar(id, { av: crowdAv(n) });
-  for (const n of KIDS.concat(PARTY)) makeChar('c' + n, { av: crowdAv(n) });
-  for (const ch of allChars) {
-    ch.hairM = []; ch.bodyM = [];
-    ch.g.traverse(n => { if (!n.isMesh) return; const nm = n.material.name || ''; if (/_acc_/.test(nm)) { ch.hairM.push({ m: n.material, c: n.material.color.clone() }); if (ch.o.hideHair) n.visible = false; } if (/_body$/.test(nm)) ch.bodyM.push(n.material); });
-    ch.bodyM.forEach(m => m.color.set(ch.o.bodyCol || 0xffffff));
-    // every townsperson wears a watch on the left wrist (Hollow never does)
-    if (ch.id !== 'hollow') {
-      const w = G.ho_watch.scene.clone(true);
-      w.traverse(n => { if (!n.isMesh) return; n.castShadow = true; n.material = n.material.clone();
-        if (n.material.name === 'WatchStrap') n.material.color.set(STRAP[ch.id] ?? [0x2a2a2a, 0x8a2a2a, 0x2a6a8a, 0x6a6a2a][idHash(ch.id) % 4]);
-        if (n.material.name === 'Screen') { n.material = new THREE.MeshStandardMaterial({ map: WT('1'), emissive: 0xffffff, emissiveMap: WT('1'), emissiveIntensity: 0.7, roughness: 0.25 }); ch.scr = n.material; } });
-      w.scale.setScalar(1 / AV_SCALE); w.position.set(0, -1.5, 0); w.rotation.y = PI; ch.P.ArmL.add(w); ch.watch = w;
-    }
-    ch.hats = {};
-  }
-  const hat = (id, kind) => { const h = hatMesh(kind); CH[id].P.Head.add(h); CH[id].hats[kind] = h; return h; };
-  hat('hollow', 'top'); hat('baker', 'baker'); hat('mail', 'cap'); hat('ruiz', 'sun'); hat('ruiz', 'cap_swim');
-  for (const id of ['dan', 'ben', 'mom', 'kaplan', 'baker', 'mail', 'odell', 'voss', 'marsh', 'lin', 'cole', 'bird', 'khan', 'c9', 'c31', 'c17', 'c24', 'c1', 'c7', 'c33', 'c0', 'c3', 'c5', 'c8', 'c11', 'c12']) if (CH[id]) hat(id, 'party');
-  // Kaplan's cane (right hand), the mailman's bag, Mom's pink slippers
-  const cane = new THREE.Group(), cm = std(0x4a2a14, { roughness: 0.5 });
-  const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.3, 8), cm); sh.position.y = -1.15; cane.add(sh);
-  const hk = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 6, 12, PI), cm); hk.position.set(0.22, 0, 0); cane.add(hk);
-  cane.position.set(0, -1.9, -0.25); CH.kaplan.P.ArmR.add(cane); CH.kaplan.cane = cane;
-  const bag = new THREE.Group(); const bb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.0, 1.3), std(0x7a4a24, { roughness: 0.9 })); bag.add(bb);
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.2, 0.12), std(0x5a3418)); strap.position.set(-0.9, 1.1, 0); strap.rotation.z = -0.62; bag.add(strap);
-  bag.position.set(1.3, -1.2, 0); CH.mail.P.Torso.add(bag); CH.mail.bag = bag;
-  for (const [id, col] of [['mom', 0xffa0c0], ['ben', null]]) {
-    const ch = CH[id]; ch.slip = [];
-    for (const [leg, nm] of [['LegL', 'SlipperL'], ['LegR', 'SlipperR']]) {
-      const src = G.ho_slippers.scene.getObjectByName(nm).clone(true); src.position.set(0, 0, 0);
-      src.traverse(n => { if (n.isMesh) { n.material = n.material.clone(); if (col && n.material.name === 'SlipperFur') n.material.color.set(col); n.castShadow = true; } });
-      const g = new THREE.Group(); g.add(src); g.scale.setScalar(1 / AV_SCALE); g.position.set(0, -2.0, 0.05); g.rotation.y = PI; ch.P[leg].add(g); ch.slip.push(g);
-    }
-  }
-  PR.penHand = null;
-}
-// per-frame reset of the story layer on a character (called from resetChar)
-function resetStory(ch) {
-  if (ch.hairM) ch.hairM.forEach(h => { h.m.color.copy(h.c); if (h.e0 !== undefined) h.m.emissive.copy(h.e0); });
-  if (ch.bodyM) ch.bodyM.forEach(m => m.color.set(ch.o.bodyCol || 0xffffff));
-  if (ch.hats) for (const k in ch.hats) ch.hats[k].visible = (k === 'top' || k === 'baker' || k === 'cap');
-  if (ch.cane) ch.cane.visible = false; if (ch.bag) ch.bag.visible = true; if (ch.slip) ch.slip.forEach(s => s.visible = false);
-  if (ch.watch) ch.watch.visible = !ch.o.noWatch;
-  if (ch.scr) { ch.scr.map = ch.scr.emissiveMap = WT(String(defWatch(ch.id))); ch.scr.emissiveIntensity = 0.7; }
-  ch.g.scale.setScalar(ch.o.scale || 1);
-}
-// story helpers on a character
-const GREY = new THREE.Color(0xe4e2de), DARKH = new THREE.Color(0x3a2414);
-function setAge(id, a, o = {}) { // hair greys toward white with age (a 0..1); a < 0.15 = dark brown (young)
-  const ch = CH[id]; if (!ch.hairM) return;
-  for (const h of ch.hairM) { h.m.color.copy(h.c); if (a < 0.15) h.m.color.lerp(DARKH, 0.8); else h.m.color.lerp(GREY, clamp((a - 0.15) * 1.3));
-    // o.white: a textured (dark) hair cannot be lightened by its colour alone, so add a grey glow (the L18 photos, where the greying must read)
-    if (h.m.emissive) { if (h.e0 === undefined) h.e0 = h.m.emissive.clone(); h.m.emissive.copy(h.e0); if (o.white && a > 0.45) h.m.emissive.copy(GREY).multiplyScalar(0.55 * clamp((a - 0.45) * 2)); } }
-}
-// the number on a watch; flash at local time tf (the digit change)
-function setWatch(id, val, o = {}) {
-  const ch = CH[id]; if (!ch.scr) return; const t = WT(String(val), o.red);
-  if (ch.scr.map !== t) { ch.scr.map = ch.scr.emissiveMap = t; ch.scr.needsUpdate = true; }
-  const dt = o.tf !== undefined ? CUR.lt - o.tf : 9;
-  ch.scr.emissiveIntensity = (o.lit ?? 0.75) + (dt >= 0 && dt < 0.6 ? 2.6 * Math.exp(-dt * 9) : 0);
-  if (ch.watch) { const k = dt >= 0 && dt < 0.4 ? 1 + 0.18 * Math.sin(dt / 0.4 * PI) : 1; ch.watch.scale.setScalar(k / AV_SCALE); }
-}
-// before -> after on a word (the change lands 0.05 s after the tap word)
-function flip(id, a, b, tw, t, o = {}) { const after = t >= tw + 0.05; setWatch(id, after ? b : a, { ...o, tf: tw + 0.05 }); return after; }
-// Daniel's blink: 1 / red 0 at 2 Hz from local time tb
-function blink(t, tb, o = {}) { const on = t >= tb && Math.floor((t - tb) * 4) % 2 === 1; setWatch('dan', on ? '0' : '1', { red: on, lit: on ? 1.6 : 0.85 }); return on; }
-const tint = (id, col) => CH[id].bodyM.forEach(m => m.color.set(col));
-const hat = (id, k, on = true) => { if (CH[id].hats[k]) CH[id].hats[k].visible = on; };
-const party = (...ids) => ids.forEach(id => hat(id, 'party'));
-const slippers = id => CH[id].slip.forEach(s => s.visible = true);
+// =====================================================================================================================
+// generic character helpers (arms, reach, faces over time)
+// =====================================================================================================================
 // ---------- poses on top of the clip layer ----------
 // aim one arm (its -Y) at a world point: written into the joint after the pose (w 0..1, may come from a spring)
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _va = v3(0, 0, 0), _vb = v3(0, 0, 0);
@@ -1655,13 +1145,6 @@ function fitReach(id, side, target, max = 0.6) {
 // world position of a hand (end of the arm) and of the watch face
 function handPos(id, side = 'R') { const ch = CH[id]; ch.g.updateMatrixWorld(true); return ch.P['Arm' + side].localToWorld(v3(0, -1.9, 0)); }
 function watchPos(id) { const ch = CH[id]; ch.g.updateMatrixWorld(true); return ch.watch ? ch.watch.localToWorld(v3(0, 0, 0.37)) : handPos(id, 'L'); }
-// the pen in Hollow's right hand, its nib on `tip` when down (0..1)
-function pen(on = true) { PR.pen.visible = on; if (!on) return; const ch = CH.hollow; ch.g.updateMatrixWorld(true); const p = ch.P.ArmR.localToWorld(v3(0, -2.05, 0)); PR.pen.position.copy(p); PR.pen.quaternion.copy(ch.P.ArmR.getWorldQuaternion(new THREE.Quaternion())); }
-// the tap: Hollow's pen comes down onto a watch on word time tw (0.18 s down, overshoot, 0.25 s up); returns the arm target
-function tapAt(tw, t, target, rest) {
-  const d = t - tw, k = d < -0.22 ? 0 : d < 0 ? ease((d + 0.22) / 0.22) : d < 0.12 ? 1 : 1 - ease(clamp((d - 0.12) / 0.3));
-  return rest.clone().lerp(target, k);
-}
 const sitY = id => -0.6 * CH[id].sc / AV_SCALE;
 const faceTo = (from, to) => face2(from, to) + PI; // heading that makes a character face `to`
 const RY_E = -PI / 2, RY_W = PI / 2, RY_N = PI, RY_S = 0; // facing +X / -X / +Z / -Z
@@ -1670,68 +1153,6 @@ const RY_E = -PI / 2, RY_W = PI / 2, RY_N = PI, RY_S = 0; // facing +X / -X / +Z
 function rx(t, tw, a, b) { return t < tw ? a : t < tw + 0.09 && faceVar(b, 'b') ? b + '#b' : b; }
 function fw(t, f0, list) { let f = f0; for (const [w, ff] of list) if (t >= (typeof w === 'number' ? w : wd(w, 0, 0.5))) f = ff; return f; }
 function camAt(p, l, fov = 45, roll = 0) { camera.up.set(0, 1, 0); camera.position.copy(p); camera.lookAt(l); camera.rotateZ(roll * PI / 180); camera.fov = fov; camera.updateProjectionMatrix(); }
-
-
-// =====================================================================================================================
-// shot helpers for this story
-// =====================================================================================================================
-const DEFW = { dan: 1, mom: 9, kaplan: 4, ben: 61, baker: 12, mail: 20, odell: 7, voss: 15, marsh: 2, lin: 30, cole: 11, bird: 5, khan: 18, ruiz: 3, moss: 1, c9: 64 };
-const defWatch = id => DEFW[id] ?? 12 + (idHash(id) % 55);
-function lantern(on) {
-  if (PR.lanternMat) { PR.lanternMat.emissive.set(0xffb050); PR.lanternMat.emissiveIntensity = on ? 3.2 : 0; }
-  PR.lanternHalo.visible = on;
-}
-function setLook(name, focus) { look(name, focus); lantern(false); }
-// the street at night with the shop open: lantern on, the sign swinging, the window clock showing h:m
-function nightSt(focus, o = {}) {
-  setLook('night', focus); lantern(o.lantern ?? true);
-  if (o.lantern ?? true) { prac.position.copy(SW_(-3.05, 2.6, 4.6)); prac.intensity = 7 * flick(curT); prac.distance = 9; prac.color.set(0xffb060); PR.lanternHalo.scale.setScalar(1.6 * flick(curT, 2)); }
-  signCard(o.closed ? 1 : 0); setTime(PR.winClock, o.h ?? 11, o.m ?? 20, 0); PR.winClock.mh.rotation.z += tick(curT);
-  PR.shopWin.emissiveIntensity = (o.lantern ?? true) ? 0.5 : 0.05; PR.shopWin.color.set(0x2a2018);
-}
-function daySt(focus, o = {}) { setLook(o.look || 'day', focus); signCard(1); setTime(PR.winClock, 2, 40, 0); PR.shopWin.emissiveIntensity = 0; PR.shopWin.color.set(0x8a9aa8); }
-function signCard(closed, sw = 1) { PR.sign.rotation.y = PI + closed * PI + Math.sin(curT * 2.1) * 0.07 * sw; }
-// inside the shop: the green-shaded banker's lamp is the key, a pendant fills, the outside lamp spills blue through the window
-function inShop(h = 11, m = 30, s = 0, o = {}) {
-  look('indoor', SH.clone().add(v3(0, 0, -1))); SHG.visible = true; PR.inLight.intensity = 2.2;
-  prac.position.copy(SL(1.0, 1.72, -0.95)); prac.intensity = (o.lamp ?? 6) * (1 + 0.02 * Math.sin(curT * 23) + 0.012 * Math.sin(curT * 41)); prac.distance = 6; prac.color.set(0xffd890);
-  warm.position.copy(SL(0.2, 2.95, 0.4)); warm.intensity = o.dark ? 6 : (o.warm ?? 10); warm.distance = 12;
-  wallTime(h, m, s); pendulums(curT, o.kick || 0); CUR.noShadow = true; // LOOK: the sun/moon shadow pass is invisible inside the shop (A/B stills identical) and cost up to 0.1 s a frame
-  wallSpot.visible = true; wallSpot.intensity = o.dark ? 10 : 16; // the wall of clocks lit like a museum case: a warm spot, the corners falling off to brown
-  steam(CUP_AT.clone().add(v3(0, 0.1, 0)), curT, { s: 0.75, rate: 0.4, a: 1.2 });
-}
-// a customer at the counter: stands at CS, lays the left wrist on the counter (w 0..1)
-function payer(id, o = {}) {
-  const pos = o.pos || CS, ch = S(id, pos, o.ry ?? 0, { t: o.t ?? CUR.lt, face: o.face, lookAt: o.lookAt ?? WR.clone(), lookW: o.lookW ?? 0.7, act: o.act, calm: true, ...(o.p || {}) });
-  const wr = o.wr || WR.clone().add(v3(pos.x - CS.x, 0, 0));
-  if (o.fit !== false) fitReach(id, 'L', wr);
-  if (o.w) armTo(id, 'L', wr, o.w);
-  return ch;
-}
-// Mr. Hollow behind the counter: leans in; the pen in his right hand comes down on each tap word (taps: local times)
-const HREST = SL(0.05, 1.5, -1.2);
-function hollow(o = {}) {
-  const ch = S('hollow', o.pos || HS, o.ry ?? PI, { t: (o.t ?? CUR.lt) * 0.7, face: o.face || 'f_c_neutral', calm: true, lookAt: o.lookAt ?? WR.clone(), lookW: o.lookW ?? 0.8, act: o.act, ...(o.p || {}) });
-  const ln = o.lean ?? 0.3; if (ln) { ch.P.Torso.rotateX(-ln); ch.P.LegL.rotateX(ln); ch.P.LegR.rotateX(ln); }
-  if (o.pos === undefined || o.palms) { // the signature pose: both palms flat on the counter (the left stays unless told otherwise)
-    if (o.handL !== false) armTo('hollow', 'L', o.handL || HPALM_L.clone().add(v3((o.pos ? o.pos.x - HS.x : 0), 0, 0)), o.handLW ?? 1);
-    armTo('hollow', 'R', HPALM_R, 1);
-  }
-  if (o.tgt) fitReach('hollow', 'R', o.tgt, 0.35);
-  if (o.tgt) {
-    const rest = o.rest || HREST; let best = rest, bk = 0;
-    for (const tw of o.taps || []) { const p = tapAt(tw, CUR.lt, o.tgt, rest), k = p.distanceTo(rest); if (k > bk) { bk = k; best = p; } }
-    armTo('hollow', 'R', best, 1);
-  } else if (o.hand) armTo('hollow', 'R', o.hand, o.handW ?? 1);
-  if (o.pen !== false) pen(true);
-  return ch;
-}
-// the payment beat: watch a -> b on local time tw (pen contact), the payer's hair a step greyer, a shiver
-function pay(id, a, b, tw, age0 = 0.3) {
-  const after = flip(id, a, b, tw, CUR.lt); setAge(id, age0 + (after ? 0.06 : 0));
-  if (after && CUR.lt - tw < 0.3) CH[id].P.Head.rotateX(-0.08 * Math.sin((CUR.lt - tw) / 0.3 * PI));
-  return after;
-}
 // a raised wrist: the left forearm comes up in front of the chest so its owner (and we) read the watch
 function wristUp(id, w = 1, o = {}) {
   if (w <= 0) return; const ch = CH[id]; ch.g.updateMatrixWorld(true);
@@ -1747,1218 +1168,51 @@ function hug(a, b, w = 1) {
 // a step on a word: 0 before tw, 1 after (with a spring) ; and a smooth 0..1 between two times
 const after = (tw, f = 6, z = 0.5) => CUR.lt < tw ? 0 : spr(CUR.lt - tw, f, z);
 const between = (a, b) => ease(seg(CUR.lt, a, b));
-// crowd members by id number
-const cid = n => 'c' + n;
-// ages per birthday (docs 3.2): 0..1, used for hair; payers get +0.06 per tap on top
-const AGE = { mom: 0.25, kaplan: 0.75, baker: 0.45, mail: 0.4, odell: 0.6, voss: 0.55, marsh: 0.9, lin: 0.35, cole: 0.5, bird: 0.7, khan: 0.45, ruiz: 0.8, moss: 0.95, hollow: 0 };
-const ageOf = (id, extra = 0) => (AGE[id] ?? 0.1) + extra;
-function ageAll(extra = 0) { for (const id in AGE) if (CH[id]) setAge(id, ageOf(id, extra)); }
-
-
+// per-frame reset of the story layer on a character (called from resetChar): scale, optional story hook (ch.reset)
+function resetStory(ch) {
+  ch.g.scale.setScalar(ch.o.scale || 1);
+  if (ch.watch) ch.watch.visible = false;
+  if (ch.reset) ch.reset(ch);
+}
+// the demo's cast (web/demo.js): Daniel, Mia, Benji, Mom
+function buildDemoCast() {
+  makeChar('dan', { av: 'av2_daniel' }); makeChar('ben', { av: 'av2_friend' }); makeChar('mom', { av: 'av2_mom' }); makeChar('mia', { av: 'av2_sophie' });
+}
 // =====================================================================================================================
-// SHOTS: one function per narration line (u 0..1, t local seconds); the camera is SUB[line] (cam() reads CUR.sub)
+// SHOTS: one function per narration line (u 0..1, t local seconds); the camera is SUB[line] (cam() reads CUR.sub).
+// The story fills them from web/story/act1.js, act2.js, act3.js (docs/gt_scaffold.md); the demo from web/demo.js.
 // =====================================================================================================================
 const shoot = t => cam(null, null, null, null, 0, 45, 0, t);
 const SHOTS = [];
 const SUB = {};
-// ---- the locked home setups (REFERENCE_STYLE 2.1, re-measured on our sets: the avatars are taller than the doc assumed,
-// so the interior ones use a wider lens and the shop's walls are cut away like a film set where noted). Spread into a use,
-// then add only the move: { ...HM.H4, at: 'said', push: 0.06 }. Never retune the base in a single use.
-const HM = {
-  H1: { L: [-31.0, 3.6, 9.0], a: 180, e: -5, r: 11, fov: 54 },                                   // SHOP exterior, low, lamppost FG
-  H1w: { L: [-29.95, 1.9, 9.6], a: 200, e: -2, r: 3.4, fov: 46 },                                // through the bay window from the street
-  H2: { fr: 'S', P: [-2.2, 0.6, 1.8], L: [-0.3, 3.0, -3.4], roll: [-20, -21], fov: 60 },          // WALL of clocks, worm's-eye dutch
-  H3: { fr: 'S', L: [0, 0, 0], a: 0, e: 0, wn: 1, r: 0.95, wt: -0.4, ws: 0.25, wl: 0.12, fov: 56 }, // WATCH insert (+ trkW per use)
-  H3o: { L: [0, 0, 0], a: 0, e: 0, wn: 1, r: 0.95, wt: -0.4, ws: 0.25, wl: 0.12, fov: 56 },         // the same insert outside the shop
-  H4: { fr: 'S', P: [-1.5, 1.95, 2.7], L: [0.3, 2.5, -1.72], fov: 46 },                           // HOLLOW behind the counter, low
-  H4r: { fr: 'S', P: [2.4, 3.2, -3.1], L: [0.2, 2.1, -0.3], fov: 54 },                            // CUSTOMER over Hollow's shoulder
-  H6: { L: [-37.0, 0, 8.3], a: 180, e: 84, r: 14, up: [-1, 0, 0], fov: 50 },                      // TOP-DOWN on the queue outside
-  H6i: { fr: 'S', P: [0.0, 9.0, -0.6], L: [0.0, 0.0, 0.2], up: [0, 0, -1], fov: 46, cut: ['ceil'] }, // ... and inside (ceiling cut)
-  H7: { fr: 'S', P: [1.9, 1.55, 2.1], L: [2.35, 2.72, 3.25], fov: 36 },                           // the BELL over the door, from below
-  H5: { P: [-32.3, 2.3, 7.35], L: [-36.5, 2.25, 8.1], fov: 56 },                                  // FACES: the queue packed into the lens
-  // QA: the LEDGER page inserts (top-down, text upright, one whole page fills the portrait frame; keep Hollow's hand off the book)
-  LPl: { fr: 'S', P: [-0.84, 2.5, -0.95], L: [-0.84, 1.15, -0.95], up: [0, 0, -1], fov: 40 },      // left page
-  LPr: { fr: 'S', P: [-0.27, 2.5, -0.95], L: [-0.27, 1.15, -0.95], up: [0, 0, -1], fov: 40 },      // right page
-};
-const HFACE = SL(0.3, 3.0, -1.72); // Hollow's face (customers look up at it)
-// a wall of faces (H5): ids packed in depth in front of camera P looking at L, all facing the lens; o.wr raises wrists at it
-const WALLF = [[1.25, -0.62], [2.2, 0.42], [2.55, -0.55], [3.25, 0.02], [3.75, 0.95], [4.0, -0.95], [4.7, 0.45], [5.1, -0.35], [5.6, 1.15], [6.0, -1.1], [6.6, 0.3], [7.0, -0.6], [7.4, 0.9]];
-function wallFaces(P, L, ids, o = {}) {
-  const p = v3(...P), d = v3(...L).sub(p).setY(0).normalize(), side = v3(-d.z, 0, d.x);
-  ids.forEach((id, k) => {
-    if (!CH[id] || !WALLF[k]) return; const [dd, ll] = WALLF[k], pos = p.clone().addScaledVector(d, dd).addScaledVector(side, ll * (1 + dd * 0.08)).setY(o.y ?? 0.16);
-    const ph = idHash(id) % 7 / 7, ch = S(id, pos, o.ry ? o.ry(id, k, pos) : faceTo(pos, p), { t: CUR.lt + (o.tOff || 0) + ph * 3, calm: !o.act, face: (o.face && o.face(id, k)) || 'f_c_neutral', lookAt: 'cam', lookW: o.lookWf ? o.lookWf(id, k) : (o.lookW ?? 0.9), act: o.act ? o.act(id, k) : null });
-    const w = o.wr ? o.wr(id, k) : 0;
-    if (w > 0) { ch.g.updateMatrixWorld(true); armTo(id, 'L', ch.g.localToWorld(v3(-0.1, 1.55 + 0.1 * Math.sin(CUR.lt * 1.7 + k), -0.75)), w); }
-    if (o.each) o.each(id, k, ch);
-  });
-}
-// the signature pose (REFERENCE_STYLE 4.3): torso leant 0.35 over the counter, both palms flat on it; one gesture added on a word
-const HOFF = SL(0.95, 1.3, -1.5); // QA: a hand clear of the ledger inserts
-const HPALM_L = SL(-0.15, 1.22, -1.18), HPALM_R = SL(0.62, 1.22, -1.18), HFINGER = SL(0.55, 3.05, -1.05);
-// ---- 0 In this town, you can sell one year of your life for anything you want.
-SUB[0] = [
-  { tag: 'sign', L: [-31.6, 3.3, 9.45], a: 196, e: -24, r: 4.2, push: 0.13, roll: [0, 2], fov: 50 },
-  { at: 'town', tag: 'wide', L: [-29, 2.5, 8.2], a: 100, e: 16, r: 40, push: 0.12, pan: -4, roll: [0, -2], fov: 44 },
-  { at: 'sell', tag: 'wrist', ...HM.H3, trkW: 'lin', push: 0.03 },
-  { at: 'anything', tag: 'gift', ...HM.H4r, push: 0.3 },
-];
-SHOTS[0] = (u, t) => {
-  if (tagIs('sign', 'wide')) {
-    nightSt(v3(-28, 0, 7)); signCard(0, 2.2);
-    PR.lanternHalo.scale.setScalar(1.6 + 0.12 * Math.sin(t * 17) + 0.08 * Math.sin(t * 29));
-    const ch = walk('lin', v3(-19.5, 0.16, 7.0), v3(-25.5, 0.16, 7.2), between(0, 3.2), t, { speed: 6, face: 'f_c_worried' }); wristUp('lin', 0.85); CH.lin.P.Head.rotateX(-0.3); setWatch('lin', 31);
-    walk('voss', v3(-36.2, 0.16, 7.0), v3(-34.6, 0.16, 7.6), between(0, 2), t, { speed: 5 }); setWatch('voss', 15);
-  } else {
-    inShop(11, 24, 10 + t);
-    const tY = wd('year', 0, 0.4), tA = wd('anything', 0, 0.75), tW = wd('want', 0, 0.9);
-    payer('lin', { w: tagIs('wrist') ? 1 : 1 - between(tA - 0.1, tA + 0.2), face: fw(t, 'f_c_worried', [['life', 'f_c_happy'], ['anything', 'f_c_grin']]), lookAt: tagIs('gift') ? PR.gift.position : WR.clone(),
-      act: tagIs('gift') ? [[tA, 'cheer', { upper: 'T', w: 0.75, hold: 0.55 }]] : null });
-    pay('lin', 31, 30, tY, 0.35);
-    if (tagIs('gift')) { PR.gift.visible = true; const k = between(tA - 0.05, tA + 0.3); PR.giftLid.position.y = 0.17 + 0.25 * k; PR.giftLid.rotation.x = -1.2 * k; red.color.set(0xffc050); red.position.copy(SL(0.3, 1.45, -0.8)); red.intensity = 8 * k; red.distance = 3; }
-    hollow({ tgt: tagIs('wrist') ? watchPos('lin').add(v3(0, 0.09, 0)) : null, taps: [tY], face: tagIs('gift') ? 'f_c_smug' : 'f_c_neutral', lookAt: tagIs('gift') ? CH.lin.g.position.clone().setY(2.4) : watchPos('lin') });
-    for (const [k, id] of [[1, 'odell'], [2, 'bird']]) S(id, LQ[k], faceTo(LQ[k], CS), { t, calm: true, face: 'f_c_worried', lookAt: WR, act: [[0, 'look', { upper: true, s: 0.4 }]] });
-  }
-  shoot(t);
-};
-// ---- 1 Mr. Hollow's shop opens every night at eleven and closes at midnight.
-SUB[1] = [
-  { tag: 'shop', ...HM.H1, push: 0.1, pan: -4, roll: [0, -2] },
-  { at: 'eleven', tag: 'wall', ...HM.H2, push: 0.14 },
-];
-SHOTS[1] = (u, t) => {
-  const tE = wd('eleven', 0, 0.55), tM = wd('midnight', 0, 0.85), tO = wd('opens', 0, 0.3);
-  if (tagIs('shop')) {
-    const on = t >= tO; nightSt(v3(-31, 0, 9), { lantern: on, closed: t < tO + 0.15 });
-    PR.lanternHalo.scale.setScalar(1.6 * Math.min(1, after(tO, 9, 0.4)));
-    PR.sign.rotation.y = PI + PI * (1 - between(tO, tO + 0.35)) + Math.sin(t * 9) * 0.15 * Math.exp(-Math.max(0, t - tO - 0.35) * 3);
-    PR.extDoor.rotation.y = 0.9 * after(tO - 0.1, 5, 0.6);
-    S('hollow', v3(DOOR_X, 0.35, 9.15), 0, { t: t * 0.7, face: 'f_c_neutral', calm: true, lookAt: 'cam', lookW: 0.9 * between(tO, tO + 0.6) });
-    CH.hollow.P.Torso.rotateX(-0.12); armTo('hollow', 'R', v3(DOOR_X + 0.55, 2.0, 9.6), 1 - between(tO, tO + 0.5));
-    S('voss', v3(-36.0, 0.16, 7.6), RY_E, { t, face: 'f_c_worried', act: [[0, 'look', { upper: true, s: 0.5 }]] });
-  } else {
-    inShop(11, jump(-1, tE, t) + 59 * between(tE + 0.2, tM) , 0); // every minute hand sweeps from 11:00 toward 12 on "midnight"
-    pendulums(curT, 0.3);
-    hollow({ face: 'f_c_neutral', lookAt: MC_AT });
-    crowdIn(t, 0, { face: 'f_c_worried', lookAt: MC_AT });
-  }
-  shoot(t);
-};
-// ---- 2 He only buys one year a night from each person.
-SUB[2] = [
-  { tag: 'hol', ...HM.H4, push: 0.06 },
-  { at: 'from', tag: 'faces', ...HM.H5, push: 0.18, roll: [0, -3] },
-];
-SHOTS[2] = (u, t) => {
-  const tO = wd('one', 0, 0.3), tN = wd('night', 0, 0.6);
-  if (tagIs('hol')) {
-    inShop(11, 31, 20 + t);
-    const up = after(tO - 0.12, 6, 0.5) * (1 - between(tN + 0.25, tN + 0.6));
-    hollow({ hand: HFINGER, handW: up, face: t > tO ? 'smile' : 'f_c_neutral', lookAt: 'cam', lookW: 0.7 });
-    payer('voss', { pos: CS.clone().add(v3(1.15, 0, 0.3)), w: 0.6, face: 'f_c_worried', lookAt: HFACE }); setWatch('voss', 15);
-    crowdIn(t, 0, { skip: ['voss', 'mom'], lookAt: HFACE });
-  } else {
-    nightSt(v3(-34, 0, 8), { m: 31 });
-    const tw = [wd('from', 0, 0.62), wd('each', 0, 0.75), wd('person', 0, 0.88)];
-    wallFaces(HM.H5.P, HM.H5.L, QUEUE, { wr: (id, k) => after(tw[Math.min(2, k % 3)] - 0.1, 5, 0.6) * 0.9, face: (id, k) => k % 3 === 0 ? 'blank' : 'f_c_neutral' });
-    for (const id of QUEUE) { setWatch(id, defWatch(id)); setAge(id, ageOf(id, 0.1)); } slippers('mom'); tint('mom', 0xffb6cc); CH.kaplan.cane.visible = true;
-  }
-  shoot(t);
-};
-// ---- 3 Just never sell your last one. (whispered)
-SUB[3] = [
-  { tag: 'pull', ...HM.H3, trkW: 'moss', push: -0.2 },
-  { at: 'last', tag: 'hol', ...HM.H4, push: 0.05 },
-];
-SHOTS[3] = (u, t) => {
-  inShop(11, 36, 30 + t, { lamp: 7 });
-  const tS = wd('sell', 0, 0.45), tL = wd('last', 0, 0.6), tO = wd('one', 0, 0.85);
-  payer('moss', { w: 1, face: 'f_c_worried', lookAt: tagIs('hol') ? HFACE : WR.clone() });
-  CH.moss.P.ArmL.rotateZ(0.03 * Math.sin(t * 31)); setAge('moss', 0.95); setWatch('moss', 1, { lit: 1.1 });
-  CH.moss.P.Torso.rotateX(-0.12); // stooped
-  hollow({ lookAt: tagIs('hol') ? 'cam' : watchPos('moss'), lookW: tagIs('hol') ? between(tL, tO) : 0.8, face: 'f_c_neutral' });
-  if (tagIs('hol')) CH.hollow.P.Head.rotateZ(0.12 * between(tO - 0.1, tO + 0.5));
-  shoot(t);
-};
-// ---- 4 If you do, Mr. Hollow keeps you, and you become a clock on his wall.
-SUB[4] = [
-  { tag: 'tap', ...HM.H4r, push: 0.12 },
-  { at: 'keeps', tag: 'keep', fr: 'S', P: [1.6, 0.9, 0.9], L: [0.35, 2.3, -0.4], push: 0.08, pan: 6, roll: [0, 4], fov: 58 },
-  { at: 'become', tag: 'wall', ...HM.H2, roll: [-22, -23], push: 0.1 },
-];
-SHOTS[4] = (u, t) => {
-  const tD = wd('do', 0, 0.12), tH = wd('hollow', 0, 0.25), tK = wd('keeps', 0, 0.35), tB = wd('become', 0, 0.6), tC = wd('clock', 0, 0.75);
-  inShop(11, 37, 40 + t, { lamp: 7 });
-  setAge('moss', 0.95);
-  if (!tagIs('wall')) {
-    // Hollow's long hand comes down over the old man; he shrinks into it
-    const k = 1 - ease(seg(t, tK + 0.15, tB + 0.1));
-    if (k > 0.02) {
-      payer('moss', { w: 1 - between(tK, tK + 0.3), face: t < tD + 0.05 ? 'f_c_worried' : t < tH + 0.3 ? 'f_c_shock' : 'blank', lookAt: t < tD ? WR : HFACE, lookW: 0.8, fit: k > 0.99 });
-      flip('moss', 1, '0', tD, t, { red: t >= tD + 0.05 });
-      if (t > tD && t < tK) CH.moss.P.Torso.rotateX(0.08 * Math.sin(Math.min(1, (t - tD) / 0.3) * PI)); // a jolt back
-      CH.moss.g.scale.setScalar(k); CH.moss.g.position.y += 0.9 * (1 - k);
-    }
-    const cup = CS.clone().add(v3(0.0, 2.1 - 1.0 * (1 - k), 0.0));
-    hollow({ tgt: tagIs('tap') ? watchPos('moss').add(v3(0, 0.09, 0)) : null, taps: [tD], hand: tagIs('keep') ? cup : HPALM_R, handW: tagIs('keep') ? after(tK - 0.25, 4, 0.7) : 1, lean: 0.4, face: t > tH ? 'smile' : 'f_c_neutral', lookAt: CS.clone().add(v3(0, 1.4, 0)) });
-    if (t > tB) { PR.moss.visible = true; PR.moss.position.copy(handPos('hollow', 'R')).add(v3(0, -0.12, 0)); PR.moss.rotation.set(0, 0, 0); PR.moss.scale.setScalar(Math.min(1, after(tB, 6, 0.5))); }
-    if (k < 1) dust(CS.clone().add(v3(0, 1.4, 0)), tK + 0.2, t, 0.5);
-  } else {
-    // the new clock pops onto the empty hook (E. MOSS), its pendulum starts on "wall"
-    hollow({ face: 'f_c_smug', lookAt: MOSS_HOOK });
-    PR.moss.visible = t > tC - 0.1; PR.moss.position.copy(MOSS_HOOK); const pk = after(tC - 0.1, 7, 0.35); PR.moss.scale.setScalar(Math.max(0.01, pk));
-    crowdIn(t, 0, { face: 'f_c_worried', lookAt: MOSS_HOOK });
-  }
-  shoot(t);
-};
-// ---- 5 You can hear them ticking from the street.
-SUB[5] = [ // LOOK: the ticking wall itself on "ticking" (the glowing bay window alone read as an empty yellow frame), then the street
-  { tag: 'wall', ...HM.H2, roll: [-21, -23], push: 0.1 },
-  { at: 'from', tag: 'win', L: [-29.3, 1.75, 8.4], a: 160, e: -4, r: 6.2, push: 0.1, pan: -4, roll: [0, -2], fov: 46 },
-];
-SHOTS[5] = (u, t) => {
-  if (tagIs('wall')) { inShop(11, 15, 0); pendulums(curT, 0.4); crowdIn(t, 0, { face: 'f_c_worried', lookAt: MC_AT }); shoot(t); return; }
-  nightSt(v3(-30, 0, 8), { m: 15 });
-  const tH = wd('hear', 0, 0.2), tT = wd('ticking', 0, 0.55), tS = wd('street', 0, 0.85);
-  const x = t < tH ? -26.2 - 2.6 * (t / tH) : t < tS ? -28.8 - 0.4 * ease(seg(t, tH, tH + 0.5)) : -29.2 - 9 * Math.pow(t - tS, 1.6);
-  bikeRide('c31', v3(x, 0.16, 7.75), RY_W, t, { pedal: t < tH || t > tS, look: t > tH + 0.1 && t < tS + 0.2 ? 1.1 : 0, face: rx(t, tT, 'f_c_worried', 'f_c_shock') });
-  shoot(t);
-};
-// ---- 6 Everyone here wears a watch that shows how many years they have left.
-SUB[6] = [
-  { tag: 'street', L: [16, 1.6, 7.2], a: -100, e: 6, r: 12, push: 0.1, pan: -6, roll: [0, -2], fov: 46 },
-  { at: 'watch', tag: 'wrist', ...HM.H3o, trkW: 'mail' },
-];
-SHOTS[6] = (u, t) => {
-  daySt(v3(12, 0, 7));
-  if (tagIs('street')) {
-    const tW = wd('watch', 0, 0.5);
-    walk('mail', v3(16.5, 0.16, 6.9), v3(12.5, 0.16, 6.9), between(0, 2.2), t, { speed: 6, face: 'f_c_neutral' });
-    walk('baker', v3(19.5, 0.16, 6.75), v3(17.6, 0.16, 6.75), between(0, 2.2), t, { speed: 5, hold: 1, face: 'f_c_happy' });
-    S('marsh', v3(13.2, 0, 8.4), RY_E + 0.3, { t, face: 'f_c_happy', calm: true, act: [[0, 'hello', { upper: 'T', s: 0.7 }]] }); setAge('marsh', 0.9);
-    walk('c31', v3(20.5, 0.16, 5.6), v3(9.5, 0.16, 5.9), between(0, 1.6), t, { speed: 14, face: 'f_c_grin' }); walk('c17', v3(21.6, 0.16, 5.3), v3(10.5, 0.16, 5.5), between(0.1, 1.8), t, { speed: 14, face: 'f_c_happy' });
-    for (const id of ['mail', 'baker', 'marsh']) { const k = after(tW - 0.35 - (id === 'marsh' ? 0.15 : 0), 5, 0.6); wristUp(id, k); CH[id].P.Head.rotateX(-0.45 * Math.min(1, k)); setWatch(id, defWatch(id)); }
-    PR.bread.visible = true; CH.baker.g.updateMatrixWorld(true); PR.bread.position.copy(CH.baker.g.localToWorld(v3(0, 1.25, -0.55))); PR.bread.rotation.y = CH.baker.g.rotation.y;
-    steam(PR.bread.position.clone().add(v3(0, 0.12, 0)), curT, { s: 1.1, a: 0.8 }); // fresh from the oven
-  } else {
-    const p = v3(13.6, 0.16, 6.9); S('mail', p, RY_W, { t, face: 'f_c_neutral', lookAt: watchPos('mail'), lookW: 0.6 }); wristUp('mail', 1);
-    const tH = wd('how', 0, 0.3); armTo('mail', 'R', watchPos('mail').add(v3(0.02, 0.06, 0.08)), after(tH - 0.2, 7, 0.5) * (1 - between(tH + 0.25, tH + 0.5))); // a finger taps the glass
-    setWatch('mail', 20);
-  }
-  shoot(t);
-};
-// ---- 7 Nobody asks how old you are. They ask how many you've got.
-SUB[7] = [
-  { tag: 'two', L: [-16.0, 2.1, 6.9], a: 180, e: -5, r: 7.0, push: 0.06, fov: 44 },
-  { at: 'they', tag: 'show', L: [-15.6, 2.35, 6.9], a: 165, e: 2, r: 5.6, fov: 44 },
-];
-SHOTS[7] = (u, t) => {
-  daySt(v3(-16, 0, 7));
-  const pV = v3(-16.6, 0, 6.9), pL = v3(-15.4, 0, 6.9);
-  if (tagIs('two')) {
-    S('voss', pV, faceTo(pV, pV.clone().add(v3(0.6, 0, -1.4))), { t, face: 'f_c_talk', act: [[0.1, 'hello', { upper: 'T' }]], lookAt: pL.clone().setY(1.7), lookW: 0.45 });
-    S('lin', pL, faceTo(pL, pL.clone().add(v3(-0.6, 0, -1.4))), { t, face: 'f_c_talk', act: [[0.3, 'hello', { upper: 'T' }]], lookAt: pV.clone().setY(1.7), lookW: 0.45 });
-    PR.cakeBox.visible = true; CH.lin.g.updateMatrixWorld(true); PR.cakeBox.position.copy(CH.lin.g.localToWorld(v3(-0.32, 1.05, 0)));
-  } else {
-    const tA = wd('ask', 1, 0.3), tM = wd('many', 0, 0.55), tG = wd('got', 0, 0.85);
-    S('voss', pV, faceTo(pV, pV.clone().add(v3(0.6, 0, -1.4))), { t, face: t < tM ? 'f_c_talk' : rx(t, tG, 'f_c_smug', 'f_c_sad'), lookAt: pL.clone().setY(1.7), lookW: 0.45 });
-    S('lin', pL, faceTo(pL, pL.clone().add(v3(-0.6, 0, -1.4))), { t, face: rx(t, tM, 'f_c_talk', 'f_c_grin'), lookAt: t < tM ? pV.clone().setY(1.7) : 'cam' });
-    reachTo('voss', 'L', pV.clone().add(v3(0.45, 1.45, 0.15)), after(tM - 0.1, 6, 0.5)); setWatch('voss', 15);
-    armTo('lin', 'L', camera.position.clone().lerp(pL.clone().setY(1.6), 0.55), after(tM - 0.05, 6, 0.45)); CH.lin.P.Torso.rotateX(-0.12 * after(tM, 6, 0.5)); setWatch('lin', 30); // thrusts the wrist at the lens
-    if (t > tA - 0.2 && t < tM) reachTo('lin', 'R', watchPos('lin'), after(tA - 0.2, 7, 0.6));
-    const kx = -13.4 - 1.3 * between(0, CUR.d);
-    walk('kaplan', v3(-12.4, 0.0, 8.2), v3(-19.4, 0, 8.2), between(-1, 4.5), t, { speed: 6, face: 'f_c_angry' }); setAge('kaplan', ageOf('kaplan'));
-    CH.kaplan.cane.visible = false;
-    S('c17', v3(-13.3, 0.0, 9.3), faceTo(v3(-13.3, 0, 9.3), CH.kaplan.g.position), { t, face: 'f_c_grin', point: after(tG - 0.4, 6, 0.5) });
-    if (t > tG) armTo('kaplan', 'L', CH.kaplan.g.position.clone().add(v3(0.1, 0.75, 0.25)), after(tG, 7, 0.6));
-  }
-  shoot(t);
-};
-// ---- 8 Mr. Kaplan sold three years for a sports car. (flashback)
-SUB[8] = [
-  { tag: 'young', ...HM.H4r, push: 0.1 },
-  { at: 'sports', tag: 'out', L: [-32.7, 1.7, 8.0], a: 160, e: -10, r: 6.6, push: 0.12, pan: -5, roll: [0, -2], fov: 46 },
-];
-SHOTS[8] = (u, t) => {
-  CUR.memory = true;
-  const tw = [wd('three', 0, 0.35), wd('years', 0, 0.5), wd('for', 0, 0.65)], tC = wd('car', 0, 0.95);
-  if (tagIs('young')) {
-    const night = tw.findIndex(x => t < x);
-    inShop(11, 20 + (night < 0 ? 3 : night), 5 + t * 3, { warm: 10 });
-    payer('kaplan', { w: 1, face: 'f_c_grin', lookAt: HFACE });
-    setAge('kaplan', 0.05); CH.kaplan.cane.visible = false;
-    let v = 17; tw.forEach(x => { if (t >= x + 0.05) v--; }); setWatch('kaplan', v, { tf: tw.reduce((m, x) => t >= x + 0.05 ? x + 0.05 : m, -9) });
-    hollow({ tgt: watchPos('kaplan').add(v3(0, 0.09, 0)), taps: tw, lookAt: watchPos('kaplan') });
-    // Hollow's left hand slides the car keys over on the last tap
-    const k = between(tw[2], CUR.d), from = SL(-0.3, 1.17, -1.25), to = WR.clone().add(v3(-0.25, -0.2, 0.1));
-    PR.key.visible = true; PR.key.position.copy(from.clone().lerp(to, k)).add(v3(0, 0.03, 0)); PR.key.rotation.set(-PI / 2, 0, k * 2 * PI);
-    armTo('hollow', 'L', from.clone().lerp(to, k).add(v3(0, 0.1, 0)), 1);
-  } else {
-    daySt(v3(-32, 0, 8));
-    // Kaplan swaggers out of the shop, twirling the car keys round a finger
-    PR.extDoor.rotation.y = 1.1;
-    const pa = v3(DOOR_X, 0.35, 9.3), pb = v3(DOOR_X + 0.6, 0.16, 7.4), s0 = CUR.lt - CUR.st, k = between(s0 - 0.3, s0 + 1.4);
-    walk('kaplan', pa, pb, k, t, { speed: 5, face: 'f_c_grin', act: [[0, 'skip', { only: ['LegL', 'LegR'], w: 0.3 }]] }); setAge('kaplan', 0.05); CH.kaplan.cane.visible = false; setWatch('kaplan', 14);
-    CH.kaplan.g.updateMatrixWorld(true); const hp = CH.kaplan.g.localToWorld(v3(0.75, 3.2, -0.05)); armTo('kaplan', 'R', hp, 1);
-    const sp = t * 14; PR.key.visible = true; PR.key.position.copy(handPos('kaplan', 'R')).add(v3(0.12 * Math.cos(sp), 0.02, 0.12 * Math.sin(sp))); PR.key.rotation.set(0, -sp, 0);
-    CH.kaplan.P.Torso.rotateX(0.08); CH.kaplan.P.Torso.rotateY(0.15 * Math.sin(t * 6)); // chest out, a swagger
-  }
-  shoot(t);
-};
-// ---- 9 I've never seen him drive it.
-SUB[9] = [ // QA: the 'RESERVED SPORTS CAR' sign big in the left foreground, the flat tarp centre, the boys at the right
-  { tag: 'fence', P: [19.2, 2.4, 2.7], L: [15.7, 0.6, 10.4], push: 0.1, fov: 50 },
-];
-SHOTS[9] = (u, t) => {
-  daySt(v3(16, 0, 10));
-  const tN = wd('never', 0, 0.25), tD = wd('drive', 0, 0.6), tI = wd('it', 0, 0.85);
-  tarpPose({ lift: between(tD - 0.5, tD), fly: between(tD, CUR.d + 0.4) });
-  const duck = after(tI + 0.1, 6, 0.6);
-  S('dan', v3(14.75, 0.16, 8.9), PI + 0.45, { t, face: t < tN ? 'f_c_neutral' : t < tD ? 'f_c_sus' : rx(t, tI, 'f_c_shock', 'f_c_worried'), lookAt: v3(15.6, 0.6, 11.5), act: duck > 0.05 ? [[tI + 0.1, 'crouch', { hold: 0.5 }]] : null });
-  S('ben', v3(13.9, 0.16, 8.5), PI + 0.35, { t, face: rx(t, tD, 'f_c_neutral', 'f_c_shock'), lookAt: v3(15.6, 0.6, 11.5), act: duck > 0.05 ? [[tI + 0.15, 'crouch', { hold: 0.5 }]] : [[tN, 'confused', { upper: 'T', s: 0.7 }]] });
-  if (t > tI - 0.15) { PR.kapHouseDoor && (PR.kapHouseDoor.rotation.y = -1.2 * after(tI - 0.15, 8, 0.5)); walk('kaplan', v3(22.4, 0.35, 9.6), v3(20.0, 0.16, 8.2), between(tI - 0.1, tI + 0.9), t, { speed: 11, face: 'f_c_angry' }); setAge('kaplan', ageOf('kaplan')); }
-  shoot(t);
-};
-// ---- 10 Mrs. Ruiz sold years for a swimming pool.
-SUB[10] = [
-  { tag: 'lounge', L: [-8.3, 1.35, 19.6], a: 15, e: 6, r: 5.4, push: 0.1, fov: 46 },
-  { at: 'swimming', tag: 'board', L: [-5.0, 1.7, 22.4], a: 35, e: 8, r: 3.4, push: 0.08, roll: [0, 2], fov: 68 },
-];
-SHOTS[10] = (u, t) => {
-  daySt(v3(-6, 0, 21)); PR.suitP.rotation.x = 0.25 * Math.sin(t * 3.1);
-  setWatch('ruiz', 3); setAge('ruiz', 0.6);
-  if (tagIs('lounge')) {
-    const tS = wd('sold', 0, 0.3);
-    S('ruiz', v3(-8.6, sitY('ruiz') + 0.45, 19.6), PI + 0.5, { t, sit: true, face: 'f_c_happy', act: [[0, 'drink', { upper: true, loop: [0.2, 1.4] }], [tS, 'wave', { upper: 'T' }]], lookAt: tS < t ? 'cam' : null });
-    hat('ruiz', 'sun');
-  } else {
-    const tP = wd('pool', 0, 0.8), dt = t - tP;
-    const bounce = Math.max(0, Math.sin((t - CUR.lt + CUR.st) * 9)) * (dt < 0 ? 1 : 0);
-    PR.board.rotation.z = -0.06 * bounce - (dt > 0 && dt < 0.4 ? 0.12 * Math.sin(dt / 0.4 * PI) : 0);
-    const tip = v3(-5.9, 0.62, 22.4), up = dt > 0 ? 1.6 * dt - 4.9 * dt * dt + 0.15 * dt * 0 : 0.12 * bounce;
-    S('ruiz', tip.clone().add(v3(1.2 * Math.max(0, dt), up, 0)), RY_E, { t, face: 'f_c_happy', act: dt > 0 ? [[tP, 'jump', {}]] : null, armsUp: dt > 0 ? 0.9 : 0 });
-    hat('ruiz', 'cap_swim'); hat('ruiz', 'sun', false);
-    if (dt < 0) armTo('ruiz', 'R', CH.ruiz.P.Head.getWorldPosition(v3(0, 0, 0)).add(v3(0.25, 0.05, 0)), 1);
-  }
-  shoot(t);
-};
-// ---- 11 Her backyard is still dirt.
-SUB[11] = [
-  { tag: 'yard', L: [-4.7, -0.9, 22.2], a: 10, e: 58, r: 8.0, push: 0.03, fov: 46 },
-];
-SHOTS[11] = (u, t) => {
-  daySt(v3(-5, 0, 22)); setWatch('ruiz', 2); setAge('ruiz', 0.62); PR.suitP.rotation.x = 0.25 * Math.sin(t * 3.1);
-  const tB = wd('backyard', 0, 0.25), tS = wd('still', 0, 0.55), tD = wd('dirt', 0, 0.85), floor = -1.3;
-  const fall = t < tB ? 1 - t / tB : 0, pos = v3(-4.6, floor + 3.2 * fall * fall, 22.2);
-  S('ruiz', pos.clone().add(v3(0, t >= tB ? sitY('ruiz') * 0.55 : 0, 0)), PI + 0.3, { t, face: rx(t, tS, 'f_c_shock', 'f_c_happy'), sit: t >= tB, fall: t < tB ? 1 : 0, lookAt: t > tS ? 'cam' : null });
-  hat('ruiz', 'cap_swim'); hat('ruiz', 'sun', false);
-  if (t > tS) { const sw = Math.sin((t - tS) * 7); armTo('ruiz', 'L', pos.clone().add(v3(-0.6 + 0.2 * sw, 0.05, -0.4)), 1); armTo('ruiz', 'R', pos.clone().add(v3(0.6 - 0.2 * sw, 0.05, -0.4)), 1); }
-  if (t > tD) wristUp('ruiz', after(tD, 6, 0.5));
-  dust(pos.clone().add(v3(0, 0.1, 0)), tB, t, 1.4);
-  if (PR.flam) PR.flam.position.y = -0.95 + (t > tB ? 0.35 * Math.abs(Math.sin((t - tB) * 7)) * Math.exp(-(t - tB) * 3) : 0);
-  shoot(t);
-};
 
-
-// ---- 12 I'm Daniel, and my watch has always said one.
-SUB[12] = [
-  { tag: 'dan', L: [0, 0, 0], trk: ['dan', [0.45, 1.3, 0], 1], a: 170, e: 2, r: 6.2, push: 0.1, pan: -6, roll: [0, -2], fov: 44 },
-  { at: 'watch', tag: 'wrist', ...HM.H3o, trkW: 'dan' },
-];
-SHOTS[12] = (u, t) => {
-  daySt(v3(8, 0, 8));
-  const tD = wd('daniel', 0, 0.2), tA = wd('always', 0, 0.7), tO = wd('one', 0, 0.9);
-  if (tagIs('dan')) {
-    // Daniel walks at the camera down the garden path and waves
-    walk('dan', v3(8.6, 0.16, 9.6), v3(8.1, 0.16, 7.0), between(0, 1.6), t, { speed: 5.5, face: rx(t, tD, 'f_c_happy', 'f_c_grin'), lookAt: 'cam', lookW: 0.8, waveR: after(tD - 0.25, 5, 0.6) });
-  } else {
-    S('dan', v3(8.1, 0.16, 7.0), 0.2, { t, face: 'f_c_happy', lookAt: watchPos('dan'), lookW: 0.5 }); wristUp('dan', 1);
-    armTo('dan', 'R', watchPos('dan').add(v3(0.03, 0.06, 0.08)), after(tA - 0.2, 7, 0.5) * (1 - between(tA + 0.2, tA + 0.45)) + after(tO - 0.15, 8, 0.5) * (1 - between(tO + 0.2, tO + 0.4)));
-    setWatch('dan', 1, { tf: tO });
-  }
-  shoot(t);
-};
-// ---- 13 Mom says it means I'm her number one.
-SUB[13] = [
-  { tag: 'mom', L: [7.95, 1.75, 8.8], a: 200, e: 3, r: 4.4, push: 0.05, fov: 44 },
-];
-SHOTS[13] = (u, t) => {
-  daySt(v3(8, 0, 9));
-  const pD = v3(8.45, 0.0, 8.7), pM = v3(7.55, 0.0, 8.9), tN = wd('number', 0, 0.7), tO = wd('one', 0, 0.9), tS = wd('says', 0, 0.2);
-  // Mom, waist-up to the lens, talks; she points at Daniel on "number", then ruffles his hair on "one"
-  S('mom', pM, faceTo(pM, camera.position.clone().lerp(pD, 0.35)), { t, face: 'f_c_happy', talk: 0.8, lookAt: t < tN ? 'cam' : pD.clone().setY(1.9), lookW: 0.8, point: after(tN - 0.15, 6, 0.5) * (1 - between(tO - 0.1, tO + 0.1)) });
-  if (t > tN - 0.15) armTo('mom', 'R', t < tO - 0.05 ? pD.clone().setY(1.7) : CH.dan.P.Head.getWorldPosition(v3(0, 0, 0)).add(v3(0, 0.45 + 0.04 * Math.sin(t * 22), 0)), after(tN - 0.15, 6, 0.5));
-  S('dan', pD, faceTo(pD, camera.position.clone().lerp(pM, 0.4)), { t, face: rx(t, tN, 'f_c_happy', 'f_c_grin'), lookAt: t < tN ? 'cam' : pM.clone().setY(2.3), lookW: 0.7, act: [[tO, 'laugh', { upper: 'T', s: 0.5 }]] });
-  wristUp('dan', 0.6 * (1 - between(tN, tN + 0.4)), { y: 1.0 }); setWatch('dan', 1);
-  setAge('mom', ageOf('mom') - 0.1);
-  shoot(t);
-};
-// ---- 14 My best friend Benji says he'll never sell a year, not for anything.
-SUB[14] = [
-  { tag: 'walk', L: [0, 0, 0], trk: ['dan', [0.5, 1.3, 0.35], 1], a: 245, e: 2, r: 6.0, push: 0.08, pan: -8, roll: [0, -2], fov: 44 },
-  { at: 'never', tag: 'ben', L: [6.3, 1.95, 6.4], a: 195, e: 2, r: 4.6, push: 0.05, fov: 44 },
-];
-SHOTS[14] = (u, t) => {
-  daySt(v3(6, 0, 6));
-  const tB = wd('benji', 0, 0.2), tN = wd('never', 0, 0.45), tY = wd('year', 0, 0.62), tNo = wd('not', 0, 0.8), tAn = wd('anything', 0, 0.92);
-  if (tagIs('walk')) {
-    // the two boys walk at the camera along the sidewalk, Benji talking with his hands
-    const k = between(0, 2.2);
-    walk('dan', v3(8.6, 0.16, 6.2), v3(5.4, 0.16, 6.2), k, t, { speed: 6, face: 'f_c_happy', lookAt: CH.ben ? v3(5.4, 1.5, 6.95) : null, lookW: 0.5 });
-    walk('ben', v3(8.7, 0.16, 6.95), v3(5.5, 0.16, 6.95), k, t, { speed: 6, face: 'f_c_grin', talk: 0.8, lookAt: CH.dan.g.position.clone().setY(1.5), lookW: 0.5 });
-  } else {
-    // Benji, arms crossed, shakes his head on "never" and again on "not for anything"
-    const pB = v3(6.3, 0.16, 6.4); S('ben', pB, faceTo(pB, camera.position.clone().setY(0)) + 0.25, { t, face: rx(t, tN + 0.1, 'f_c_neutral', 'f_c_angry'), lookAt: 'cam', lookW: 0.6 });
-    CH.ben.g.updateMatrixWorld(true); armTo('ben', 'L', CH.ben.g.localToWorld(v3(0.35, 1.2, -0.4)), 1); armTo('ben', 'R', CH.ben.g.localToWorld(v3(-0.35, 1.25, -0.42)), 1);
-    const sh = (tw, n = 2) => { const d = t - tw; return d > 0 && d < 0.5 ? Math.sin(d / 0.5 * n * PI) * 0.35 : 0; };
-    CH.ben.P.Head.rotateY(sh(tN) + sh(tNo, 3)); CH.ben.P.Torso.rotateX(0.06); // chin up, leaning back
-    S('dan', v3(5.0, 0.16, 6.9), faceTo(v3(5.0, 0, 6.9), pB), { t, face: 'f_c_happy', lookAt: pB.clone().setY(1.6) });
-  }
-  setWatch('ben', 61);
-  shoot(t);
-};
-// ---- 15 His grandpa is on Mr. Hollow's wall.
-SUB[15] = [
-  { tag: 'window', L: [-30.0, 2.1, 8.9], a: 115, e: 10, r: 4.6, push: 0.08, fov: 42 },
-  { at: 'wall', tag: 'hart', ...HM.H2, push: 0.12, roll: [-20, -23] },
-];
-SHOTS[15] = (u, t) => {
-  if (tagIs('window')) {
-    daySt(v3(-30, 0, 8.8));
-    const tG = wd('grandpa', 0, 0.35);
-    S('ben', v3(-30.2, 0.0, 8.85), PI, { t, face: rx(t, tG, 'f_c_neutral', 'f_c_sad'), lookAt: v3(-30.2, 1.5, 10.5), headX: 0.22 * after(tG, 2.5, 0.7) });
-    armTo('ben', 'L', v3(-30.0, 1.62, 9.3)); armTo('ben', 'R', v3(-30.42, 1.62, 9.3));
-    S('dan', v3(-29.35, 0.0, 8.55), PI + 0.5, { t, face: 'f_c_sad', lookAt: CH.ben.g.position.clone().setY(1.5) });
-    if (t > tG) armTo('dan', 'R', v3(-29.95, 1.25, 8.75), after(tG, 5, 0.6));
-  } else {
-    inShop(11, 40, t); hollow({ face: 'f_c_neutral', lookAt: HARTC });
-  }
-  shoot(t);
-};
-// ---- 16 Every birthday, our whole street throws me a party.
-SUB[16] = [
-  { tag: 'party', L: [8.6, 1.0, 5.2], a: 165, e: 40, r: 11, push: 0.1, pan: 8, roll: [0, 3], fov: 50 },
-  { at: 'throws', tag: 'faces', P: [8.0, 2.2, 1.0], L: [8.0, 2.1, 5.4], push: 0.1, roll: [0, -4], fov: 62 },
-];
-SHOTS[16] = (u, t) => {
-  daySt(v3(8, 0, 6));
-  const tB = wd('birthday', 0, 0.15), tT = wd('throws', 0, 0.6), tP = wd('party', 0, 0.85);
-  partyOn(10);
-  if (tagIs('party')) {
-    CUR.noShadow = true; // LOOK: frame budget (1.32-1.42 s a frame at 1080x1920 with the sun's shadow pass, 0.78 s without; A/B stills alike)
-    partyCrowd(t, 10);
-    S('dan', v3(8.0, 0, 5.1), 0, { t, face: 'f_c_grin', act: [[0, 'cheer', { upper: 'T', w: 0.9 }]] }); party('dan');
-    walk('baker', v3(11, 0, 5.4), v3(9.3, 0, 4.8), between(0, CUR.d), t, { speed: 4, hold: 1, face: 'f_c_happy' });
-    for (const id of ['c31', 'c17', 'c24']) { const ch = CH[id]; if (ch && ch.g.visible) ch.g.position.y += Math.abs(Math.sin(t * 6 + idHash(id))) * 0.35; } // kids jumping
-  } else {
-    // the same neighbours as the queue's wall of faces (H5), cheering into the lens in daylight: a visual rhyme
-    PR.lanterns.visible = false; CUR.noShadow = true; // LOOK: lanterns hid a face; frame budget (1.53 s at 1080x1920 with the sun's shadow pass; the faces fill the frame, no ground in view)
-    const ids = ['mom', 'kaplan', 'baker', 'mail', 'odell', 'voss', 'marsh', 'lin', 'cole', 'bird', 'khan', 'ruiz'];
-    wallFaces([8.0, 2.2, 1.0], [8.0, 2.15, 5.4], ids, { face: (id, k) => id === 'kaplan' ? 'f_c_angry' : ['f_c_happy', 'f_c_grin'][k % 2], act: (id, k) => id === 'kaplan' ? null : [[-k * 0.13, k % 2 ? 'cheer' : 'clap', { upper: 'T', s: 0.8 }]], lookW: 0.7,
-      each: (id, k, ch) => { party(id); if (AGE[id] !== undefined) setAge(id, ageOf(id, -0.06)); } });
-    CH.kaplan.cane.visible = true;
-    confetti(v3(8, 2.85, 2.5), tT - 0.05, t); // bursts inside the frame, over the faces (its pop is heard only when seen)
-    hornBlow(HORNER, tP + 0.02, t); // a toot on "party" (party_horn in buildEvents, the blower in frame)
-  }
-  shoot(t);
-};
-const HORNER = 'mail'; // who blows the party horn in 16b
-// ---- 17 Even grumpy Mr. Kaplan comes, and he hates kids.
-SUB[17] = [
-  { tag: 'kap', L: [14.6, 1.6, 6.0], a: 225, e: -8, r: 5.4, push: 0.1, roll: [0, -2], fov: 46 },
-  { at: 'hates', tag: 'kid', L: [15.0, 1.9, 5.7], a: 150, e: 2, r: 5.0, push: 0.05, fov: 44 },
-];
-SHOTS[17] = (u, t) => {
-  daySt(v3(12, 0, 5)); partyOn(10);
-  const tG = wd('grumpy', 0, 0.15), tC = wd('comes', 0, 0.45), tH = wd('hates', 0, 0.75), tK = wd('kids', 0, 0.92), pK = v3(14.6, 0, 6.0);
-  partyCrowd(t, 10, { far: true });
-  party('kaplan'); setAge('kaplan', ageOf('kaplan', -0.08));
-  if (tagIs('kap')) {
-    // he stomps in with his cane (slow, heavy), stops and crosses his arms on "comes"
-    const k = between(0, tC);
-    if (k < 1) { walk('kaplan', v3(17.8, 0.16, 7.2), pK, k, t, { speed: 3.5, amp: 0.6, face: 'f_c_angry' }); CH.kaplan.cane.visible = true; armTo('kaplan', 'R', CH.kaplan.g.localToWorld(v3(-0.6, 0.6, -0.5)), 1); CH.kaplan.P.Torso.rotateX(-0.18); }
-    else { S('kaplan', pK, faceTo(pK, camera.position.clone().setY(0)) + 0.3, { t, face: 'f_c_angry', lookAt: 'cam', lookW: 0.6 }); CH.kaplan.g.updateMatrixWorld(true);
-      const x = after(tC, 6, 0.6); armTo('kaplan', 'L', CH.kaplan.g.localToWorld(v3(0.35, 1.25, -0.42)), x); armTo('kaplan', 'R', CH.kaplan.g.localToWorld(v3(-0.35, 1.3, -0.45)), x); CH.kaplan.P.Torso.rotateX(0.05 * x); }
-    const bk = after(tC + 0.15, 5, 0.3); PR.balloonK.visible = true; PR.balloonK.position.copy(pK).add(v3(0.55 - 0.4 * Math.min(1, bk), 3.2 - 0.25 * Math.min(1, bk), -0.2)); PR.balloonK.rotation.z = 0.3 * Math.sin(t * 2);
-    if (bk > 0.8 && t - tC < 0.8) CH.kaplan.P.Head.rotateZ(0.15 * Math.sin((t - tC) * 12) * Math.exp(-(t - tC) * 4)); // the balloon bonks his head
-  } else {
-    // a kid runs up; Kaplan scowls down at him ... and holds out a present on "kids"
-    const dt = t - (CUR.lt - CUR.st), kidP = v3(17.5 - 2.3 * ease(clamp(dt / 0.5)), 0, 5.4);
-    S('c9', kidP, RY_W, { t, run: dt < 0.5, walk: dt < 0.5 ? t * 12 : undefined, face: dt < 0.5 ? 'f_c_grin' : 'f_c_shock', lookAt: CH.kaplan.g ? pK.clone().setY(2.7) : null }); party('c9');
-    S('kaplan', pK, faceTo(pK, kidP) - 0.4, { t, face: rx(t, tK, 'f_c_angry', 'f_c_sus'), lookAt: kidP.clone().setY(1.2), lookW: 0.8 });
-    CH.kaplan.g.updateMatrixWorld(true); const x = 1 - after(tK - 0.2, 6, 0.6);
-    armTo('kaplan', 'L', CH.kaplan.g.localToWorld(v3(0.35, 1.25, -0.42)), x); armTo('kaplan', 'R', CH.kaplan.g.localToWorld(v3(-0.35, 1.3, -0.45)), x);
-    armTo('kaplan', 'R', kidP.clone().add(v3(0.5, 1.25, 0.15)), after(tK - 0.2, 6, 0.6));
-    PR.present.visible = t > tK - 0.25; PR.present.position.copy(handPos('kaplan', 'R')).add(v3(0, -0.12, 0));
-  }
-  shoot(t);
-};
-// ---- 18 And every birthday, they all look a little older. (three birthdays, one frame)
-SUB[18] = [
-  { tag: 'b9', L: [8.0, 1.9, 5.6], a: 180, e: 12, r: 9.5, fov: 42 },   // QA: one locked photo frame, wide enough for the whole group
-  { at: 'they', tag: 'b10', L: [8.0, 1.9, 5.6], a: 180, e: 12, r: 9.5, fov: 42 },
-  { at: 'older', tag: 'b11', L: [8.0, 2.1, 5.6], a: 180, e: 12, r: 9.5, push: 0.18, fov: 42 },
-];
-SHOTS[18] = (u, t) => {
-  daySt(v3(8, 0, 6));
-  const b = tagIs('b9') ? 9 : tagIs('b10') ? 10 : 11, yrs = b - 9, tO = wd('older', 0, 0.85);
-  partyOn(b, { photo: true }); PR.lanterns.visible = false; CUR.noShadow = true; /* LOOK: 1.37-1.43 s a frame with the shadow pass, 0.85 s without; the faces under the banner also read brighter */ // QA: the lantern string and the banner hid every grown-up head
-  if (PR.banner) PR.banner.position.y = PR.banner0 + 1.5 / (PR.banner.parent.matrixWorld.getMaxScaleOnAxis() || 1);
-  groupPhoto(t, b);
-  if (b === 11) { const k = after(tO, 7, 0.5); armTo('mom', 'R', CH.mom.P.Head.getWorldPosition(v3(0, 0, 0)).add(v3(0.25, 0.2, -0.1)), k * (1 - between(tO + 0.5, tO + 0.7))); CH.mom.setFace(t > tO && t < tO + 0.45 ? 'f_c_sad' : 'f_c_happy'); }
-  const fl = t - (b === 11 ? tO : CUR.lt - CUR.st + 0.25); PR.flash.material.color.setScalar(fl > 0 && fl < 0.12 ? 8 : 1);
-  if (fl > 0 && fl < 0.18) { red.color.set(0xffffff); red.position.set(11, 1.6, 1.2); red.intensity = 60 * (1 - fl / 0.18); red.distance = 16; }
-  shoot(t);
-};
-// ---- 19 Last year, Mrs. Ruiz hugged me for way too long.
-SUB[19] = [
-  { tag: 'walk', L: [8.6, 1.6, 3.0], a: 140, e: 6, r: 6, push: 0.08, fov: 46 },
-  { at: 'hugged', tag: 'hug', L: [9.1, 2.1, 2.8], a: 60, e: 12, r: 4.8, push: 0.06, fov: 42 },
-];
-SHOTS[19] = (u, t) => {
-  daySt(v3(9, 0, 5)); partyOn(11, { late: true }); // the party stays in golden day light (REFERENCE_STYLE 7.1)
-  PR.lanterns.visible = false; if (tagIs('walk')) CUR.noShadow = true; // LOOK: the lantern string hid Ruiz's head; the walk cost 1.33-1.44 s a frame at 1080x1920 with the sun's shadow pass (0.8 s without)
-  const tR = wd('ruiz', 0, 0.3), tW = wd('way', 0, 0.55), tT = wd('too', 0, 0.75), tL = wd('long', 0, 0.9);
-  const pD = v3(9.6, 0, 2.8), pR = v3(8.95, 0, 2.8);
-  setAge('ruiz', 0.95); setWatch('ruiz', 1); party('dan');
-  if (tagIs('walk')) {
-    walk('ruiz', v3(6.4, 0, 3.6), pR.clone().add(v3(-0.25, 0, 0.1)), between(0, CUR.d + 0.3), t, { speed: 4, face: rx(t, tR, 'f_c_happy', 'f_c_sad') });
-    armTo('ruiz', 'L', CH.ruiz.g.localToWorld(v3(-0.6, 1.5, -0.5)), 1); armTo('ruiz', 'R', CH.ruiz.g.localToWorld(v3(0.6, 1.5, -0.5)), 1);
-    S('dan', pD, RY_W + 0.4 * between(0, 0.6), { t, face: 'f_c_happy', lookAt: CH.ruiz.g.position.clone().setY(1.5) });
-  } else {
-    const rock = 0.05 * Math.sin(t * 3.2);
-    S('ruiz', pR, RY_E + rock, { t, face: rx(t, tT, 'f_c_sad', 'f_c_cry'), lookAt: pD.clone().setY(1.3), lookW: 0.3 }); hug('ruiz', 'dan', 1 + 0.12 * after(tL, 8, 0.4));
-    S('dan', pD, RY_W, { t, face: rx(t, tW, 'f_c_neutral', 'f_c_worried'), lookAt: 'cam', lookW: 0.3 });
-    armTo('dan', 'L', pR.clone().add(v3(0.1, 1.15, 0.35)), 0.6); armTo('dan', 'R', pR.clone().add(v3(0.1, 1.15, -0.35)), 0.6);
-    S('mom', v3(7.6, 0, 4.0), faceTo(v3(7.6, 0, 4.0), pR), { t, face: 'f_c_sad', lookAt: pR.clone().setY(1.5) }); setAge('mom', ageOf('mom', 0.05));
-    if (t > tT) tear(CH.ruiz, t - tT);
-  }
-  hat('ruiz', 'sun');
-  shoot(t);
-};
-// ---- 20 The next morning, her house was empty.
-SUB[20] = [
-  { tag: 'house', L: [-5, 2.6, 10.5], a: 190, e: 10, r: 8, fov: 44 },
-  { at: 'house', tag: 'room', fr: 'R', L: [0.0, 1.55, -1.1], a: 22, e: 6, r: 6.6, push: 0.12, fov: 50 }, // QA: was a:180 (the lens sat on the back wall, looking out of the open set)
-];
-SHOTS[20] = (u, t) => {
-  const tM = wd('morning', 0, 0.3), tE = wd('empty', 0, 0.85);
-  if (tagIs('house')) {
-    daySt(v3(-5, 0, 10), { look: 'fog' });
-    houseDoor(PR.ruizDoor, 0.4 + 0.12 * Math.sin(t * 1.6));
-    PR.sunhat.visible = true; PR.sunhat.position.set(-4.4, 0.47, 9.35); PR.sunhat.rotation.set(0.0, 0, -PI / 2 * 0 + 0.4 * between(tM, tM + 0.6)); PR.sunhat.position.x += 0.15 * between(tM, tM + 0.6);
-  } else {
-    look('office', RZ.clone()); PR.rzLight.intensity = 9; warm.position.copy(RZ).add(v3(3.4, 3, -3)); warm.intensity = 4; warm.distance = 10;
-    const p0 = RZ.clone().add(v3(0.4, 0, 1.6)), p1 = RZ.clone().add(v3(0.4, 0, 0.6));
-    const w = between(0, 0.8);
-    if (w < 1) walk('dan', p0, p1, w, t, { speed: 4 }); else S('dan', p1, PI * 0, { t, face: rx(t, tE, 'f_c_neutral', 'f_c_worried'), look: 0.7, act: [[0, 'confused', { upper: 'T', s: 0.7 }]] });
-    if (t >= tE) CH.dan.setFace('f_c_worried');
-    if (w >= 1) { CH.dan.g.updateMatrixWorld(true); reachTo('dan', 'R', CH.dan.g.localToWorld(v3(0.3, 1.75, -0.85)), after(tE - 0.45, 4, 0.6) * 0.9); } // LOOK: reaches for the pale square where a picture hung
-    PR.motes.rotation.y = t * 0.02;
-  }
-  shoot(t);
-};
-// ---- 21 Tonight is the night before my twelfth birthday.
-SUB[21] = [
-  { tag: 'bed', fr: 'B', P: [0.6, 3.0, 0.4], L: [-2.7, 1.1, -2.4], push: 0.08, roll: [0, -2], fov: 46 },
-  { at: 'twelfth', tag: 'cal', fr: 'B', L: [-1.7, 2.45, -4.43], a: 8, e: -4, r: 1.7, push: 0.12, fov: 40 },
-];
-SHOTS[21] = (u, t) => {
-  bedNight(t);
-  const tN = wd('night', 1, 0.45), tB = wd('before', 0, 0.6);
-  // Daniel sits on the edge of the bed in the dark and turns his wrist to read the watch
-  const p = BL(-2.75, 0.32, -2.25); S('dan', p, RY_E, { t, sit: true, face: rx(t, tB, 'f_c_neutral', 'f_c_worried'), headX: 0.3 * after(0.2, 4, 0.7) });
-  CH.dan.g.updateMatrixWorld(true); armTo('dan', 'L', CH.dan.g.localToWorld(v3(-0.05, 1.45, -0.7)), after(0.1, 4, 0.7)); CH.dan.P.ArmL.rotateY(0.4 * between(tN, tN + 0.6)); setWatch('dan', 1, { lit: 1.3 });
-  PR.blanket.visible = true;
-  PR.balloon12.rotation.y = 0.3 * Math.sin(t * 0.9); PR.balloon12.rotation.z = 0.05 * Math.sin(t * 1.3);
-  shoot(t);
-};
-// ---- 22 At 11:30, I heard our front door close.
-SUB[22] = [
-  { tag: 'clock', fr: 'B', L: [-1.2, 1.12, -3.9], a: 25, e: 8, r: 1.5, push: 0.1, fov: 40 },
-  { at: 'front', tag: 'porch', L: [8, 2.3, 10.2], a: 192, e: -8, r: 6.4, push: 0.1, roll: [0, 2], fov: 46 },
-];
-SHOTS[22] = (u, t) => {
-  const tC = wd('1130', 0, 0.2), tH = wd('heard', 0, 0.45), tO = wd('our', 0, 0.55), tCl = wd('close', 0, 0.9);
-  if (tagIs('clock')) {
-    bedNight(t); PR.alarm.material = alarmMats[t < tC ? '11:29' : '11:30'];
-    danInBed(t, { side: 1, face: rx(t, tH, 'f_c_neutral', 'f_c_shock'), sitUp: between(tH, tH + 0.3) });
-    if (t < tH) armTo('dan', 'L', BL(-1.75, 0.75, -3.35), 1);
-    PR.glasses.visible = t < tO + 0.1; PR.glasses.position.copy(BL(-1.55, 1.11, -3.85));
-  } else {
-    nightSt(v3(8, 0, 9), { m: 30 }); porchLight.intensity = 0;
-    houseDoor(PR.danDoor, 1.1 * (1 - between(CUR.lt - CUR.st, tCl)));
-    PR.slipHeel.visible = t < tCl - 0.25; PR.slipHeel.position.set(8.15 - 0.6 * between(CUR.lt - CUR.st, tCl - 0.25), 0.4, 9.65);
-  }
-  shoot(t);
-};
-// ---- 23 Mom was walking down the street in her slippers.
-SUB[23] = [
-  { tag: 'pov', P: [-1.5, 3.2, 0.2], P1: [-1.8, 2.9, 1.2], L: [0, 0, 0], trk: ['mom', [0, 1.3, 0], 1], roll: [0, -3], fov: 40 },
-  { at: 'in', tag: 'feet', L: [-1.0, 0.3, 6.75], a: 200, e: 6, r: 4.2, push: 0.05, pan: -10, trk: ['mom', [0, 0.3, 0], 1], fov: 40 },
-];
-SHOTS[23] = (u, t) => {
-  nightSt(v3(2, 0, 7), { m: 31 });
-  const p = between(-2.2, CUR.d + 1.2), from = v3(5.5, 0.16, 6.8), to = v3(-3.5, 0.16, 6.75);
-  walk('mom', from, to, p, t, { speed: 4.5, sad: true, face: 'f_c_worried' }); setAge('mom', ageOf('mom', 0.1)); slippers('mom');
-  CH.mom.hats.party && (CH.mom.hats.party.visible = false);
-  armTo('mom', 'L', CH.mom.g.localToWorld(v3(0.3, 1.3, -0.25)), 0.8); armTo('mom', 'R', CH.mom.g.localToWorld(v3(-0.3, 1.3, -0.25)), 0.8);
-  tint('mom', 0xffb6cc);
-  if (tagIs('pov')) { PR.curtainFG.visible = false; const ck = between(0, wd('walking', 0, 0.3)); const cp = v3(10.8, 3.4, 8.9); PR.curtainFG.position.copy(cp).add(v3(-0.7 - 0.5 * ck, -0.4, -0.55)); PR.curtainFG.lookAt(cp.clone().add(v3(0, -0.4, 0))); }
-  shoot(t);
-};
-// ---- 24 Mr. Kaplan was behind her. Then the baker. Then the mailman.
-SUB[24] = [
-  { tag: 'kap', L: [26.4, 1.85, 6.85], a: 184, e: -7, r: 7.8, push: 0.06, roll: [0, 2], fov: 48 },
-  { at: 'then', tag: 'baker', L: [26.4, 1.85, 6.85], a: 184, e: -7, r: 7.8, fov: 48 },
-  { at: 'then#1', tag: 'mail', L: [26.4, 1.85, 6.85], a: 184, e: -7, r: 7.8, push: 0.1, roll: [0, -2], fov: 48 },
-];
-SHOTS[24] = (u, t) => {
-  nightSt(v3(26, 0, 7), { m: 32 });
-  // a locked low framing on one stretch of sidewalk: each walks west through it on their own words (Mom ahead of Kaplan)
-  const go = (id, tIn, sp = 1.5, o = {}) => { const dt = t - tIn, x = 28.6 - sp * dt; walk(id, v3(x + 0.01, 0.16, 6.85 + (o.dz || 0)), v3(x - 1, 0.16, 6.85 + (o.dz || 0)), 0.001, t, { speed: 4, face: o.face || 'f_c_neutral', dist: sp * Math.max(0, dt), ...o }); setAge(id, ageOf(id, 0.1)); };
-  const tK = wd('kaplan', 0, 0.1), tB = wd('baker', 0, 0.6), tM = wd('mailman', 0, 0.9);
-  if (tagIs('kap')) {
-    go('mom', tK - 2.6, 1.5, { face: 'f_c_worried', sad: true }); slippers('mom'); tint('mom', 0xffb6cc);
-    go('kaplan', tK - 0.9, 1.2, { face: 'f_c_neutral' }); CH.kaplan.cane.visible = true; tint('kaplan', 0x6a7a9a);
-    armTo('kaplan', 'L', CH.kaplan.g.localToWorld(v3(0.2, 1.4, -0.3)), after(wd('behind', 0, 0.3), 6, 0.5)); // checks his wrist
-  } else if (tagIs('baker')) {
-    go('kaplan', tK - 0.9, 1.2); CH.kaplan.cane.visible = true; tint('kaplan', 0x6a7a9a);
-    go('baker', tB - 1.0, 1.5, { face: 'f_c_sad', act: [[tB - 0.4, 'whoa', { upper: 'T', s: 0.6 }]] }); tint('baker', 0x8a6a5a);
-  } else {
-    go('baker', tB - 1.0, 1.5, { face: 'f_c_sad' }); tint('baker', 0x8a6a5a);
-    go('mail', tM - 0.9, 2.2, { face: 'f_c_worried', speed: 7 }); // the mailman hurries to catch up
-  }
-  shoot(t);
-};
-// ---- 25 They were all lining up outside Mr. Hollow's shop.
-SUB[25] = [
-  { tag: 'line', ...HM.H6, push: 0.1, pan: 8, roll: [0, 4] },
-  { at: 'outside', tag: 'door', ...HM.H1, push: 0.1, roll: [0, 2] },
-];
-const QUEUE = ['mom', 'kaplan', 'baker', 'mail', 'odell', 'voss', 'marsh', 'lin', 'cole', 'bird', 'khan'];
-function queueOut(t, o = {}) { // the eleven in the line outside the shop door (k 0 at the door), small business
-  QUEUE.forEach((id, k) => {
-    if (o.skip && o.skip.includes(id)) return;
-    const p = QP(k), ry = k === 0 ? PI : RY_E + 0.08 * Math.sin(k * 7); // everyone faces the door (+x), the first one faces it head-on
-    const sh = k > 0 && o.shuf !== undefined ? o.shuf : null; // a shuffle forward: one short step, stride locked to the ground covered
-    if (sh !== null) walk(id, p.clone().add(v3(0.32 * (o.shufBase || 0), 0, 0)), p.clone().add(v3(0.32 * ((o.shufBase || 0) + 1), 0, 0)), sh, t + k * 0.13, { speed: 3, calm: true, face: o.face || 'f_c_worried', lookAt: o.look || QP(0).clone().setY(1.8), lookW: 0.5 });
-    else { S(id, p, ry, { t, calm: true, face: o.face || 'f_c_worried', lookAt: o.look || (k === 0 ? null : QP(0).clone().setY(1.8)), lookW: 0.5, scared: id === 'marsh' ? 0.15 : 0 });
-      if (o.busy !== false && k > 0) business(id, k, QP(k - 1).clone().setY(1.7), { noWrist: id === 'cole' }); }
-    setAge(id, ageOf(id, 0.1)); setWatch(id, defWatch(id));
-    if (id === 'cole') wristUp(id, 0.8); if (id === 'kaplan') CH.kaplan.cane.visible = true; if (id === 'mom') { slippers('mom'); tint('mom', 0xffb6cc); }
-  });
-}
-SHOTS[25] = (u, t) => {
-  const tL = wd('lining', 0, 0.35), tO = wd('outside', 0, 0.6);
-  nightSt(v3(-36, 0, 8), { m: 35 }); signCard(0, 4);
-  // the line shuffles one step toward the door on "lining" and again on "outside"
-  const st = (tw) => between(tw - 0.1, tw + 0.55);
-  queueOut(t, { shuf: tagIs('line') ? st(tL) : st(tO), shufBase: tagIs('line') ? 0 : 1, look: tagIs('door') && t > tO + 0.3 ? SW_(2, 2, 3.5) : null });
-  shoot(t);
-};
-// ---- 26 I hid under the window and looked inside.
-SUB[26] = [
-  { tag: 'sneak', L: [-30.4, 1.0, 8.6], a: 200, e: 2, r: 4.6, pan: -10, push: 0.05, roll: [0, -3], fov: 46 },
-  { at: 'looked', tag: 'peek', fr: 'S', P: [-1.3, 1.85, 0.9], L: [-1.25, 1.55, 4.4], fov: 52 },
-];
-SHOTS[26] = (u, t) => {
-  const tW = wd('window', 0, 0.45), tL = wd('looked', 0, 0.7), tI = wd('inside', 0, 0.9);
-  if (tagIs('sneak')) {
-    nightSt(v3(-30, 0, 8.6), { m: 38 }); queueOut(t, { skip: ['mom'] });
-    if (t < tW) walk('dan', v3(-27.0, 0.16, 7.6), DH, between(-0.1, tW), t, { speed: 5, sneak: true, face: 'f_c_worried' });
-    else S('dan', DH, PI + 0.3, { t, face: 'f_c_worried', act: [[tW, 'crouch', { hold: 0.5 }]], lookAt: QP(2).clone().setY(1.2) });
-    hood(true);
-  } else {
-    inShop(11, 39, 30 + t);
-    peekIn(t, { rise: between(tL - 0.15, tL + 0.45), face: rx(t, tI, 'f_c_worried', 'f_c_shock') }); // the head rises over the sill
-    S('mom', CS, 0, { t, calm: true, face: 'f_c_worried', lookAt: WR }); slippers('mom'); tint('mom', 0xffb6cc);
-    hollow({ face: 'f_c_neutral', lookAt: PR.ledger.position });
-  }
-  shoot(t);
-};
-// ---- 27 On the counter was a black book with my name on the cover.
-SUB[27] = [
-  { tag: 'pov', ...HM.H4, push: 0.08 },
-  { at: 'book', tag: 'cover', fr: 'S', P: [-0.285, 3.0, -0.5], L: [-0.285, 1.2, -0.95], push: 0.35, fov: 40 },
-];
-SHOTS[27] = (u, t) => {
-  inShop(11, 40, 5 + t);
-  showLedger('y11_0', 0); // closed: the gilt name shows
-  const tB = wd('black', 0, 0.3), tC = wd('cover', 0, 0.92);
-  S('mom', CS, 0, { t, calm: true, face: 'f_c_worried', lookAt: PR.ledger.position }); slippers('mom'); tint('mom', 0xffb6cc); setAge('mom', ageOf('mom', 0.1));
-  armTo('mom', 'R', CS.clone().add(v3(-0.05, 1.15, -0.3)), 0.8); armTo('mom', 'L', CS.clone().add(v3(0.05, 1.12, -0.3)), 0.8);
-  const drum = tagIs('pov') ? Math.max(0, Math.sin((t - tB) * 18)) * (t > tB ? 1 : 0) : 0;
-  const trace = tagIs('cover') ? between(tC - 0.2, CUR.d) : 0;
-  hollow({ hand: tagIs('cover') ? SL(-1.05 + 0.4 * trace, 1.32, -1.05) : SL(-0.75, 1.32 + 0.06 * drum, -1.2), lookAt: PR.ledger.position, pen: false, face: 'f_c_smug' });
-  if (tagIs('pov')) { PR.mullion.visible = true; }
-  shoot(t);
-};
-
-
-// ---- the count, shared: who has paid stands along the window wall, who has not waits in the line toward the door
-const PAYW = Object.fromEntries(PAYERS); // id -> watch before paying tonight
-function crowdIn(t, paid, o = {}) { // paid: how many of QUEUE have paid (they stand at GRP), the rest wait in LQ (from LQ[1])
-  QUEUE.forEach((id, k) => {
-    if (o.skip && o.skip.includes(id)) return;
-    let p, ry;
-    if (k < paid) { p = GRP[k]; ry = faceTo(p, SL(0.2, 0, -1.2)); }
-    else { const j = k - paid + 1; if (j >= LQ.length) { p = LQ[LQ.length - 1].clone().add(v3(0.1 * (j - LQ.length + 1), 0, 0.75 * (j - LQ.length + 1))); } else p = LQ[j]; ry = faceTo(p, SL(0.2, 0, -1.0)) + 0.1 * Math.sin(k * 5); }
-    const ch = S(id, p, ry, { t: t + k, calm: true, face: o.face || (k < paid ? 'f_c_sad' : 'f_c_worried'), lookAt: o.lookAt || SL(0.2, 1.4, -0.9), lookW: 0.5, scared: id === 'marsh' && k >= paid ? 0.12 : 0 });
-    ch._listen = !o.lookAt;
-    if (o.busy !== false) { const nb = CH[QUEUE[k - 1]] || CH[QUEUE[k + 1]]; business(id, k, nb && nb.g.userData.active ? nb.g.position.clone().setY(nb.g.position.y + 1.7) : null); }
-    setAge(id, ageOf(id, 0.1 + (k < paid ? 0.06 : 0))); setWatch(id, k < paid ? PAYW[id] - 1 : PAYW[id]);
-    if (id === 'kaplan') CH.kaplan.cane.visible = true; if (id === 'mom') { slippers('mom'); tint('mom', 0xffb6cc); }
-  });
-}
-// one payment at the counter: id lays the wrist down, the pen comes down on tw
-function payShot(id, tw, t, o = {}) {
-  const k = QUEUE.indexOf(id), a = PAYW[id];
-  payer(id, { w: o.w ?? 1, face: o.face || (rx(t, tw, 'f_c_worried', 'f_c_sad')), act: o.act });
-  CH[id].setFace(o.face || (rx(t, tw, 'f_c_worried', 'f_c_sad')));
-  pay(id, a, a - 1, tw, ageOf(id, 0.1));
-  if (id === 'kaplan') CH.kaplan.cane.visible = true; if (id === 'mom') { slippers('mom'); tint('mom', 0xffb6cc); }
-  hollow({ tgt: watchPos(id).add(v3(0, 0.09, 0)), taps: [tw], lookAt: watchPos(id) });
-  return k;
-}
-// the master clock in the count (minutes after 11:00 on line i, local time t)
-function countClock(i, t) {
-  const J = (w, n = 0) => wd(w, n, 0.5);
-  if (i === 36) return [jump(49, J('year'), t), 0];
-  if (i === 37) return [jump(50, J('one'), t), 0];
-  if (i === 38) return [51, 0];
-  if (i === 39) return [jump(51, J('three'), t), 0];
-  if (i === 40) { let m = 52; for (const w of ['five', 'seven', 'nine', 'eleven']) m = t >= J(w) ? m + 1 : m; const last = ['eleven', 'nine', 'seven', 'five'].find(w => t >= J(w)); return [last ? m - 1 + spr(t - J(last), 7, 0.35) : m, 0]; }
-  if (i === 41) return [jump(56, J('nobody'), t), 0];
-  if (i <= 43) return [57, 0];
-  return [58, 0];
-}
-// ---- 28 "Year one, one year. Year two, two years."
-SUB[28] = [
-  { tag: 'y1', ...HM.H4, push: 0.05 },
-  // QA: each page whole and upright (the old insert cropped the heading): YEAR 1 on "one year", YEAR 2 on "Year two"
-  { at: 'one#1', tag: 'p1', ...HM.LPr, push: 0.06 }, // (only the right-hand page carries the spread's text: year 1 is shown there as 'y0_1')
-  { at: 'year#2', tag: 'y2', ...HM.LPr, push: 0.1 },
-];
-SHOTS[28] = (u, t) => {
-  inShop(11, 41, 3 + t); showLedger(tagIs('p1') ? 'y0_1' : 'y1_2', 1);
-  if (tagIs('y1')) { // reads aloud to the lens, one long finger up on each "one"
-    const up = tw => after(tw - 0.1, 7, 0.5) * (1 - between(tw + 0.35, tw + 0.55));
-    hollow({ hand: HFINGER, handW: Math.max(up(wd('one', 0, 0.15)), up(wd('one', 1, 0.3))), lookAt: 'cam', lookW: 0.6, pen: false, talk: true, face: 'f_c_smug' });
-  } else {
-    hollow({ hand: HOFF, lookAt: PR.ledger.position, pen: false, talk: true }); // QA: the hand stays off the page
-  }
-  S('mom', CS, 0, { t, calm: true, face: 'f_c_worried', lookAt: PR.ledger.position }); slippers('mom'); tint('mom', 0xffb6cc);
-  shoot(t);
-};
-// ---- 29 Every birthday, the price went up by one.
-SUB[29] = [
-  // QA: the same locked page insert as line 28, so the heading's number visibly climbs (4, 6, 8 ... 12) as the pages flip
-  { tag: 'flip', ...HM.LPr, push: 0.06 },
-  { at: 'up', tag: 'col', ...HM.LPr, push: 0.12 },
-];
-SHOTS[29] = (u, t) => {
-  inShop(11, 42, 3 + t);
-  // QA: the flips spread evenly up to "up" (2, 4, 6, 8, 10), then year 12 lands on "up"
-  const tU = subT('col'), fp = tU / 5, n = tagIs('flip') ? Math.min(4, Math.floor(t / fp)) : 5; showLedger(['y1_2', 'y3_4', 'y5_6', 'y7_8', 'y9_10', 'y11_0'][n], 1);
-  PR.flipPage.visible = tagIs('flip'); PR.flipPage.rotation.z = -PI * ((t / fp) % 1);
-  hollow({ hand: HOFF, lookAt: PR.ledger.position, pen: false });
-  shoot(t);
-};
-// ---- 30 Under every year was a list of who paid.
-SUB[30] = [
-  // QA: the list itself (was Hollow's face): low across the page from the customer's side, Hollow's finger running down the names
-  { tag: 'page', fr: 'S', P: [-0.37, 1.66, -0.3], L: [-0.33, 1.12, -1.05], push: 0.12, fov: 42 },
-  { at: 'who', tag: 'dan', fr: 'S', P: [-1.3, 1.85, 0.9], L: [-1.25, 1.55, 4.4], fov: 52 },
-];
-SHOTS[30] = (u, t) => {
-  inShop(11, 43, 3 + t); showLedger('y7_8', 1);
-  if (tagIs('page')) {
-    hollow({ hand: SL(-0.08, 1.24, -1.2 + 0.45 * between(0, subT('dan'))), lookAt: PR.ledger.position, pen: false }); // one long finger down the names (the tick column)
-    // (Mom is left out of this insert: at CS her sleeve filled half the lens)
-  } else { peekIn(t, { face: t < wd('paid', 0, 0.85) ? 'f_c_worried' : 'f_c_shock' }); hollow({ face: 'f_c_neutral', lookAt: PR.ledger.position }); }
-  shoot(t);
-};
-// Daniel's face over the sill, seen from INSIDE through the window (26b, 30b): o.rise 0 = hidden, 1 = eyes over the sill
-function peekIn(t, o = {}) {
-  const r = o.rise ?? 1;
-  S('dan', PEEK.clone().add(v3(0, -0.85 + 0.84 * r, 0)), 0, { t, face: o.face || 'f_c_worried', lookAt: o.lookAt || SL(0, 1.6, -1), lookW: 0.6 });
-  armTo('dan', 'L', PEEK.clone().add(v3(-0.3, 1.25, -0.42)), 0.9); armTo('dan', 'R', PEEK.clone().add(v3(0.3, 1.25, -0.42)), 0.9);
-  PR.mullion.visible = true;
-}
-// Daniel at the window seen from OUTSIDE (his face lit by the window glow)
-function peekOut(t, o = {}) {
-  const p = v3(-31.25, 0.16, 8.95);
-  S('dan', p.clone().add(v3(0, o.low ? -0.35 : -0.1, 0)), PI, { t, face: o.face || 'f_c_worried', act: [[0, 'crouch', { hold: 0.5, s: 0.5 }]], lookAt: v3(-31.25 + (o.scan ? 0.4 * Math.sin(t * 5) : 0), 1.3, 11), lookW: 0.8 });
-  armTo('dan', 'L', v3(-31.0, 1.15, 9.3), o.hands ?? 0.9); armTo('dan', 'R', v3(-31.5, 1.15, 9.3), o.hands ?? 0.9);
-  prac.position.set(-31.25, 1.6, 9.9); prac.intensity = 5; prac.distance = 4; prac.color.set(0xffc070);
-}
-// ---- 31 Mom. Mr. Kaplan. Mrs. Ruiz. Every name on our street.
-SUB[31] = [
-  { tag: 'qmom', ...HM.H4r, push: 0.08 },
-  { at: 'mr', tag: 'qkap', fr: 'S', P: [-0.9, 2.5, -2.3], L: [0.85, 2.35, 1.45], push: 0.08, fov: 46, keepNear: true },
-  { at: 'mrs', tag: 'ruiz', fr: 'S', L: [-0.37, 1.15, -0.8], a: 0, e: 80, r: 0.75, push: 0.15, fov: 32 }, // RUIZ (struck) on the year-12 page, Hollow's finger on it
-  { at: 'every', tag: 'faces', fr: 'S', P: [-0.6, 2.3, -0.4], L: [1.8, 2.2, 3.4], pan: 10, push: 0.05, roll: [0, 4], fov: 54 },
-];
-SHOTS[31] = (u, t) => {
-  inShop(11, 44, 3 + t); showLedger('y11_0', 1);
-  const tK = wd('kaplan', 0, 0.3), tE = wd('every', 0, 0.6);
-  if (tagIs('faces')) { // the line turns to the lens one by one
-    hollow({ face: 'f_c_neutral', lookAt: PR.ledger.position });
-    const ids = QUEUE.slice(1, 9), turn = (id, k) => between(tE + 0.12 * k, tE + 0.12 * k + 0.35);
-    wallFaces(SL(-0.6, 2.3, -0.4).toArray(), SL(1.8, 2.2, 3.4).toArray(), ids, { lookWf: (id, k) => 0.2 + 0.75 * turn(id, k), face: (id, k) => turn(id, k) > 0.5 ? 'f_c_sad' : 'f_c_worried', y: 0 });
-    for (const id of ids) { setWatch(id, defWatch(id)); setAge(id, ageOf(id, 0.1)); } CH.kaplan.cane.visible = true;
-    S('mom', CS, 0, { t, calm: true, face: 'f_c_sad', lookAt: PR.ledger.position, headX: 0.25 }); slippers('mom'); tint('mom', 0xffb6cc);
-  } else {
-    crowdIn(t, 0, { skip: ['mom'], face: 'f_c_worried' });
-    const row = t < tK ? 0 : 1;
-    hollow({ hand: tagIs('ruiz') ? SL(-0.22, 1.21, -0.83) : SL(-0.05 + 0.15 * ((t - (row ? tK : 0)) % 0.6), 1.3, -1.25 + 0.045 * row), lookAt: PR.ledger.position, pen: false });
-    S('mom', CS, 0, { t, calm: true, face: 'f_c_sad', lookAt: PR.ledger.position, headX: 0.3 }); slippers('mom'); tint('mom', 0xffb6cc); // eyes down
-    if (tagIs('qkap')) CH.kaplan.setFace('f_c_angry');
-  }
-  shoot(t);
-};
-// ---- 32 There was no sports car. There was no pool.
-SUB[32] = [
-  { tag: 'drive', P: [19.2, 2.4, 2.7], L: [15.7, 0.6, 10.4], push: 0.14, fov: 50 }, // = SUB[9]'s locked setup: the RESERVED SPORTS CAR sign reads
-  { at: 'there#1', tag: 'pool', L: [-4.7, -0.9, 22.2], a: 10, e: 58, r: 8.0, fov: 46 },
-];
-SHOTS[32] = (u, t) => {
-  nightSt(v3(5, 0, 14), { m: 45, lantern: false });
-  if (tagIs('drive')) { const tC = wd('car', 0, 0.45); tarpPose({ lift: between(tC - 0.5, tC - 0.15) * (1 - between(tC - 0.15, tC + 0.1)) }); }
-  else { PR.board.rotation.z = -0.05 * Math.sin((t - wd('there', 1, 0.6)) * 9) * Math.exp(-Math.max(0, t - wd('there', 1, 0.6)) * 2); if (PR.flam) PR.flam.scale.y = 1 - 0.3 * between(wd('pool', 0, 0.85) - 0.1, wd('pool', 0, 0.85) + 0.4); PR.suitP.rotation.x = 0.3 * Math.sin(t * 2.7); }
-  shoot(t);
-};
-// ---- 33 There was only me.
-SUB[33] = [{ tag: 'dan', L: [-31.25, 1.75, 8.55], a: 180, e: 2, r: 5.6, push: 0.12, fov: 38 }]; // QA: pulled back (no face close-ups): one small boy at the bright window
-SHOTS[33] = (u, t) => {
-  if (tagIs('dan')) CUR.noShadow = true; // close on Daniel by the lit window: the moon's shadow pass is invisible here (frame budget)
-  nightSt(v3(-31, 0, 9), { m: 46 }); queueOut(t, { skip: ['mom', 'kaplan'] });
-  const tMe = wd('me', 0, 0.8);
-  { const sink = 0.09 * ease(seg(t, tMe - 0.1, CUR.d + 0.4)), p = v3(-31.25, 0.16 - sink, 8.55); S('dan', p, faceTo(p, v3(-31.25, 0, 5)), { t, face: rx(t, tMe, 'f_c_shock', 'f_c_sad'), lookAt: 'cam', lookW: 0.6 });
-    const ex = after(tMe - 0.05, 3, 0.6); CH.dan.P.Torso.rotateX(-0.07 * Math.min(1, ex)); CH.dan.P.Head.rotateX(-0.08 * Math.min(1, ex));
-    // LOOK: not arms-at-sides: one hand comes up to his chest on "me", the other grips that elbow
-    CH.dan.g.updateMatrixWorld(true); const hk = after(tMe - 0.35, 5, 0.55);
-    armTo('dan', 'R', CH.dan.g.localToWorld(v3(0.12, 1.42, -0.32)), hk); armTo('dan', 'L', CH.dan.g.localToWorld(v3(-0.32, 1.12, -0.3)), 0.6 + 0.4 * hk); } // the breath goes out of him
-  shoot(t);
-};
-// ---- 34 My watch didn't say one because I was her number one.
-SUB[34] = [
-  { tag: 'sit', L: [-31.25, 1.75, 8.55], a: 180, e: 2, r: 5.6 / 1.12, push: 0.06, fov: 38 }, // LOOK: carries 33's push on (was r 2.9: a face filling the frame)
-  { at: 'because', tag: 'mem', ...HM.H4r, push: 0.08 },
-];
-SHOTS[34] = (u, t) => {
-  if (tagIs('sit')) {
-    CUR.noShadow = true; nightSt(v3(-31, 0, 9), { m: 47 }); queueOut(t, { skip: ['mom', 'kaplan'] });
-    const d33 = shotStart(34) - shotStart(33), me33 = (lineWordTime(33, 'me', 0) ?? shotStart(33) + 0.8 * d33) - shotStart(33); // carry 33's sink on (one held push across the cut)
-    const sink = 0.09 * ease(seg(d33 + t, me33 - 0.1, d33 + 0.4)), p = v3(-31.25, 0.16 - sink, 8.55), w = after(wd('watch', 0, 0.2) - 0.1, 5, 0.6);
-    S('dan', p, faceTo(p, v3(-31.25, 0, 5)), { t, face: 'f_c_sad', lookAt: watchPos('dan'), lookW: 0.8 * w }); wristUp('dan', w, { y: 1.05, z: -0.6 });
-    CH.dan.P.Torso.rotateX(-0.07); CH.dan.P.Head.rotateX(-0.08 * (1 - w));
-    prac.position.set(-31.25, 1.8, 9.6); prac.intensity = 4; prac.distance = 4; prac.color.set(0xffc070);
-  } else { // Mom at the counter looks at her own watch, tender
-    inShop(11, 47, 8 + t); showLedger('y11_0', 1); hollow({ face: 'f_c_neutral', lookAt: PR.ledger.position });
-    crowdIn(t, 0, { skip: ['mom'] });
-    S('mom', CS, 0, { t, calm: true, face: t < wd('number', 0, 0.7) ? 'f_c_sad' : 'f_c_happy', lookAt: watchPos('mom'), lookW: 0.8 }); wristUp('mom', 1, { y: 1.45, z: -0.45 }); slippers('mom'); tint('mom', 0xffb6cc);
-  }
-  shoot(t);
-};
-// Daniel sitting on the cobbles under the window, back to the shop wall
-function sitWall(t, o = {}) {
-  const p = v3(-31.0, 0.0, 8.95);
-  S('dan', p.clone().add(v3(0, sitY('dan') * (o.low ? 1.1 : 0.85), 0)), 0, { t, sit: true, face: o.face || 'f_c_sad', headX: o.headX ?? 0.35 });
-  if (o.wrist) { armTo('dan', 'L', p.clone().add(v3(0.0, 0.85, -0.5)), o.wrist); }
-  if (o.knees) { armTo('dan', 'L', p.clone().add(v3(0.12, 0.72, -0.45)), o.knees); armTo('dan', 'R', p.clone().add(v3(-0.12, 0.72, -0.45)), o.knees); }
-  prac.position.set(-31.0, 1.9, 9.6); prac.intensity = 4; prac.distance = 4; prac.color.set(0xffc070);
-}
-// ---- 35 It said one because that's all I ever had.
-SUB[35] = [
-  { tag: 'wide', L: [-31.0, 1.15, 8.75], a: 182, e: -10, r: 4.6, push: 0.08, fov: 42 },
-  { at: 'had', tag: 'watch', ...HM.H3o, trkW: 'dan' },
-];
-SHOTS[35] = (u, t) => {
-  CUR.noShadow = true; nightSt(v3(-31, 0, 9), { m: 48 }); queueOut(t, { skip: ['mom', 'kaplan'] });
-  const tH = wd('had', 0, 0.9);
-  if (tagIs('watch')) sitWall(t, { face: 'f_c_sad', wrist: 1, headX: 0.15 });
-  else sitWall(t, { face: t < wd('all', 0, 0.6) ? 'f_c_sad' : 'f_c_cry', knees: after(0.1, 4, 0.7) });
-  shoot(t);
-};
-// ---- 36 "Year twelve," Mr. Hollow said. "Twelve years. Tonight, or never."
-SUB[36] = [
-  { tag: 'top', ...HM.H6i, push: 0.1 },
-  { at: 'said', tag: 'ots', ...HM.H4, push: 0.04, crash: 0.35, crashAt: 'twelve#1' },
-  { at: 'tonight', tag: 'cu', ...HM.H2, roll: [-20, -20] },
-];
-SHOTS[36] = (u, t) => {
-  const [m] = countClock(36, t); inShop(11, m, 10 + t);
-  showLedger('y11_0', 1);
-  const tT = wd('twelve', 1, 0.5), tN = wd('never', 0, 0.9);
-  crowdIn(t, 0, { face: t > wd('said', 0, 0.35) ? 'f_c_worried' : 'f_c_neutral', lookAt: SL(0.3, 2.1, -1.7) });
-  if (tagIs('ots')) hollow({ hand: HFINGER, handW: after(tT - 0.15, 7, 0.5), pen: true, lookAt: 'cam', lookW: 0.8, talk: true, face: t < tT ? 'f_c_neutral' : 'smile' }); // pen up on "Twelve"
-  else hollow({ lookAt: tagIs('top') ? SL(0.3, 1.5, 0.6) : MC_AT, talk: tagIs('top'), face: 'f_c_neutral' });
-  shoot(t);
-};
-// ---- 37 Mom stepped up first. "One."
-SUB[37] = [
-  { tag: 'step', fr: 'S', L: [0.4, 1.55, 0.3], a: 300, e: -6, r: 4.6, push: 0.08, roll: [0, -2], fov: 48 },
-  { at: 'one', tag: 'tap', ...HM.H3, trkW: 'mom', push: 0.15 },
-];
-SHOTS[37] = (u, t) => {
-  const [m] = countClock(37, t); inShop(11, m, 15 + t); showLedger('y11_0', 1);
-  const tS = wd('stepped', 0, 0.2), tU = wd('up', 0, 0.35), tO = wd('one', 0, 0.85);
-  crowdIn(t, 0, { skip: ['mom'] });
-  if (tagIs('step')) {
-    walk('mom', LQ[1], CS, between(tS - 0.15, tS + 0.55), t, { speed: 4, face: rx(t, tU, 'f_c_worried', 'f_c_neutral') }); slippers('mom'); tint('mom', 0xffb6cc); setAge('mom', ageOf('mom', 0.1));
-    moveLean('mom', tS - 0.15, tS + 0.55); wristUp('mom', after(tS + 0.6, 5, 0.6) * 0.8, { y: 1.3, z: -0.6 }); // a breath in, the step, then her wrist comes up ready
-    hollow({ hand: HREST, lookAt: CH.mom.g.position.clone().setY(1.6) });
-  } else payShot('mom', tO, t, { face: 'f_c_neutral' });
-  shoot(t);
-};
-// ---- 38 Mr. Kaplan. "Two."
-SUB[38] = [{ tag: 'side', ...HM.H4r, push: 0.1 }];
-SHOTS[38] = (u, t) => {
-  const [m] = countClock(38, t); inShop(11, m, 25 + t); showLedger('y11_1', 1);
-  const tK = wd('kaplan', 0, 0.3), tT = wd('two', 0, 0.8);
-  crowdIn(t, 1, { skip: ['kaplan'] });
-  payShot('kaplan', tT, t, { w: after(tK - 0.1, 8, 0.4), face: 'f_c_angry' });
-  shoot(t);
-};
-// ---- 39 The baker. The mailman. "Three. Four."
-SUB[39] = [
-  { tag: 'two', ...HM.H4r, push: 0.12 },
-  { at: 'mailman', tag: 'taps', ...HM.H4r, push: 0.06, pan: -4, roll: [0, -2] },
-];
-SHOTS[39] = (u, t) => {
-  const [m] = countClock(39, t); inShop(11, m, 35 + t); showLedger('y11_2', 1);
-  const tB = wd('baker', 0, 0.15), tM = wd('mailman', 0, 0.4), t3 = wd('three', 0, 0.65), t4 = wd('four', 0, 0.85);
-  crowdIn(t, 2, { skip: ['baker', 'mail'] });
-  const pb = CS.clone().add(v3(-0.4, 0, 0)), pm = CS.clone().add(v3(0.42, 0, 0.05));
-  payer('baker', { pos: pb, w: tagIs('two') ? after(tM, 5, 0.6) : 1, face: rx(t, t3, 'f_c_neutral', 'f_c_sad'), act: [[tB - 0.1, 'clap', { upper: 'T', s: 0.5 }], [tB + 0.6, null]] }); pay('baker', 12, 11, t3, ageOf('baker', 0.1));
-  payer('mail', { pos: pm, w: tagIs('two') ? after(tM + 0.3, 5, 0.6) : 1, face: rx(t, t4, 'f_c_worried', 'f_c_sad') }); pay('mail', 20, 19, t4, ageOf('mail', 0.1)); CH.mail.bag.visible = t < tM;
-  const id = t < t3 + 0.25 ? 'baker' : 'mail';
-  hollow({ tgt: watchPos(id).add(v3(0, 0.09, 0)), taps: [t3, t4], lookAt: watchPos(id) });
-  if (t > tB - 0.1 && t < tB + 0.9) { PR.flour.visible = true; PR.flour.position.copy(pb).add(v3(0, 1.0, -0.2)); PR.flour.material.opacity = 0.6 * (1 - between(tB, tB + 0.9)); PR.flour.scale.setScalar(0.4 + 0.8 * between(tB - 0.1, tB + 0.9)); }
-  shoot(t);
-};
-// ---- 40 Five. Six. Seven. Eight. Nine. Ten. Eleven.
-const N40 = ['five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'];
-SUB[40] = [
-  { tag: 'odell', ...HM.H3, trkW: 'odell', push: 0.2 },
-  { at: 'six', tag: 'voss', ...HM.H4r, push: 0.25 },
-  { at: 'seven', tag: 'marsh', ...HM.H6i, push: 0.15, roll: [0, -3] },
-  { at: 'eight', tag: 'lin', ...HM.H3, trkW: 'lin', push: 0.3 },
-  { at: 'nine', tag: 'cole', ...HM.H3, trkW: 'cole', push: 0.2 },
-  { at: 'ten', tag: 'bird', ...HM.H4r, push: 0.3 },
-  { at: 'eleven', tag: 'khan', ...HM.H4r, push: 0.4, roll: [0, -5] }, // the last tap stays in frame (its sound plays only when seen)
-];
-SHOTS[40] = (u, t) => {
-  const [m] = countClock(40, t); inShop(11, m, 40 + t);
-  const k = ['odell', 'voss', 'marsh', 'lin', 'cole', 'bird', 'khan'].indexOf(CUR.tag), id = QUEUE[4 + k], tw = wd(N40[k], 0, (k + 0.5) / 7);
-  showLedger('y11_' + (4 + k + (t >= tw ? 1 : 0)), 1);
-  crowdIn(t, 4 + k, { skip: [id] });
-  if (id === 'khan' && t > tw + 0.35) { walk('khan', CS, GRP[10], between(tw + 0.35, tw + 1.5), t, { speed: 3.5, sad: true, face: 'f_c_sad' }); setWatch('khan', 17); setAge('khan', ageOf('khan', 0.16)); hollow({ hand: HREST }); }
-  else payShot(id, tw, t, { w: id === 'marsh' ? 0.85 + 0.15 * between(tw - 0.3, tw - 0.08) : 1 });
-  if (id === 'marsh') CH.marsh.P.ArmL.rotateZ(0.03 * Math.sin(t * 33) * (t < tw ? 1 : 0.3));
-  shoot(t);
-};
-// ---- 41 Then nobody.
-SUB[41] = [{ tag: 'empty', ...HM.H6i }];
-SHOTS[41] = (u, t) => {
-  const [m] = countClock(41, t); inShop(11, m, 50 + t); showLedger('y11_11', 1);
-  crowdIn(t, 11, { face: 'f_c_worried' });
-  QUEUE.forEach((id, k) => { CH[id].P.Head.rotateY(0.6 * Math.sin(t * 2.2 + k * 1.7) * between(0.2, 0.6)); });
-  const tap = Math.max(0, Math.sin((t - 0.3) * 10)) * (t > 0.3 && t < 0.95 ? 1 : 0);
-  hollow({ hand: SL(-0.25, 1.32 + 0.06 * tap, -1.1), lookAt: SL(0.3, 1.5, 0.6) });
-  shoot(t);
-};
-// ---- 42 Mrs. Ruiz used to be twelve.
-SUB[42] = [
-  { tag: 'page', ...HM.H6i },
-  // QA: on "Ruiz" the year-12 page, close on its last line: "12. RUIZ", struck through in red (she used to be twelve)
-  { at: 'ruiz', tag: 'row', ...HM.LPr, P: [-0.31, 2.05, -0.8], L: [-0.31, 1.15, -0.8], push: 0.1 },
-  { at: 'twelve', tag: 'mom', ...HM.H4r, push: 0.1 },
-];
-SHOTS[42] = (u, t) => {
-  inShop(11, 57, t); showLedger('y11_11', 1);
-  crowdIn(t, 11, { face: 'f_c_sad', lookAt: tagIs('mom') ? RUIZC : null }); // nobody steps up: the customer spot stays empty
-  hollow({ face: 'f_c_neutral', lookAt: tagIs('mom') ? 'cam' : SL(0.3, 1.5, 0.6), lookW: 0.5, ...(tagIs('row') ? { hand: HOFF } : {}) });
-  shoot(t);
-};
-// ---- 43 Behind the counter, a clock with her name on it was ticking.
-SUB[43] = [
-  { tag: 'past', ...HM.H4, push: 0.06 },
-  { at: 'clock', tag: 'plate', fr: 'S', L: [0.0, 2.55, -3.25], L1: [0.0, 2.4, -3.2], a: -10, e: 0, r: 1.2, push: 0.08, crash: 0.55, crashAt: 'name', fov: 40 },
-];
-SHOTS[43] = (u, t) => {
-  inShop(11, 57, 55 + t); showLedger('y11_11', 1);
-  hollow({ hand: HREST, lookAt: t > wd('counter', 0, 0.3) ? RUIZC : 'cam', lookW: 1 });
-  shoot(t);
-};
-
-
-// ---- 44 At 11:59, my watch started blinking.
-SUB[44] = [
-  { tag: 'mc', ...HM.H2, push: 0.12, roll: [-22, -25] },
-  { at: 'watch', tag: 'dan', ...HM.H3o, trkW: 'dan' },
-];
-SHOTS[44] = (u, t) => {
-  const t59 = wd('1159', 0, 0.15), tS = wd('started', 0, 0.6), tB = wd('blinking', 0, 0.85);
-  if (tagIs('mc')) { inShop(11, jump(58, t59, t), 50 + t); pendulums(curT, t > t59 ? 0.6 * Math.exp(-(t - t59) * 2) : 0); hollow({ hand: HREST }); }
-  else {
-    nightSt(v3(-31, 0, 9), { m: 59 }); queueOut(t, { skip: QUEUE });
-    sitWall(t, { face: rx(t, tS, 'f_c_sad', 'f_c_shock'), wrist: 1, headX: 0.15 });
-    blink(t, tS);
-    if (t > tB) armTo('dan', 'R', watchPos('dan').add(v3(0, 0.06, 0.05)), after(tB, 6, 0.6));
-    const on = t >= tS && Math.floor((t - tS) * 4) % 2 === 1; red.color.set(0xff2a1a); red.position.copy(watchPos('dan')).add(v3(0, 0.1, -0.1)); red.intensity = on ? 4 : 0; red.distance = 1.6;
-  }
-  shoot(t);
-};
-// ---- 45 "I'll pay another," Mom said. "One a night," said Mr. Hollow.
-SUB[45] = [
-  { tag: 'mom', ...HM.H4r },
-  { at: 'one', tag: 'no', ...HM.H4 },
-];
-SHOTS[45] = (u, t) => {
-  inShop(11, 59, 18 + t); showLedger('y11_11', 1);
-  const tP = wd('pay', 0, 0.2), tO = wd('one', 0, 0.55), tN = wd('night', 0, 0.65), tH = wd('hollow', 0, 0.95), tSd = wd('said', 1, 0.75);
-  crowdIn(t, 11, { skip: ['mom'] });
-  const out = after(tN, 6, 0.5);
-  S('mom', CS.clone().add(v3(0, 0, 0.15 * out)), 0, { t, face: 'f_c_cry', act: [[tP - 0.4, 'lunge', { upper: 'T', s: 0.6 }], [tP + 0.3, null]], lookAt: SL(0.3, 2.2, -1.7) }); slippers('mom'); tint('mom', 0xffb6cc);
-  armTo('mom', 'L', WR.clone().add(v3(0, 0.02, 0.3 * out)), after(tP - 0.1, 9, 0.4)); setWatch('mom', 8); setAge('mom', ageOf('mom', 0.16));
-  hollow({ hand: HFINGER, handW: after(tO - 0.15, 6, 0.6), lookAt: tagIs('no') ? 'cam' : CH.mom.g.position.clone().setY(1.6), lookW: 0.7, pen: false, face: 'f_c_neutral' });
-  if (tagIs('no')) CH.hollow.P.Head.rotateY(0.22 * Math.sin((t - tN) * 5) * between(tN, tN + 0.3)); // a slow head shake
-  if (tagIs('no') && t > tSd) for (const id of ['voss', 'lin']) wristUp(id, after(tSd, 5, 0.5) * (1 - between(tH, tH + 0.4)));
-  shoot(t);
-};
-// ---- 46 I stepped inside. "Then I'll pay it."
-SUB[46] = [
-  { tag: 'door', fr: 'S', L: [1.75, 1.6, 3.2], a: 165, e: -6, r: 4.4, push: 0.1, roll: [0, 2], fov: 48 },
-  { at: 'then', tag: 'slap', ...HM.H4r, push: 0.05 },
-];
-SHOTS[46] = (u, t) => {
-  inShop(11, 59, 31 + t); showLedger('y11_11', 1);
-  const tS = wd('stepped', 0, 0.2), tT = wd('then', 0, 0.6), tP = wd('pay', 0, 0.8);
-  crowdIn(t, 11, { skip: ['mom'], face: t > tS + 0.2 ? 'f_c_shock' : 'f_c_worried', lookAt: tagIs('door') && t > tS ? SL(2.0, 1.4, 3.2) : null, busy: t < tS });
-  S('mom', CS.clone().add(v3(-0.75, 0, 0.35)), 0.6, { t, face: tagIs('slap') ? 'f_c_shock' : 'f_c_cry', lookAt: tagIs('door') ? SL(2, 1.4, 3.2) : CS.clone().setY(1.2) }); slippers('mom'); tint('mom', 0xffb6cc); setWatch('mom', 8);
-  if (tagIs('door')) {
-    if (PR.inDoor) PR.inDoor.rotation.y = 1.5 * Math.max(0.25, after(tS - 0.35, 2.6, 0.5));
-    walk('dan', SL(1.9, 0, 4.3), SL(1.6, 0, 2.7), between(tS - 0.2, CUR.d + 0.3), t, { speed: 4, face: 'f_c_worried' }); moveLean('dan', tS - 0.2, CUR.d + 0.3, 0.8);
-    armTo('dan', 'R', IBELL.clone().add(v3(0, -0.12, 0)), after(tS, 6, 0.5) * (1 - between(tS + 0.6, tS + 0.9)));
-    bellRing(PR.inBell, [tS], t, 0.12);
-    hollow({ hand: HREST, lookAt: CH.dan.g.position.clone().setY(1.5) });
-  } else {
-    payer('dan', { w: after(tP - 0.15, 10, 0.4), face: 'f_c_angry', lookAt: SL(0.3, 2.2, -1.7) }); blink(t + 100, 0);
-    hollow({ hand: HREST, lookAt: CH.dan.g.position.clone().setY(1.3), face: 'f_c_neutral' });
-  }
-  shoot(t);
-};
-// ---- 47 Mr. Hollow smiled. "You only have one."
-SUB[47] = [
-  { tag: 'ots', ...HM.H4r, P: [2.0, 3.0, -2.75], push: 0.08 },
-  { at: 'you', tag: 'smile', ...HM.H4, push: 0.3 },
-];
-SHOTS[47] = (u, t) => {
-  inShop(11, 59, 40 + t); showLedger('y11_11', 1);
-  const tSm = wd('smiled', 0, 0.3), tOn = wd('only', 0, 0.6), tO = wd('one', 0, 0.85);
-  crowdIn(t, 11, { skip: ['mom'] });
-  S('mom', CS.clone().add(v3(-1.45, 0, 0.1)), 0.6, { t, face: 'f_c_cry', lookAt: CH.hollow.g.position.clone().setY(2.2) }); slippers('mom'); tint('mom', 0xffb6cc); setWatch('mom', 8);
-  payer('dan', { w: 1, face: tagIs('ots') ? 'f_c_worried' : 'f_c_angry', lookAt: SL(0.3, 2.1, -1.6) }); blink(t + 100, 0);
-  const tap = (tw) => after(tw - 0.12, 10, 0.4) * (1 - between(tw + 0.05, tw + 0.25));
-  hollow({ hand: watchPos('dan').add(v3(0, 0.12 - 0.07 * Math.max(tap(tOn), tap(tO)), 0.0)), handW: tagIs('smile') ? 1 : 0, lean: 0.2 + 0.25 * between(0, 0.8), face: tagIs('smile') ? 'smile' : 'f_c_neutral', lookAt: CH.dan.g.position.clone().setY(1.4), pen: false });
-  shoot(t);
-};
-// ---- 48 Then the bell over the door rang.
-SUB[48] = [{ tag: 'bell', fr: 'S', L: [2.35, 2.72, 3.25], a: 201, e: -43, r: 1.7, pan: 8, push: 0.15, roll: [0, 6], fov: 36 }];
-SHOTS[48] = (u, t) => {
-  inShop(11, 59, 47 + t); showLedger('y11_11', 1);
-  const tR = wd('rang', 0, 0.75);
-  prac.position.copy(IBELL).add(v3(-0.35, -0.5, -0.6)); prac.intensity = 5; prac.distance = 3; prac.color.set(0xffc070);
-  if (PR.inDoor) PR.inDoor.rotation.y = 1.5 * after(tR - 0.05, 9, 0.35);
-  bellRing(PR.inBell, t > tR - 0.1 ? [tR - 0.05] : [], t, 0.75);
-  crowdIn(t, 11, { skip: ['mom'], face: t > tR ? 'f_c_shock' : 'f_c_worried', lookAt: t > tR ? SL(1.8, 1.5, 3.4) : null, busy: t < tR });
-  if (t > tR - 0.05) S('ben', SL(1.8, 0, 4.15), PI * 0, { t, face: 'f_c_worried', act: [[tR - 0.05, 'run', { s: 0.5 }]] });
-  shoot(t);
-};
-// ---- 49 It was Benji, out of breath, in his pajamas.
-SUB[49] = [
-  { tag: 'door', fr: 'S', L: [2.1, 1.5, 3.2], a: 200, e: -8, r: 3.6, push: 0.1, roll: [0, 3], fov: 56 },
-  { at: 'out', tag: 'pj', fr: 'S', L: [2.1, 1.25, 3.2], a: 196, e: 0, r: 3.2, push: 0.05, fov: 56 },
-];
-SHOTS[49] = (u, t) => {
-  inShop(11, 59, 50 + t); showLedger('y11_11', 1); if (PR.inDoor) PR.inDoor.rotation.y = 1.5;
-  bellRing(PR.inBell, [-0.6], t + CUR.d * 0, 0.6);
-  const tB = wd('breath', 0, 0.45), tP = wd('pajamas', 0, 0.9);
-  crowdIn(t, 11, { skip: ['mom'], face: 'f_c_shock', lookAt: SL(1.8, 1.4, 3.9), busy: false });
-  const pant = Math.sin(t * 9) * 0.04, bent = 1 - between(tP - 0.2, tP + 0.4);
-  prac.position.copy(SL(1.7, 2.3, 2.3)); prac.intensity = 4; prac.distance = 3.5; prac.color.set(0xffc890); // shop lamp on his face
-  const lur = tagIs('door') ? 1 - clamp(spr(t, 1.6, 0.55), 0, 1.2) : 0; // momentum from the run in: slides to a stop with a little overshoot
-  S('ben', SL(2.15, 0, 3.25 + 0.75 * lur), 0, { t, face: t < tB ? 'f_c_worried' : rx(t, tP, 'f_c_worried', 'f_c_grin'), lookAt: SL(0.5, 1.2, 0.5), lookW: 0.5 + 0.5 * bent });
-  CH.ben.P.Torso.rotateX(-(0.55 * bent + pant + 0.3 * Math.sin(PI * clamp(t / 0.55)) * (tagIs('door') ? 1 : 0)));
-  if (tagIs('pj')) { const g = 0.06 * Math.max(0, Math.sin(t * 4.5)); CH.ben.P.Torso.rotateX(-g); CH.ben.P.Head.rotateX(0.25 * g); } // gasps heave the back armTo('ben', 'L', SL(2.0, 0.62, 2.9), bent); armTo('ben', 'R', SL(2.3, 0.62, 2.9), bent);
-  tint('ben', 0x6a8ad0); PR.pjStars.visible = true; CH.ben.g.updateMatrixWorld(true); PR.pjStars.position.copy(CH.ben.g.localToWorld(v3(0, 1.25, -0.205))); PR.pjStars.quaternion.copy(CH.ben.P.Torso.getWorldQuaternion(new THREE.Quaternion()));
-  S('dan', SL(-0.4, 0, 1.3), faceTo(SL(-0.4, 0, 1.3), SL(1.8, 0, 3.9)), { t, face: 'f_c_shock', lookAt: SL(1.8, 1.4, 3.9) }); blink(t, -1);
-  S('mom', SL(-1.2, 0, 0.6), 0.9 + PI, { t, face: 'f_c_cry', lookAt: SL(1.8, 1.4, 3.9) }); slippers('mom'); tint('mom', 0xffb6cc);
-  shoot(t);
-};
-// ---- 50 "You said you'd never sell one," I said. "Not for anything."
-SUB[50] = [
-  { tag: 'two', fr: 'S', L: [1.25, 1.6, 1.85], a: 62, e: 2, r: 2.9, fov: 50, keepNear: true }, // LOOK: was r 2.0 (a crying face filling the frame, cut by the edge)
-  { at: 'not', tag: 'grip', fr: 'S', L: [1.7, 1.55, 2.85], a: 250, e: 4, r: 3.3, fov: 46, keepNear: true },
-];
-SHOTS[50] = (u, t) => {
-  inShop(11, 59, 52 + t); showLedger('y11_11', 1); if (PR.inDoor) PR.inDoor.rotation.y = 1.5;
-  const tN = wd('never', 0, 0.3), tSd = wd('said', 1, 0.55), tA = wd('anything', 0, 0.9);
-  crowdIn(t, 11, { skip: ['mom'], face: 'f_c_worried', lookAt: SL(1.4, 1.4, 3.0) });
-  const pB = SL(1.8, 0, 3.0), pD0 = SL(0.6, 0, 1.1), pD = SL(1.0, 0, 1.5);
-  S('ben', pB, faceTo(pB, pD), { t, face: 'f_c_neutral', lookAt: CH.dan ? pD.clone().setY(1.3) : null }); tint('ben', 0x6a8ad0); pjs();
-  wristUp('ben', after(tSd - 0.1, 5, 0.6) * 0.9, { y: 1.05, z: -0.45 });
-  walk('dan', pD0, pD, between(0, 0.9), t, { speed: 4, face: rx(t, tN, 'f_c_worried', 'f_c_cry') }); if (t > 0.9) S('dan', pD, faceTo(pD, pB), { t, face: rx(t, tN, 'f_c_worried', 'f_c_cry'), lookAt: pB.clone().setY(1.5), talk: 0.5 });
-  blink(t, -1);
-  if (t > tN - 0.15 && t < tSd) armTo('dan', 'R', pB.clone().setY(1.75), after(tN - 0.15, 7, 0.5) * (1 - between(tSd - 0.25, tSd))); // points at Benji on "never"
-  if (t > tSd - 0.1) armTo('dan', 'R', watchPos('ben').add(v3(0, 0.02, 0)), after(tSd - 0.1, 6, 0.5) * (1 + 0.04 * after(tA, 9, 0.4)));
-  if (tagIs('grip')) CH.ben.setFace('f_c_neutral');
-  S('mom', SL(-0.3, 0, 0.6), 0.9 + PI, { t, face: 'f_c_cry', lookAt: SL(1.6, 1.4, 3.3) }); slippers('mom'); tint('mom', 0xffb6cc);
-  shoot(t);
-};
-// ---- 51 "This isn't anything," he said.
-SUB[51] = [
-  { tag: 'ben', fr: 'S', L: [1.7, 1.55, 2.85], a: 250, e: 4, r: 3.3, push: 0.05, fov: 46, keepNear: true },
-  { at: 'he', tag: 'walk', ...HM.H4r, push: 0.05 },
-];
-SHOTS[51] = (u, t) => {
-  inShop(11, 59, 54 + t); showLedger('y11_11', 1); if (PR.inDoor) PR.inDoor.rotation.y = 1.5;
-  const tI = wd('isnt', 0, 0.3), tA = wd('anything', 0, 0.6), tS = wd('said', 0, 0.9);
-  crowdIn(t, 11, { skip: ['mom'], face: 'f_c_worried', lookAt: SL(1.4, 1.4, 3.0) });
-  const pB = SL(1.8, 0, 3.0), pD = SL(1.0, 0, 1.5);
-  if (tagIs('ben')) {
-    S('ben', pB, faceTo(pB, pD), { t, face: rx(t, tA, 'f_c_neutral', 'f_c_happy'), lookAt: pD.clone().setY(1.3) });
-    S('dan', pD, faceTo(pD, pB), { t, face: 'f_c_cry', lookAt: pB.clone().setY(1.5) });
-    wristUp('ben', 0.9 * (1 - between(tI, tI + 0.4)), { y: 1.05, z: -0.45 });
-    armTo('dan', 'R', watchPos('ben').add(v3(0, 0.02, 0)), 1 - between(tI, tI + 0.4));
-    if (t > tI - 0.1) armTo('ben', 'R', handPos('dan', 'R'), after(tI - 0.1, 6, 0.6) * (1 - between(tI + 0.4, tI + 0.7)));
-  } else {
-    walk('ben', pB, CS, between(CUR.lt - CUR.st - 0.1, CUR.d), t, { speed: 4, face: 'f_c_happy' }); moveLean('ben', CUR.lt - CUR.st - 0.1, CUR.d + 0.4, 0.7); // to the counter, steady, a small smile
-    S('dan', pD, faceTo(pD, CH.ben.g.position), { t, face: 'f_c_shock', lookAt: CH.ben.g.position.clone().setY(1.4) });
-    hollow({ hand: HREST, lookAt: CH.ben.g.position.clone().setY(1.4) });
-  }
-  tint('ben', 0x6a8ad0); pjs(); blink(t, -1);
-  S('mom', SL(-0.3, 0, 0.6), 0.9 + PI, { t, face: 'f_c_cry', lookAt: SL(1.6, 1.4, 3.3) }); slippers('mom'); tint('mom', 0xffb6cc);
-  shoot(t);
-};
-// ---- 52 "Twelve," said Mr. Hollow.
-SUB[52] = [{ tag: 'tap', ...HM.H4, crash: 0.35 }];
-SHOTS[52] = (u, t) => {
-  inShop(11, 59, 56 + t);
-  const tT = wd('twelve', 0, 0.15), tS = wd('said', 0, 0.45), tH = wd('hollow', 0, 0.9);
-  crowdIn(t, 11, { skip: ['mom'], face: 'f_c_worried' });
-  payer('ben', { w: 1, face: 'f_c_neutral' }); pay('ben', 61, 60, tT, 0.1); tint('ben', 0x6a8ad0); pjs();
-  S('dan', CS.clone().add(v3(0.8, 0, 0.3)), -0.5, { t, face: 'f_c_cry', lookAt: watchPos('ben') }); blink(t, -1);
-  if (tagIs('tap')) { showLedger('y11_12', 1); hollow({ tgt: watchPos('ben').add(v3(0, 0.09, 0)), taps: [tT], lookAt: watchPos('ben') }); }
-  else { showLedger('y12b', 1 - between(tH - 0.15, tH + 0.1)); hollow({ hand: SL(-0.12 + 0.12 * Math.sin(t * 22) * (t > tS && t < tH - 0.2 ? 1 : 0), 1.3, -1.4), lookAt: PR.ledger.position, face: 'f_c_sad' }); }
-  shoot(t);
-};
-// ---- 53 At midnight, my watch said one again.
-SUB[53] = [
-  { tag: 'wall', ...HM.H2, push: 0.12, roll: [-20, -24] },
-  { at: 'watch', tag: 'watch', ...HM.H3, trkW: 'dan' },
-];
-SHOTS[53] = (u, t) => {
-  const tM = wd('midnight', 0, 0.2), tO = wd('one', 0, 0.75);
-  inShop(t < tM ? 11 : 12, t < tM ? 59 : jump(-1, tM, t), t < tM ? 59 : 0); pendulums(curT, t > tM ? 1.2 * Math.exp(-(t - tM) * 1.5) : 0);
-  if (t > tM) for (const c of CW.min) c.o.rotation.z += 0.03 * Math.sin((t - tM) * 30) * Math.exp(-(t - tM) * 3);
-  crowdIn(t, 11, { skip: ['mom'], face: t > tO ? 'f_c_happy' : 'f_c_worried', lookAt: SL(1.0, 1.3, 0.8) });
-  const pD = SL(1.0, 0, 0.75), pB = tagIs('watch') ? SL(2.1, 0, 2.0) : SL(1.3, 0, 1.25);
-  S('dan', pD, faceTo(pD, pB), { t, face: rx(t, tO, 'f_c_worried', 'f_c_happy'), lookAt: tagIs('watch') ? watchPos('dan') : pB.clone().setY(1.5), lookW: 0.6 });
-  { const r = after(tO, 3.5, 0.5), dip = Math.sin(PI * clamp((t - tO) / 0.6)); CH.dan.P.Torso.rotateX(0.12 * dip - 0.04 * Math.min(1, r)); CH.dan.P.Head.rotateX(0.1 * dip); } // relief: a breath out, then lighter
-  if (tagIs('watch')) { wristUp('dan', 1); }
-  if (t < tO - 0.05) blink(t, -1); else setWatch('dan', 1, { tf: tO - 0.05, lit: 0.9 });
-  S('ben', pB, faceTo(pB, pD), { t, face: rx(t, tO, 'f_c_neutral', 'f_c_grin'), lookAt: CH.dan.g.position.clone().setY(1.5), lookW: 0.6, act: tagIs('watch') ? null : [[tO + 0.1, 'clap', { upper: 'T', s: 0.7 }], [tO + 1.0, null]] }); // (no clap into the watch insert) tint('ben', 0x6a8ad0); pjs(); setWatch('ben', 60);
-  if (tagIs('hug')) { hug('dan', 'ben', 1); hug('ben', 'dan', 0.9); S('mom', SL(0.65, 0, 1.35), faceTo(SL(0.65, 0, 1.35), pD), { t, face: 'f_c_happy' }); hug('mom', 'dan', 0.9); slippers('mom'); tint('mom', 0xffb6cc); setWatch('mom', 8);
-    for (const id of QUEUE) if (id !== 'mom') { const ch = CH[id]; ch.P.Torso.rotateX(0.05 * Math.sin(t * 2)); } }
-  hollow({ hand: HREST, face: 'f_c_neutral', lookAt: pD.clone().setY(1.3) });
-  shoot(t);
-};
-// ---- 54 In this town, you can sell one year of your life for anything.
-SUB[54] = [
-  { tag: 'out', L: [-29, 2.5, 8.2], a: 100, e: 16, r: 40, push: 0.12, pan: -4, roll: [0, -2], fov: 44 },
-  { at: 'life', tag: 'two', L: [-19, 2.0, 6.9], a: 120, e: 4, r: 5.0, push: 0.08, roll: [0, -2], trk: ['dan', [0.4, 1.4, 0], 1], fov: 42 },
-];
-const HOME = [['dan', 0, 0], ['ben', 0.7, 0.35], ['mom', -0.7, 0.2], ['kaplan', -1.6, -0.6], ['marsh', -2.6, 0.5], ['bird', -2.6, 1.15], ['baker', -3.3, -0.4], ['mail', -3.7, 0.6], ['odell', -4.4, -0.2], ['voss', -4.8, 0.8], ['lin', -5.5, 0.1], ['cole', -6.1, 0.9], ['khan', -6.6, -0.3]];
-function walkHome(t, x0, sp = 0.85) {
-  for (const [id, dx, dz] of HOME) {
-    const x = x0 + dx + sp * t, ch = walk(id, v3(x - 0.01, 0.16, 6.6 + dz * 0.8), v3(x + 1, 0.16, 6.6 + dz * 0.8), 0.001, t, { speed: 4, dist: sp * t, face: 'f_c_happy', sad: id !== 'dan' && id !== 'ben' });
-    const paid = QUEUE.includes(id); if (paid) { setWatch(id, PAYW[id] - 1); setAge(id, ageOf(id, 0.16)); }
-  }
-  setWatch('ben', 60); tint('ben', 0x6a8ad0); pjs(); slippers('mom'); tint('mom', 0xffb6cc); CH.kaplan.cane.visible = true;
-}
-SHOTS[54] = (u, t) => {
-  const tS = wd('sell', 0, 0.4), tA = wd('anything', 0, 0.9);
-  nightSt(v3(-24, 0, 7), { m: 61, lantern: t < tS, closed: true });
-  walkHome(t, -27.5, 0.9);
-  if (tagIs('two')) { CUR.noShadow = true; /* LOOK: frame budget (1.31 s with the moon's shadow pass) */ armTo('ben', 'L', CH.dan.g.localToWorld(v3(0.15, 1.5, 0.05)), 0.9); CH.dan.setFace(t > tA ? 'f_c_happy' : 'f_c_neutral'); CH.ben.setFace('f_c_grin'); CH.dan._lk = { to: CH.ben.g.position.clone().setY(1.45), w: after(tA - 0.2, 5, 0.6) }; }
-  shoot(t);
-};
-// ---- 55 Twelve people sold one for me.
-SUB[55] = [{ tag: 'faces', ...HM.H5, push: 0.1 }];
-SHOTS[55] = (u, t) => { endFaces(t, 0); shoot(t); };
-// the twelve who paid, into the lens with a gentle wave (55, carried into 56a without a visible cut)
-const TWELVE = ['ben', 'mom', 'kaplan', 'baker', 'mail', 'odell', 'voss', 'marsh', 'lin', 'cole', 'bird', 'khan'];
-function endFaces(t, tOff) {
-  nightSt(v3(-34, 0, 8), { m: 62, lantern: true, closed: true });
-  wallFaces(HM.H5.P, HM.H5.L, TWELVE, { tOff, face: (id, k) => k % 3 === 1 ? 'f_c_happy' : 'f_c_neutral', act: (id, k) => k % 3 === 0 ? [[-tOff - k * 0.2, 'wave', { upper: 'T', s: 0.5, loop: [0.3, 1.1] }]] : null, lookW: 0.8 });
-  for (const id of TWELVE) { setWatch(id, id === 'ben' ? 60 : PAYW[id] - 1, { lit: 1.2 }); if (id !== 'ben') setAge(id, ageOf(id, 0.16)); }
-  tint('ben', 0x6a8ad0); pjs(); slippers('mom'); tint('mom', 0xffb6cc); CH.kaplan.cane.visible = true;
-}
-// ---- 56 Next year, it costs thirteen.
-SUB[56] = [
-  { tag: 'faces', P: [-32.68, 2.295, 7.418], P1: [-32.85, 2.293, 7.448], L: [-36.5, 2.25, 8.1], fov: 56 },
-  // QA: the page turns from year 12 (BENJI over RUIZ) to YEAR 13 / 13 YEARS with 13 empty lines on "costs", then Hollow's smile
-  { at: 'year', tag: 'page', ...HM.LPr, push: 0.1 },
-  { at: 'thirteen', tag: 'shop', ...HM.H4, push: 0.03 },
-];
-SHOTS[56] = (u, t) => {
-  if (tagIs('faces')) { endFaces(t, shotStart(56) - shotStart(55)); shoot(t); return; }
-  inShop(12, 5, t, { warm: 3, lamp: 6 });
-  const tY = wd('year', 0, 0.2), tC = wd('costs', 0, 0.55), tT = wd('thirteen', 0, 0.8);
-  showLedger(t < tC ? 'y12b' : 'y13', 1);
-  const writing = t < tT + 0.2, up = between(tT + 0.1, tT + 0.6); // writes "13", then looks up into the lens
-  if (tagIs('page')) { hollow({ hand: HOFF, lookAt: PR.ledger.position }); PR.flipPage.visible = t > tC - 0.25 && t < tC; PR.flipPage.rotation.z = -PI * clamp((t - tC + 0.25) / 0.25); shoot(t); return; }
-  hollow({ hand: SL(-0.2 + 0.05 * Math.sin(t * 18) * (writing ? 1 : 0), 1.3, -1.3), face: t < tT ? 'f_c_neutral' : 'smile', lookAt: up > 0.5 ? 'cam' : PR.ledger.position, lookW: 0.5 + 0.5 * up });
-  shoot(t);
-};
-
-// ---------- captions ----------
+// ---------- captions: one word, hard swap (no pop), white narration, quoted words in the speaker's colour ----------
+// CAP_COL[id] = '#rrggbb' (the story sets it from GT_CAST[id].cap); the speaker of a quoted word is SPK[line] (one id, or one per
+// quoted stretch). CUR.capY (0.72 default, or 0.79 when a face / the key prop sits low) can be set per shot or per sub (capY).
 let CAPS = [], TIMING, TOTAL, FLASHES = [];
+const CAP_COL = {};
 function buildCaptions() {
   CAPS = []; knockTimes = [];
-  if (TIMING.timing[0].words) {
-    TIMING.timing.forEach((tm, i) => tm.words.forEach((o, j) => {
-      const nx = tm.words[j + 1] ? tm.words[j + 1].s : tm.end + 0.15;
-      CAPS.push({ words: [{ w: o.w, s: o.s, e: nx }], s: o.s, e: nx - 0.12, line: i });
-      if (/^knock/i.test(o.w)) knockTimes.push(o.s);
-    }));
-    return;
-  }
   TIMING.timing.forEach((tm, i) => {
-    const words = TIMING.lines[i].split(/\s+/);
-    const weights = words.map(w => w.replace(/[^\w']/g, '').length + 2 + (/[.?!:]$/.test(w) ? 5 : /,$/.test(w) ? 2 : 0));
-    const tot = weights.reduce((a, b) => a + b, 0); let acc = tm.start; const span = tm.end - tm.start;
-    const ws = words.map((w, j) => { const s = acc; acc += weights[j] / tot * span; return { w, s, e: acc }; });
-    ws.forEach(o => { if (/^knock/i.test(o.w)) knockTimes.push(o.s); });
-    // chunks of up to 3 words, break after punctuation
-    let cur = [];
-    ws.forEach((o, j) => { cur.push(o); if (cur.length === 3 || /[.?!,:]["”]?$/.test(o.w) || j === ws.length - 1) { CAPS.push({ words: cur, s: cur[0].s, e: cur[cur.length - 1].e, line: i }); cur = []; } });
+    const ws = tm.words || [], QW = quoteWords(i), L = SPK[i]; let seg = -1;
+    ws.forEach((o, j) => {
+      if (QW[j] && (j === 0 || !QW[j - 1])) seg++;
+      const nx = ws[j + 1] ? ws[j + 1].s : tm.end + 0.15, hasQ = ws.some(w => w.w.includes('"'));
+      const who = hasQ && QW[j] && L ? (Array.isArray(L) ? L[Math.min(Math.max(seg, 0), L.length - 1)] : L) : null;
+      CAPS.push({ w: o.w, s: o.s, e: nx, line: i, col: (who && CAP_COL[who]) || '#ffffff' });
+    });
   });
 }
 function drawCaption(t) {
-  const c = CAPS.find(c => t >= c.s && t < c.e + 0.12); if (!c) return;
-  const txt = c.words.map(o => o.w).join(' ').replace(/(\d):(\d)/g, '$1\u0001$2').replace(/[^A-Za-z0-9' \u0001]/g, '').replace(/\u0001/g, ':');
-  const sc = 0.85 + 0.15 * spr(t - c.s, 9, 0.5);
-  ctx.save(); ctx.translate(W / 2, H * 0.70); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  let fs = Math.round(W * 0.085); ctx.font = `800 ${fs}px Cap`;
-  while (ctx.measureText(txt).width > W * 0.8 && fs > 30) { fs -= 3; ctx.font = `800 ${fs}px Cap`; }
-  ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.12; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-  ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = fs * 0.15; ctx.shadowOffsetY = fs * 0.04; ctx.strokeText(txt, 0, 0);
-  ctx.shadowColor = 'transparent'; ctx.fillStyle = '#fff'; ctx.fillText(txt, 0, 0);
+  let c = null; for (const x of CAPS) if (t >= x.s - 0.02 && t < x.e) c = x; if (!c) return;
+  const txt = c.w.replace(/(\d):(\d)/g, '$1\u0001$2').replace(/[^A-Za-z0-9' \u0001]/g, '').replace(/\u0001/g, ':'); if (!txt) return;
+  const y = (CUR.capY || (CUR.sub && CUR.sub.s.capY) || 0.72);
+  ctx.save(); ctx.translate(W / 2, H * y); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  let fs = Math.round(H * 0.042); ctx.font = `800 ${fs}px Cap`;
+  while (ctx.measureText(txt).width > W * 0.82 && fs > 12) { fs -= 2; ctx.font = `800 ${fs}px Cap`; }
+  ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.16; ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+  ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = fs * 0.12; ctx.shadowOffsetY = fs * 0.05; ctx.strokeText(txt, 0, 0);
+  ctx.shadowColor = 'transparent'; ctx.fillStyle = c.col; ctx.fillText(txt, 0, 0);
   ctx.restore();
 }
 // 2D grade per look: warm, contrasty and saturated like the reference (golden-hour Roblox 'Future' lighting)
@@ -2984,172 +1238,21 @@ function grade(t, shot, u) { LKS.gradePass(ctx, W, H, curLook, { dim: CUR.dim ||
 // =====================================================================================================================
 const fill = new THREE.DirectionalLight(0xc8d8ff, 0); scene.add(fill); scene.add(fill.target);
 let knockTimes = [], curT = 0;
-// a hinged front door on a house clone (the GLB door is a plain mesh): pivot at its left edge, a warm dark doorway behind it
-function doorPivot(house) {
-  const d = house.getObjectByName('Door'); if (!d) return null;
-  house.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(d), sz = bb.getSize(v3(0, 0, 0));
-  const piv = new THREE.Group(); piv.position.set(bb.min.x, bb.min.y, (bb.min.z + bb.max.z) / 2); world.add(piv); piv.attach(d);
-  const hole = new THREE.Mesh(new THREE.PlaneGeometry(sz.x * 0.98, sz.y * 0.98), new THREE.MeshStandardMaterial({ color: 0x1a120c, emissive: 0x3a2410, emissiveIntensity: 1, roughness: 1 }));
-  hole.position.set((bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, bb.max.z + 0.06); world.add(hole);
-  return piv;
-}
-function houseDoor(p, a) { if (p) p.rotation.y = -a; }
-function extraProps() {
-  const B = (size, col, o = {}) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...size), std(col, o)); m.castShadow = true; world.add(m); return m; };
-  // the gift box of line 0 (lid lifts, gold light inside)
-  PR.gift = new THREE.Group(); world.add(PR.gift); PR.gift.position.copy(SL(0.28, 1.15, -0.78));
-  const gb = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.24), std(0x2a1a4a)); gb.position.y = 0.08; PR.gift.add(gb);
-  const rib = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.165, 0.04), std(0xd8b048, { metalness: 0.6, roughness: 0.3 })); rib.position.y = 0.08; PR.gift.add(rib);
-  PR.giftLid = new THREE.Group(); PR.giftLid.position.set(0, 0.17, -0.12); PR.gift.add(PR.giftLid);
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.26), std(0x2a1a4a)); lid.position.z = 0.12; PR.giftLid.add(lid);
-  const bow = new THREE.Mesh(new THREE.TorusKnotGeometry(0.035, 0.012, 32, 6), std(0xd8b048, { metalness: 0.6, roughness: 0.3 })); bow.position.set(0, 0.04, 0.12); PR.giftLid.add(bow);
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.22), new THREE.MeshBasicMaterial({ color: 0xffd060 })); glow.rotation.x = -PI / 2; glow.position.y = 0.158; PR.gift.add(glow);
-  PR.bread = B([0.7, 0.06, 0.4], 0x8a5a2a); for (let k = 0; k < 5; k++) { const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.22, 4, 8), std(0xc8883a)); l.rotation.z = PI / 2; l.position.set(0, 0.06, -0.16 + k * 0.08); PR.bread.add(l); }
-  PR.cookie = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.015, 14), std(0xc89048)); world.add(PR.cookie);
-  PR.cakeBox = B([0.3, 0.22, 0.3], 0xf4e8f0); const cbr = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.23, 0.04), std(0xe0507a)); PR.cakeBox.add(cbr);
-  PR.present = B([0.34, 0.26, 0.3], 0x3a7ad8); const pr2 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.27, 0.05), std(0xffd23a)); PR.present.add(pr2);
-  PR.balloonK = new THREE.Group(); world.add(PR.balloonK); const bk = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), std(0xff4a6a, { roughness: 0.25 })); bk.scale.y = 1.2; PR.balloonK.add(bk);
-  PR.sunhat = new THREE.Group(); world.add(PR.sunhat); { const m = std(0xffd23a, { roughness: 0.8 }); const br = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.02, 24), m); PR.sunhat.add(br); const d = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 8, 0, 2 * PI, 0, PI / 2), m); PR.sunhat.add(d); const rb = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.05, 20), std(0xff5a7a)); rb.position.y = 0.025; PR.sunhat.add(rb); }
-  PR.glasses = new THREE.Group(); world.add(PR.glasses); for (const x of [-0.05, 0.05]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.006, 6, 16), std(0x1a1a1a)); r.position.x = x; r.rotation.x = -PI / 2; PR.glasses.add(r); }
-  PR.slipHeel = new THREE.Group(); world.add(PR.slipHeel); { const s = G.ho_slippers.scene.getObjectByName('SlipperR').clone(true); s.position.set(0, 0, 0); s.traverse(n => { if (n.isMesh) { n.material = n.material.clone(); if (n.material.name === 'SlipperFur') n.material.color.set(0xffa0c0); } }); PR.slipHeel.add(s); PR.slipHeel.rotation.y = PI / 2; }
-  PR.curtainFG = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 2.2), new THREE.MeshStandardMaterial({ color: 0x2a3a6a, side: THREE.DoubleSide, roughness: 1 })); world.add(PR.curtainFG);
-  PR.mullion = new THREE.Group(); SHG.add(PR.mullion); { const m = std(0x2a1a10); for (const x of [-0.45, 0.45]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.2, 0.05), m); b.position.set(x, 0, 0); PR.mullion.add(b); } const h = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 0.05), m); h.position.y = 0.35; PR.mullion.add(h); PR.mullion.position.copy(SL(-1.4, 1.6, 3.55)); }
-  PR.flipPage = new THREE.Group(); SHG.add(PR.flipPage); PR.flipPage.position.copy(LEDGER).add(v3(0, 0.03, 0)); { const pg = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.76), new THREE.MeshStandardMaterial({ color: 0xb8a888, side: THREE.DoubleSide })); pg.rotation.x = -PI / 2; pg.position.x = 0.27; PR.flipPage.add(pg); }
-  PR.flour = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex([[0, 'rgba(255,255,255,0.9)'], [1, 'rgba(255,255,255,0)']]), transparent: true, depthWrite: false })); SHG.add(PR.flour);
-  PR.pjStars = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.45), new THREE.MeshStandardMaterial({ transparent: true, map: canvasTex(128, 128, (g) => { g.fillStyle = '#ffe070'; for (let k = 0; k < 7; k++) { const x = 18 + (k * 41) % 100, y = 16 + (k * 67) % 100; g.font = '900 30px Cap'; g.fillText('\u2605', x, y); } }) })); world.add(PR.pjStars);
-  PR.tear = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), new THREE.MeshStandardMaterial({ color: 0xbfe0ff, emissive: 0x6090c0, emissiveIntensity: 0.6, roughness: 0.1 })); world.add(PR.tear);
-  PR.confetti = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.06, 0.04), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.6 }), 90); world.add(PR.confetti); PR.confetti.frustumCulled = false; // its bounding sphere is the base quad at the origin: never cull it
-  { const c = new THREE.Color(), pal = [0xff4a6a, 0x3a8aff, 0xffd23a, 0x3ac26a, 0xb05ad8, 0xffffff]; for (let k = 0; k < 90; k++) PR.confetti.setColorAt(k, c.set(pal[k % 6])); }
-  // a party blower (line 16): a striped paper tube that unrolls from the mouth along the head's -Z (PR.hornRoll.scale.z = length 0..1)
-  PR.horn = new THREE.Group(); world.add(PR.horn); PR.hornRoll = new THREE.Group(); PR.horn.add(PR.hornRoll);
-  { const tx = canvasTex(64, 256, (g, w, h) => { for (let k = 0; k < 10; k++) { g.fillStyle = k % 2 ? '#ffd23a' : '#ff3a7a'; g.fillRect(0, k * h / 10, w, h / 10); } });
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.032, 0.5, 14, 1, true), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.55, side: THREE.DoubleSide })); tube.rotation.x = -PI / 2; tube.position.z = -0.25; PR.hornRoll.add(tube);
-    const fr = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.08, 14, 1, true), std(0x3ac2ff, { side: THREE.DoubleSide })); fr.rotation.x = PI / 2; fr.position.z = -0.5; PR.hornRoll.add(fr);
-    const mp = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.09, 10), std(0x3a8aff)); mp.rotation.x = -PI / 2; mp.position.z = 0.02; PR.horn.add(mp); }
-  // the kids' bike: one st_bicycle, re-used (line 5 a town kid, line 14 Benji)
-  PR.bike.traverse(n => { if (n.isMesh) n.castShadow = true; });
-  const bb = new THREE.Box3().setFromObject(PR.bike), bs = bb.getSize(v3(0, 0, 0)); BIKE.h = bs.y; BIKE.long = bs.x > bs.z ? 'x' : 'z';
-  // the doors that open
-  PR.danDoor = doorPivot(PR.danHouse); PR.ruizDoor = doorPivot(PR.ruizHouse); PR.kapDoor = doorPivot(PR.kapHouse); PR.kapHouseDoor = PR.kapDoor;
-}
-const BIKE = { h: 1, long: 'x' };
-function bikeRide(id, pos, ry, t, o = {}) {
-  const b = PR.bike; b.visible = true; b.position.copy(pos); b.rotation.set(0, ry + (BIKE.long === 'x' ? PI / 2 : 0), 0);
-  const seat = v3(0, BIKE.h * 0.62, 0), ch = S(id, pos.clone().add(seat).add(v3(0, sitY(id) * 0.3 - 0.35, 0)), ry, { t, pedal: o.pedal ? t * 9 : 0.4, face: o.face, look: o.look ? 0 : 0, headY: o.look || 0 });
-  ch.g.updateMatrixWorld(true);
-  armTo(id, 'L', ch.g.localToWorld(v3(-0.22, BIKE.h * 0.95 / ch.g.scale.y, -0.55)), 1); armTo(id, 'R', ch.g.localToWorld(v3(0.22, BIKE.h * 0.95 / ch.g.scale.y, -0.55)), 1);
-  return ch;
-}
-function bikeFall(pos, ry, k) { const b = PR.bike; b.visible = true; b.position.copy(pos); b.rotation.set(0, ry + (BIKE.long === 'x' ? PI / 2 : 0), 0); if (BIKE.long === 'x') b.rotateX(1.45 * k * k); else b.rotateZ(1.45 * k * k); }
-function confetti(c, t0, t) {
-  const dt = t - t0; PR.confetti.visible = dt > 0; if (dt <= 0) return; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  for (let k = 0; k < 90; k++) { const a = hash(k, 1) * 2 * PI, sp = 0.8 + 1.6 * hash(k, 2), up = 0.2 + 1.2 * hash(k, 3); // a burst that rains down through the frame
-    const p = v3(c.x + Math.cos(a) * sp * dt * 0.9, c.y + up * dt - 1.9 * dt * dt, c.z - Math.abs(Math.sin(a)) * sp * dt * 0.5);
-    q.setFromEuler(e.set(dt * 9 * hash(k, 4), dt * 7 * hash(k, 5), dt * 5)); m.compose(p, q, v3(1, 1, 1)); PR.confetti.setMatrixAt(k, m); }
-  PR.confetti.instanceMatrix.needsUpdate = true;
-}
-// the party blower in id's mouth: rolled up until tw, unrolls in 0.1 s on tw, quivers while it toots, rolls back after 0.55 s
-function hornBlow(id, tw, t) {
-  const k = t - tw; if (k < -0.6 || k > 1.0 || !CH[id] || !CH[id].g.visible) return; const ch = CH[id]; ch.g.updateMatrixWorld(true);
-  PR.horn.visible = true; PR.horn.position.copy(ch.P.Head.localToWorld(v3(0, 0.1, -0.62))); PR.horn.quaternion.copy(ch.P.Head.getWorldQuaternion(new THREE.Quaternion())); PR.horn.rotateY(-0.9); PR.horn.rotateX(0.3); PR.horn.scale.setScalar(1.3); // aimed up and to the side so it reads in profile
-  const L = k < 0 ? 0.1 : k < 0.1 ? 0.1 + 0.9 * k / 0.1 : k < 0.55 ? 1 + 0.05 * Math.sin((k - 0.1) * 45) : Math.max(0.1, 1 - (k - 0.55) / 0.12);
-  PR.hornRoll.scale.set(1, 1, L); PR.hornRoll.rotation.x = 0.12 * (1 - Math.min(1, L));
-}
-function tear(ch, dt) { PR.tear.visible = true; ch.g.updateMatrixWorld(true); const p = ch.P.Head.localToWorld(v3(0.28, 0.55, -0.62)); p.y -= Math.min(0.25, dt * 0.25); PR.tear.position.copy(p); }
-function pjs() { PR.pjStars.visible = true; const ch = CH.ben; ch.g.updateMatrixWorld(true); PR.pjStars.position.copy(ch.P.Torso.localToWorld(v3(0, 0.1, -0.52))); PR.pjStars.quaternion.copy(ch.P.Torso.getWorldQuaternion(new THREE.Quaternion())).multiply(new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), PI)); }
-function hood() {}
-function moonBar() {}
-// the bedroom at night: moonlight through the window, a dim night-light
-function bedNight(t) {
-  look('indoor', BED.clone()); curtains(0.35); porchLight.intensity = 3;
-  prac.position.copy(BL(-1.8, 1.5, -3.9)); prac.intensity = 2.2; prac.distance = 5; prac.color.set(0xffb070);
-  CUR.fill = 1.2; PR.farShop.visible = true;
-}
-function danInBed(t, o = {}) {
-  const ch = S('dan', BL(-3.4, 0.98, -2.0), 0, { t, lie: true, face: o.face || 'f_c_neutral', lookAt: o.lookAt, lookW: 0.6 });
-  ch.g.rotateY(-(o.side || 0) * 1.1);
-  if (o.sitUp) ch.g.rotateX(o.sitUp * 1.2);
-  PR.blanket.visible = !o.sitUp || o.sitUp < 0.5;
-}
-// ---------- the party ----------
-function partyOn(b, o = {}) {
-  PR.party.visible = true; PR.tables.forEach(x => x.visible = true); PR.lanterns.visible = true;
-  PR.candles.forEach((c, k) => c && (c.visible = k < b));
-  PR.flames.forEach((f, k) => { f.scale.setScalar(1 + 0.15 * Math.sin(curT * 23 + k * 3)); });
-  PR.balloons.forEach((bl, k) => { bl.o.rotation.set(bl.r.x + 0.06 * Math.sin(curT * 1.3 + k), bl.r.y, bl.r.z + 0.06 * Math.sin(curT * 1.1 + k * 2)); });
-  for (const n of [9, 10, 11]) PR.ageCard[n].visible = n === b;
-  PR.tripod.visible = !!o.photo;
-}
-const PARTYSPOT = Array.from({ length: 22 }, (_, k) => { const a = hash(k, 7) * 2 * PI, r = 2.2 + 3.6 * hash(k, 8); return v3(8 + Math.cos(a) * r * 1.3, 0, 4.6 + Math.sin(a) * r * 0.55 + 0.6); });
-function partyCrowd(t, b, o = {}) {
-  const ids = PARTY.slice(0, 14).map(cid).concat(['odell', 'voss', 'marsh', 'lin', 'cole', 'bird', 'khan', 'c31', 'c17', 'c24']);
-  ids.forEach((id, k) => {
-    if (!CH[id]) return; const p = PARTYSPOT[k % PARTYSPOT.length]; if (o.far && p.x > 12.5) return;
-    const clips = ['dance', 'dance2', 'clap', 'cheer', 'dance3', 'laugh'], c = clips[k % clips.length];
-    S(id, p, faceTo(p, v3(8, 0, 4.4)) + 0.4 * Math.sin(k), { t: t + k * 0.37, face: ['f_c_happy', 'f_c_grin', 'f_c_talk'][k % 3], act: [[-k * 0.3, c, { s: 0.8 }]] });
-    if (k % 2 === 0 && CH[id].hats.party) hat(id, 'party');
-    if (AGE[id] !== undefined) setAge(id, ageOf(id, (b - 11) * 0.06)); if (CH[id].scr) setWatch(id, defWatch(id) + 11 - b);
-  });
-}
-// the yearly group photo behind the cake (match cut over three birthdays)
-// QA: packed for the portrait frame (it is ~3.7 m wide): kids in front, the grown-ups in two rows behind, every head clear of the banner
-const PHOTO = [['mom', 7.05, 4.7], ['ben', 8.95, 4.55], ['kaplan', 9.55, 5.35], ['ruiz', 6.45, 5.35], ['baker', 7.55, 5.5], ['mail', 8.55, 5.55], ['odell', 6.0, 6.2], ['voss', 10.0, 6.25], ['marsh', 7.05, 6.4], ['lin', 9.1, 6.4], ['cole', 5.6, 5.6], ['bird', 8.1, 6.55], ['khan', 10.4, 5.6]];
-function groupPhoto(t, b) {
-  const yrs = 11 - b;
-  S('dan', v3(8.0, 0, 4.45), 0, { t, face: 'f_c_happy', act: [[0, 'cheer', { upper: 'T', s: 0.5, hold: 0.6 }]] }); CH.dan.g.scale.setScalar(0.96 + 0.02 * (b - 9)); party('dan');
-  PHOTO.forEach(([id, x, z], k) => {
-    const p = v3(x, z > 6 ? 0.95 : z > 5.2 ? 0.5 : 0, z), cl = k % 3 === 0 ? 'cheer' : null; // QA: photo risers, so every grown-up face clears the row in front
-    S(id, p, faceTo(p, v3(8, 0, -2)), { t: t + k, face: 'f_c_happy', act: cl ? [[0, cl, { upper: 'T', s: 0.6, hold: 0.5 }]] : null, calm: true });
-    if (id !== 'ben') { setAge(id, ageOf(id, b === 9 ? -0.6 : b === 10 ? -0.05 : 0.35), { white: true }); setWatch(id, (PAYW[id] ?? defWatch(id)) + yrs); } else setWatch('ben', 61 + 0); // QA: the greying must read in one look
-    if (k % 2) party(id);
-  });
-  setWatch('ruiz', 1 + yrs + 0); hat('ruiz', 'sun');
-  if (b === 11) { CH.kaplan.cane.visible = true; setAge('ruiz', 1, { white: true }); setAge('mom', 0.6, { white: true }); }
-  CH.kaplan.P.Torso.rotateX(-0.06 * (b - 9));
-}
-// ---------- three photos of Daniel (at 3, 6 and 9: his watch says 1 in every one), rendered from the 3D street at boot ----------
-function bakePhotos() {
-  const w = 256, h = 320, rt = new THREE.WebGLRenderTarget(w, h); rt.texture.colorSpace = THREE.SRGBColorSpace;
-  setLook('day', v3(8, 0, 8)); PR.party.visible = false;
-  [0.62, 0.78, 0.9].forEach((s, k) => {
-    allChars.forEach(resetChar);
-    const p = v3(8, 0.16, 7.2), ch = S('dan', p, 0.2, { t: 0.5 + k, face: ['f_c_grin', 'f_c_happy', 'f_c_grin'][k], act: [[0, 'cheer', { upper: 'T', hold: 0.5, s: 0.6 }]] });
-    ch.g.scale.setScalar(s); ch.g.updateMatrixWorld(true); armTo('dan', 'L', ch.g.localToWorld(v3(-0.05, 1.35, -0.6)), 1);
-    if (k === 1) { S('mom', v3(7.3, 0.16, 7.5), 0.4, { t: 1, face: 'f_c_happy' }); hug('mom', 'dan', 0.4); }
-    const pc = new THREE.PerspectiveCamera(36, w / h, 0.1, 400); pc.position.set(8.1, 0.9 * s + 0.35, 4.6 + k * 0.4); pc.lookAt(8, 0.85 * s, 7.2);
-    renderer.setRenderTarget(rt); renderer.render(scene, pc); renderer.setRenderTarget(null);
-    const px = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px);
-    const tx = canvasTex(w, h, (g) => {
-      const img = g.createImageData(w, h);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((h - 1 - y) * w + x) * 4, o = (y * w + x) * 4; img.data[o] = Math.min(255, px[i] * 1.05 + 16); img.data[o + 1] = Math.min(255, px[i + 1] * 0.98 + 8); img.data[o + 2] = px[i + 2] * 0.82; img.data[o + 3] = 255; }
-      g.putImageData(img, 0, 0); g.strokeStyle = '#fbf6ea'; g.lineWidth = 14; g.strokeRect(0, 0, w, h);
-      g.fillStyle = '#3a2a1a'; g.font = '900 26px Fred'; g.textAlign = 'center'; g.fillText(['AGE 3', 'AGE 6', 'AGE 9'][k], w / 2, h - 18);
-    });
-    tx.flipY = false; if (photoMats[k]) { photoMats[k].map = tx; photoMats[k].needsUpdate = true; }
-  });
-  allChars.forEach(resetChar);
-}
 
 // ---------- timeline ----------
 function shotStart(i) { return i === 0 ? 0 : TIMING.timing[i].start - 0.05; }
 function shotAt(t) { let i = 0; for (let k = 0; k < TIMING.timing.length; k++) if (t >= shotStart(k)) i = k; return i; }
-const RESET_PR = ['steam', 'gift', 'bread', 'cookie', 'cakeBox', 'present', 'balloonK', 'sunhat', 'glasses', 'slipHeel', 'curtainFG', 'mullion', 'flipPage', 'flour', 'pjStars', 'tear', 'confetti', 'key', 'bike', 'farShop', 'pen', 'horn'];
+const STAGE_RESET = []; // per-frame reset hooks: (t, line) => void
 function stage(t) {
   curT = t;
   const i = shotAt(t), s0 = shotStart(i), s1 = i + 1 < TIMING.timing.length ? shotStart(i + 1) : TOTAL;
   const d = s1 - s0, lt = t - s0, u = clamp(lt / d); CUR.i = i; CUR.lt = lt; CUR.d = d; CUR.memory = false; CUR.fill = undefined; CUR.lights = undefined; CUR.noShadow = false; pickSub();
+  if (PR.steam) PR.steam.visible = false;
   allChars.forEach(resetChar);
   for (const k in CROWDS) hideCrowd(CROWDS[k]);
   if (FXS) FXS.begin(t);
-  for (const k of RESET_PR) if (PR[k]) PR[k].visible = false;
-  SHG.visible = false; PR.ledger.visible = true; PR.moss.visible = i > 4; PR.moss.position.copy(MOSS_HOOK); PR.moss.scale.setScalar(1); PR.moss.rotation.set(0, 0, 0);
-  if (PR.banner) PR.banner.position.y = PR.banner0; PR.party.visible = false; PR.tables.forEach(x => x.visible = false); PR.lanterns.visible = false; PR.tripod.visible = false; for (const n of [9, 10, 11]) PR.ageCard[n].visible = false;
-  tarpPose({}); PR.board.rotation.z = 0; if (PR.flam) { PR.flam.scale.y = 1; PR.flam.position.y = -0.95; } PR.dust.visible = false;
-  for (const dd of [PR.danDoor, PR.ruizDoor, PR.kapDoor]) houseDoor(dd, 0);
-  if (PR.extDoor) PR.extDoor.rotation.y = 0; if (PR.inDoor) { PR.inDoor.rotation.y = 0; PR.inDoor.visible = true; } if (PR.inBell) PR.inBell.rotation.x = 0;
-  PR.alarm.material = alarmMats['11:28']; porchLight.intensity = 0; curtains(0.3);
-  red.intensity = 0; wallSpot.intensity = 0; wallSpot.visible = false; PR.inLight.color.set(0xa8bcff); PR.lanternHalo.scale.setScalar(1.6); PR.flash.material.color.setScalar(1);
-  PR.blanket.visible = false; PR.balloon12.visible = true; PR.cal.visible = true;
+  red.intensity = 0; CUR.capY = undefined; CUR.keep = undefined; CUR.noSun = false;
+  for (const f of STAGE_RESET) f(t, i); // the story's per-frame reset (props hidden, doors shut, vehicles parked: web/story/common.js)
   shoot(lt); // provisional camera from this frame's sub-shot, so poses that aim at the camera never read the previous frame's
   SHOTS[i](u, lt, d, i);
   if (curLook.fill[1] > 0 || CUR.fill) { camera.updateMatrixWorld(); fill.color.set(curLook.fill[0]); // a warm key on every face, night and shop included
@@ -3177,7 +1280,8 @@ function renderFrame(t) {
   const macro = camera.position.distanceTo(_c0) < 1.4; // close-ups: the lamp's cube shadow is invisible there and costs ~0.5 s/frame
   warm.castShadow = warm.intensity > 0 && !!curLook.indoor && !macro;
   sun.castShadow = !CUR.noShadow;
-  sun.visible = !(SHG.visible && camera.position.x > 400); // the shop ceiling shadows the sun completely: skip its light and shadow pass inside (same picture, ~0.6 s/frame less)
+  sun.visible = !CUR.noSun; // closed interiors (CUR.noSun = true) skip the sun's light and shadow pass
+  sky.position.copy(camera.position); // the sky sphere (r 500) rides with the camera: the sets lie up to 1800 apart
   renderer.render(scene, camera);
   ctx.filter = LKS.cssFor(curLook) + (CUR.memory ? ' sepia(0.32) saturate(1.15) brightness(1.06)' : ''); ctx.drawImage(glCanvas, 0, 0); ctx.filter = 'none';
   bloom(); grade(t, i, u);
@@ -3185,224 +1289,67 @@ function renderFrame(t) {
   drawCaption(t);
 }
 
-// ---------- the engine handles the demo reel (web/demo.js) and later story modules use ----------
+// ---------- the engine handles the demo reel (web/demo.js) and the story modules (web/story/*.js) use ----------
 function demoAPI() {
-  return { THREE, Q, W, H, PI, clamp, lerp, ease, spr, v3, rng, hash, CUR, CH, allChars, RBX, AVMETA, G, PR, world, scene, camera, renderer,
-    SHOTS, SUB, SPK, TIMING, CLIPS, S, pose, walk, walkPath, M_, wd, face2, handPos, armTo, look, setLook, setWindows, gy, place, std, addBox, tex, canvasTex,
+  return { THREE, Q, W, H, PI, clamp, lerp, ease, seg, spr, snap, pop, v3, rng, hash, CUR, CH, allChars, RBX, AVMETA, AV_SCALE, G, PR, world, scene, camera, renderer,
+    SHOTS, SUB, SUBS, SPK, TIMING, CLIPS, S, pose, walk, walkPath, M_, wd, subT, tagIs, face2, faceTo, handPos, armTo, fitReach, reachTo, wristUp, hug, after, between,
+    rx, fw, camAt, sitY, addRot, moveLean, business, steam, flick, look, setLook: (n, f) => look(n, f), setWindows, windowMats, gy, setGround, place, P, inst, std, addBox, tex, canvasTex,
+    glowTex, decal, chalk, planks, fence, gate, makeChar, faceVar, headTex, setOpacity, clip, aim, rot, lineWords, lineWordTime, shotStart, quoteWords,
+    hemi, sun, warm, prac, red, fill, moon, stars, LAMPS, LAMP_FX, LAMP_OBJS, FRAMES, WALLS, STAGE_RESET, CAP_COL, RY_E, RY_W, RY_N, RY_S,
     MV, IX, FC, LKS, CAMV2, crowd, CROWDS, buildCrowd, crowdDeps, crowdCentroid, FXS, CRUST, LOOKS,
-    setCurT: x => { curT = x; }, curT: () => curT };
+    setCurT: x => { curT = x; }, curT: () => curT, curLookName: () => curLookName };
 }
 // ---------- boot ----------
+// ?demo=1: the engine v2 demo reel (web/demo.js on the old town square, web/legacy/demo_town.js). Otherwise the story:
+// web/story/common.js (sets, cast, looks) + web/story/act1.js, act2.js, act3.js (SUB / SHOTS / SPK per line), docs/gt_scaffold.md.
+const CROWD_AVS = Array.from({ length: 46 }, (_, n) => n).filter(n => n !== 38).map(n => 'av_crowd_' + String(n).padStart(2, '0'));
 async function boot() {
   const loader = new GLTFLoader();
-  const names = ['house_a', 'house_b', 'house_c', 'house_d', 'townhall', 'frame', 'bed', 'nightstand', 'curtain',
-    'st_hydrant', 'st_trashcan', 'st_stopsign', 'st_postbox', 'st_planter', 'st_picket_fence', 'st_gate', 'st_lamp_classic', 'st_bench_park', 'st_hedge', 'st_flowerbed', 'st_crates', 'st_bicycle',
-    'nt_oak', 'nt_oak2', 'nt_birch', 'nt_pine_tall', 'nt_bush_round', 'nt_bush_flower', 'nt_grass_tuft', 'nt_log',
-    'in_rug', 'in_lamp_table', 'in_bookshelf_full', 'in_toy_box', 'in_poster', 'in_corkboard', 'in_window_frame', 'fs_torch', 'fs_picnic_table', 'fs_lantern_string', 'chair',
-    'ho_shop', 'ho_shop_interior', 'ho_clock_wall', 'ho_ledger', 'ho_watch', 'ho_party', 'ho_car_cover', 'ho_dirt_pool', 'ho_slippers', 'ho_tophat'];
-  await Promise.all(names.map(async n => G[n] = await loader.loadAsync(`../assets/${n}.glb`)));
+  const DEMO = Q.get('demo') ? await import('./demo.js') : null; // ?demo=1: the engine v2 demo reel (web/demo.js) instead of the story
+  const SET = DEMO ? await import('./legacy/demo_town.js') : await import('./story/common.js');
+  const ACTS = DEMO ? [] : await Promise.all(['act1', 'act2', 'act3'].map(a => import(`./story/${a}.js`)));
+  const SOUND = DEMO ? null : await import('./story/sound.js'); // the story-level sound layer: music arc, beds (REFERENCE_V2 §7)
+  await Promise.all(SET.ASSETS.map(async n => G[n] = await loader.loadAsync(`../assets/${n}.glb`)));
   const mc = await (await fetch('../assets/rbx/meta_crowd.json')).json(), mv = await (await fetch('../assets/rbx/meta_cast_v2.json')).json();
   for (const [k, v] of Object.entries(mc)) AVMETA['av_' + k] = v;
   for (const [k, v] of Object.entries(mv)) AVMETA['av2_' + k] = v;
   try { loadClips(await (await fetch('../anims/r6.json')).json()); } catch (e) { console.warn('anims/r6.json missing: procedural walk only'); }
-  const crowdFiles = [...new Set(AVN.concat(Object.values(NAMED)).map(crowdAv))];
-  const rb = ['daniel', 'mom', 'friend', 'sophie'].map(a => 'av2_' + a).concat(crowdFiles, ['m_mailbox']);
+  const rb = [...new Set(SET.AVATARS.concat(CROWD_AVS))];
   await Promise.all(rb.map(async n => RBX[n] = await loader.loadAsync(`../assets/rbx/${n}.glb`)));
   await document.fonts.load('900 40px Cap'); await document.fonts.load('700 40px Fred'); await loadFaces();
-  const DEMO = Q.get('demo') ? await import('./demo.js') : null; // ?demo=1: the engine v2 demo reel (web/demo.js) instead of the story
   if (DEMO) TIMING = DEMO.timing();
-  else { // the story's narration timing; until the new story is recorded, the old cut's timing keeps the old shots rendering
-    let r = await fetch('../build/timing.json'); if (!r.ok) r = await fetch('../../hollow/build/timing.json'); TIMING = await r.json();
-  }
+  else { const r = await fetch('../build/timing.json'); TIMING = await r.json(); }
   TOTAL = TIMING.total + 1.6;
-  buildTown(); buildShopInside(); buildRuizRoom(); buildBedroom(); buildCast(); extraProps(); buildLampFx();
+  water = makeWater(); water.visible = false; // the lake shader is kept in the engine; no set uses it now
   FXS = createFX(THREE, world, { renderer });
   CRUST = FXS.crustGroup('grey', { stone: 0x85888c, edge: 0xff9a50, scale: 0.9, jag: 0.7, width: 0.18 }); // the Grey: patch sets with CRUST.add(obj)
-  if (DEMO) { CAM_V2 = true; DEMO.install(demoAPI()); TOTAL = TIMING.total + 0.4; }
+  const E = demoAPI();
+  if (DEMO) { SET.build(E); buildDemoCast(); buildLampFx(); CAM_V2 = true; DEMO.install(demoAPI()); TOTAL = TIMING.total + 0.4; }
+  else {
+    CAM_V2 = true;
+    const C = SET.build(E);                 // sets, frames, ground, cast, crowds, looks, the per-frame reset
+    buildLampFx();
+    for (const A of ACTS) A.install(demoAPI(), C); // each act fills SUB / SHOTS / SPK for its own lines
+    for (let i = 0; i < TIMING.timing.length; i++) if (!SHOTS[i]) { console.warn('no shot for line', i); SHOTS[i] = () => { look('day'); }; }
+    STORY = { C, ACTS, SOUND };
+  }
   buildCaptions(); buildSubs();
-  if (!DEMO) { CUR.i = 12; CUR.d = 1; bakePhotos(); }
-  window.EVENTS = Q.get('noev') || DEMO ? [] : buildEvents(); FLASHES = window.EVENTS.filter(e => e.id === 'sting').map(e => e.t);
-  if (Q.get('lab')) window.LAB = { IX, MV, FC, LKS, CAMV2, FXS, CRUST, CROWDS, crowd, walkPath, M_, ev: s => eval(s), lookPass, THREE, S, CH, cam, look, setLook, v3, camera, renderer, scene, allChars, resetChar, walk, pose, CUR, ctx, glCanvas, CLIPS, PR, stage, SUBS, SL, BL, SH, armTo, watchPos, setWatch, G, SHG, CW, BIKE,
+  window.EVENTS = Q.get('noev') || DEMO ? [] : buildEvents(); FLASHES = [];
+  if (Q.get('lab')) window.LAB = { IX, MV, FC, LKS, CAMV2, FXS, CRUST, CROWDS, crowd, walkPath, M_, ev: s => eval(s), lookPass, THREE, S, CH, cam, look, v3, camera, renderer, scene, allChars, resetChar, walk, pose, CUR, ctx, glCanvas, CLIPS, PR, stage, SUBS, armTo, G, FRAMES, WALLS, STORY: () => STORY,
     setCurT: x => { curT = x; },
     frame(setup) { allChars.forEach(resetChar); setup(); lookPass(); renderer.render(scene, camera); ctx.drawImage(glCanvas, 0, 0); } };
   window.LOOKNAME = () => curLookName; window.TOTAL = TOTAL; window.renderFrame = renderFrame; window.SUBS = SUBS; window.shotStart = shotStart; window.READY = true;
   if (Q.get('t')) renderFrame(+Q.get('t'));
 }
-
+let STORY = null;
 // ---------- sound-effect cues (absolute seconds), read by src/audio.py ----------
-// Everything that makes a sound is ON SCREEN when it sounds (docs/FORMAT.md, shotlist SOUND RULE). A dry run of the cut at 60 Hz reads
-// the sounds off what happens on screen, with a frustum check on the source:
-//  - footsteps from the strides of every walker (surface by place), the slipper leaving the porch (22b)
-//  - watches: a digit change inside one sub-shot = Hollow's pen tap (stamp, only when the pen is on that watch) + the LCD chirp
-//    (watch_flip); Daniel's red 0 blink = watch_beep; the bedside alarm digit = watch_flip
-//  - the ledger: a new spread inside a sub-shot = a page turn (or a pen scratch when Hollow ticks a name off), the flip page = page
-//  - the shop bell: one strike per swing peak of PR.inBell (the clapper hits the lip), the shop door opening, the master clock's
-//    minute jumps (clunk; the whole wall at 11:59), the party popper (pop), the photo flash (shutter, tripod in frame)
-//  - beds, continuous across cuts and gated per frame: the wall of clocks (tick_wall: full when the wall is in frame, low when only the
-//    shop interior is, muffled 'win' from the street when the lit shop window is in frame), a single clock up close (tick_one),
-//    the party (party: crowd, kids, laughs), the town murmur, the ambience of the place
-// Story beats keyed to WORDS go through the same frame check when they have an on-screen source (a probe); score beats (hits, stings,
-// drones, the crash-zoom rush + swish) need none. Nothing here uses absolute seconds: every beat follows its word.
+// Every sound's source is ON SCREEN when it sounds (REFERENCE_V2 §7). Each act module may export events(E, C) returning
+// [{ t (absolute s), id, g?, ... }]; they are concatenated here and sorted.
 function buildEvents() {
-  const ev = [], L = i => TIMING.timing[i], at = (i, f) => L(i).start + (L(i).end - L(i).start) * f;
-  const W = (i, w, after = 0, fb = 0.5) => { const x = lineWordTime(i, w, L(i).start + after); return x === null ? at(i, fb) : x; };
-  const push = (t, id, o = {}) => { if (t !== null && t >= 0 && t < TOTAL) ev.push({ t: +t.toFixed(3), id, ...o }); };
-  const check = []; window.SOUND_CHECK = check;
-  const beats = [], beat = (t, id, o, probe) => beats.push({ t, id, o: o || {}, probe });
-  const P0 = p => () => p.clone(), WP = obj => () => obj.getWorldPosition(v3(0, 0, 0));
-  const SHOPF = v3(-31, 2.2, 9.4); // the shop front from the street
-  beat(W(1, 'eleven'), 'chime', { g: 0.6 }, P0(MC_AT));
-  beat(W(1, 'midnight'), 'chime', { g: 0.75, low: 1 }, P0(MC_AT));
-  beat(W(9, 'it'), 'door_open', { g: 0.6 }, () => v3(23, 1.5, 9.4));
-  beat(W(9, 'drive'), 'swish', { g: 0.6 }, WP(PR.tarp));
-  beat(W(11, 'backyard'), 'bodyfall', { g: 0.8 }, () => v3(-4.6, -1.0, 22.2));
-  beat(W(14, 'benji') - 0.1, 'bike', { g: 0.7 }, WP(PR.bike));
-  beat(W(16, 'throws') - 0.03, 'pop', { g: 0.8 }, () => v3(8, 2.6, 2.5)); // the popper's confetti over the faces
-  beat(W(16, 'party'), 'cheer', { g: 0.9 }, () => v3(8, 2.0, 3.5));
-  beat(W(16, 'party') + 0.02, 'party_horn', { g: 0.8 }, WP(PR.horn));
-  beat(W(22, 'close'), 'door_close', { g: 0.8 }, () => v3(8, 1.2, 9.5));
-  beat(W(53, 'one') - 0.05, 'watch_beep', { g: 0.8, ok: 1 }, () => watchPos('dan')); // the steady 1: a softer double chirp
-  // midnight: every clock in the shop strikes twelve, a chorus a little out of step; each stroke plays only while the wall
-  // (or, once we are outside, the shop front) is in frame; the ring of the strokes already struck carries over the cut
-  { const tM = W(53, 'midnight'); for (let k = 0; k < 12; k++) beat(tM + k * 0.62, 'chime12', { k, g: 1 - 0.03 * k }, () => [MC_AT.clone(), RUIZC.clone(), SL(-2, 2, -3.4), SL(2, 2, -3.4), SHOPF.clone()]); }
-  // ---------- 1. dry run ----------
-  const DT = 1 / 60, _walk = walk; let walkers = [];
-  walk = (id, a, b, u, t, o = {}) => { const ch = _walk(id, a, b, u, t, o); walkers.push({ id, o }); return ch; };
-  const feet = {}, lastStep = {}, segs = [], wmap = {}; let mcR = { r: null, n: -1, i: -1 };
-  const foot = v3(0, 0, 0), wp = v3(0, 0, 0), frustum = new THREE.Frustum(), pm = new THREE.Matrix4();
-  const inView = p => (Array.isArray(p) ? p : [p]).some(q => q && frustum.containsPoint(q));
-  const near = (p, d) => camera.position.distanceTo(p) < d;
-  const surf = (ch, p) => { if (curLook.indoor || SHG.visible || p.x > 250) return 'wood'; if (p.y > 0.3) return 'wood'; if (p.x > -29 && p.x < -5 && p.z > -4 && p.z < 12) return 'stone'; if (p.z > 0.5 && p.z < 9.4 && p.x < 170) return 'stone'; return 'grass'; };
-  const WIN = v3(-29.95, 1.9, 9.4);
-  const WALLPTS = [MC_AT, RUIZC, HARTC, MOSS_HOOK, SL(-2, 2, -3.4), SL(2, 2, -3.4), SL(-1, 1.2, WALLZ + 0.1), SL(1, 1.2, WALLZ + 0.1), SL(-2.6, 3.2, WALLZ + 0.1), SL(2.6, 3.2, WALLZ + 0.1)];
-  const ONECL = [RUIZC, HARTC, MOSS_HOOK, MC_AT];
-  const bookKind = m => { for (const k in BOOK) if (BOOK[k] === m) return k; return ''; }; // spreads are drawn lazily: look up each time
-  const st0 = { key: '' }; let ps = { ...st0 };
-  let bi = 0; beats.sort((a, b) => a.t - b.t);
-  for (let n = 0, t = 0; t < TOTAL; n++, t = n * DT) {
-    walkers = [];
-    const { i } = stage(t);
-    camera.updateMatrixWorld(true); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
-    const key = i + ':' + CUR.k, same = ps.key === key && ps.n === n - 1, indoor = !!curLook.indoor || SHG.visible;
-    const nr = walkers.map(w => ({ ...w, ch: CH[w.id] })).map(w => ({ ...w, dist: w.ch.g.position.distanceTo(camera.position) })).sort((a, b) => a.dist - b.dist);
-    nr.forEach((w, rank) => {
-      const ch = w.ch; ch.g.updateMatrixWorld(true);
-      for (const leg of ['LegL', 'LegR']) {
-        foot.set(0, -2, 0); ch.P[leg].localToWorld(foot); ch.g.worldToLocal(foot);
-        const f = -foot.z, k = key + ':' + w.id + ':' + leg, F = feet[k];
-        if (F && F.n === n - 1) {
-          const df = f - F.f, mx = Math.max(F.mx, Math.abs(f)), last = lastStep[key + w.id] ?? -9;
-          if (F.df > 0 && df <= 0 && f > 0.4 * mx && f > 0.03 && t - last > 0.2 && rank < 6) {
-            const vis = frustum.containsPoint(ch.g.position), run = (w.o.speed || 9) >= 13, slip = CH[w.id].slip && CH[w.id].slip[0].visible;
-            const g = clamp(3.2 / Math.max(0.5, w.dist), 0.06, 1) * (vis ? 1 : 0.5) * (w.o.sneak ? 0.6 : 1) * (run ? 1.25 : 1) * (slip ? 0.8 : 1);
-            if (g > 0.07) { push(t, slip ? 'slipper' : 'step', { s: surf(ch, ch.g.position), g: +g.toFixed(2), run, leg: leg === 'LegL' ? 0 : 1 }); lastStep[key + w.id] = t; }
-          }
-          feet[k] = { f, df, n, mx };
-        } else feet[k] = { f, df: 0, n, mx: 0.1 };
-      }
-    });
-    // watches: a digit change inside the same sub-shot, heard only when that watch is in frame (and near enough to read)
-    for (const ch of allChars) {
-      if (!ch.scr || !ch.g.visible) continue;
-      const k = key + ':' + ch.id, m = ch.scr.map, prev = wmap[k];
-      if (prev && prev.n === n - 1 && prev.m !== m) {
-        const p = watchPos(ch.id), d = camera.position.distanceTo(p), vis = frustum.containsPoint(p) && d < 9, g = clamp(2.2 / Math.max(0.6, d), 0.25, 1);
-        if (ch.id === 'dan') { // the blink: a beep on every red 0
-          const red = m === WT('0', true); check.push({ t: +t.toFixed(2), i, what: 'beep', vis });
-          if (red && vis) push(t, 'watch_beep', { g: +g.toFixed(2) });
-        } else {
-          PR.pen.updateMatrixWorld(true); const pen_ = PR.pen.visible && PR.pen.getWorldPosition(wp).distanceTo(p) < 0.45;
-          check.push({ t: +t.toFixed(2), i, what: 'flip ' + ch.id + (pen_ ? ' +pen' : ''), vis });
-          if (vis) { if (pen_) push(t - 0.05, 'stamp', { g: +g.toFixed(2) }); push(t, 'watch_flip', { g: +g.toFixed(2) }); }
-        }
-      }
-      wmap[k] = { n, m };
-    }
-    // the bedside alarm clock's digits (22a)
-    if (same && ps.alarm && PR.alarm.material !== ps.alarm && inView(PR.alarm.getWorldPosition(wp))) push(t, 'watch_flip', { g: 0.7, alarm: 1 });
-    // the ledger: a new spread (page turn, or the pen ticking a name off), the flip page, the cover shutting
-    if (PR.ledger.visible && SHG.visible) {
-      const kind = bookKind(PR.pageMat.map), lp = PR.ledger.getWorldPosition(wp).clone(), lv = near(lp, 9) && inView([lp, ...[[-0.22, -0.3], [0.22, -0.3], [-0.22, 0.3], [0.22, 0.3]].map(([x, z]) => lp.clone().add(v3(x, 0.02, z)))]);
-      const fr = PR.flipPage.visible ? PR.flipPage.rotation.z : null, cov = PR.ledgerCover ? PR.ledgerCover.rotation.z : 0;
-      if (same && lv) {
-        const lg = +clamp(3 / camera.position.distanceTo(lp), 0.35, 1).toFixed(2);
-        if (fr !== null && (ps.flip === null || fr > ps.flip + 0.5)) push(t, 'page', { g: lg }); // a new page lifts
-        else if (ps.kind && kind !== ps.kind && fr === null) { const tickOff = /^y11_\d+$/.test(kind) && /^y11_\d+$/.test(ps.kind); push(t, tickOff ? 'scratch' : 'page', { g: lg }); }
-        if (cov < -2.9 && ps.cov > -2.9) push(t, 'book_shut', { g: 0.7 });
-      }
-      ps.kind = kind; ps.flip = fr; ps.cov = cov;
-    } else { ps.kind = ''; ps.flip = null; ps.cov = 0; }
-    // the shop bell: the clapper hits the lip at every swing peak; the shop door starting to open
-    if (SHG.visible && PR.inBell) {
-      const r = PR.inBell.rotation.x, v = same && ps.bell !== undefined ? r - ps.bell : 0;
-      if (same && ps.bv !== undefined && Math.sign(v) !== Math.sign(ps.bv) && ps.bv !== 0 && Math.abs(r) > 0.05) {
-        const vis = inView(IBELL) && near(IBELL, 9); check.push({ t: +t.toFixed(2), i, what: 'shop_bell ' + Math.abs(r).toFixed(2), vis });
-        if (vis) push(t, 'shop_bell', { g: +clamp(Math.abs(r) / 0.6, 0.12, 1).toFixed(2), damp: Math.abs(r) < 0.15 ? 1 : 0 });
-      }
-      ps.bell = r; ps.bv = v;
-      const dr = PR.inDoor ? PR.inDoor.rotation.y : 0;
-      if (same && ps.door !== undefined && dr - ps.door > 0.004 && !(ps.dv > 0.004) && t - (ps.doorT ?? -9) > 1.5) { const vis = inView(IDOOR.clone().setY(1.2)); check.push({ t: +t.toFixed(2), i, what: 'shop door', vis }); ps.doorT = t; if (vis) push(t, 'door_open', { g: 0.7 }); }
-      ps.dv = same && ps.door !== undefined ? dr - ps.door : 0; ps.door = dr;
-    } else { ps.bell = undefined; ps.bv = undefined; ps.door = undefined; ps.dv = 0; }
-    // the master clock: a minute jump inside a shot = the clunk (MC in frame); at 11:59 every clock on the wall jumps with it
-    if (SHG.visible) {
-      const r = PR.mc.mh.rotation.z;
-      if (mcR.n === n - 1 && mcR.i === i && mcR.still && Math.abs(r - mcR.r) > 1e-4) { PR.mc.getWorldPosition(wp); const vis = frustum.containsPoint(wp); check.push({ t: +t.toFixed(2), i, what: 'clunk', vis }); if (vis) push(t, 'clunk', { g: 0.8, n: i === 44 ? 12 : 1 }); }
-      mcR = { r, n, i, still: mcR.n === n - 1 && Math.abs(r - mcR.r) < 1e-5 };
-    }
-    // the party popper's confetti, the photo flash (tripod in frame), the slipper leaving the porch
-    const fl = PR.flash.material.color.r > 2; if (same && fl && !ps.fl) { const vis = PR.tripod.visible && inView(PR.flash.getWorldPosition(wp)); check.push({ t: +t.toFixed(2), i, what: 'shutter', vis }); if (vis) push(t, 'shutter', { g: 0.8 }); }
-    if (PR.slipHeel.visible) { const sp = PR.slipHeel.position.clone(); if (same && ps.slip && sp.distanceTo(ps.slip) > 0 && (ps.slipLast === undefined || sp.distanceTo(ps.slipLast) > 0.22) && t - (ps.slipT ?? -9) > 0.22 && inView(sp)) { push(t, 'slipper', { g: 0.55 }); ps.slipLast = sp; ps.slipT = t; } ps.slip = sp; } else { ps.slip = null; ps.slipLast = undefined; }
-    ps.conf = PR.confetti.visible; ps.fl = fl; ps.alarm = PR.alarm.material; ps.key = key; ps.n = n;
-    while (bi < beats.length && beats[bi].t < t + DT) {
-      const b = beats[bi++]; if (b.t < t - DT) continue;
-      const p = b.probe ? b.probe() : null, vis = !p || inView(p); check.push({ t: +b.t.toFixed(2), i, what: b.id, vis });
-      if (vis) push(b.t, b.id, { ...b.o, ...(b.id === 'chime12' && !SHG.visible ? { muffled: 1 } : {}) });
-    }
-    // beds: what this frame shows
-    let crowd = 0; for (const ch of allChars) if (ch.g.userData.active) crowd++;
-    const amb = SHG.visible ? 'shop' : indoor ? (curLook.night ? 'room_night' : 'day') : ({ morning: 'day', office: 'day', hope: 'day', cold: 'day', interiorDay: 'day', suspense: 'night', interior: 'room_night', indoor: 'room_night' })[curLookName] || curLookName;
-    const wallIn = SHG.visible && WALLPTS.some(q => frustum.containsPoint(q));
-    const one = SHG.visible && ONECL.some(q => frustum.containsPoint(q) && near(q, 1.9));
-    const winD = !SHG.visible && curLook.night && !curLook.indoor && PR.lanternHalo.visible && frustum.containsPoint(WIN) ? camera.position.distanceTo(WIN) : 99;
-    const partyIn = PR.party.visible && !curLook.night && crowd >= 6;
-    const sg = { amb, crowd: partyIn ? 'party' : !curLook.night && crowd >= 10 ? 'town' : '', tick: wallIn ? 'wall' : SHG.visible ? 'room' : winD < 16 ? 'win' : winD < 45 ? 'winfar' : '', one: one ? 'one' : '' };
-    const cur = segs[segs.length - 1];
-    if (cur && ['amb', 'crowd', 'tick', 'one'].every(k => cur[k] === sg[k])) cur.e = t + DT; else segs.push({ ...sg, s: t, e: t + DT });
-  }
-  walk = _walk;
-  const bed = (field, val, id, extra = {}) => {
-    let run = null; const out = () => push(run.s, id, { dur: +(run.e - run.s).toFixed(3), ...extra });
-    for (const s of segs) { const v = s[field], ok = val === undefined ? !!v : v === val;
-      if (ok && run && Math.abs(run.e - s.s) < 0.02) run.e = s.e; else if (ok) { if (run) out(); run = { s: s.s, e: s.e }; } }
-    if (run) out();
-  };
-  for (const a of ['day', 'night', 'dusk', 'fog', 'room_night', 'shop']) bed('amb', a, 'amb', { kind: a });
-  bed('crowd', 'town', 'murmur', { kind: 'town' }); bed('crowd', 'party', 'party');
-  bed('tick', 'wall', 'tick_wall', { g: 1 }); bed('tick', 'room', 'tick_wall', { g: 0.3 }); bed('tick', 'win', 'tick_wall', { g: 0.45, muffled: 1 }); bed('tick', 'winfar', 'tick_wall', { g: 0.2, muffled: 1 }); bed('one', 'one', 'tick_one');
-  // ---------- 2. score beats on words ----------
-  for (const [k, list] of Object.entries(SUBS)) for (const o of list) if (o.s.crash) { const tc = shotStart(+k) + o.tc; push(tc - 0.12, 'zoom'); push(tc - 0.05, 'swish', { g: 0.5 }); }
-  push(0.02, 'boom', { g: 0.45 });
-  push(W(3, 'last'), 'sting', { g: 0.6 }); push(W(4, 'become'), 'whoosh', { g: 0.6 }); push(W(4, 'do'), 'hit', { g: 0.4 });
-  push(W(8, 'mr'), 'whoosh', { g: 0.3 });
-  push(W(11, 'dirt'), 'hit', { g: 0.3 });
-  push(W(20, 'empty'), 'hit', { g: 0.35 });
-  push(W(21, 'twelfth'), 'hit', { g: 0.35 });
-  push(W(27, 'name'), 'sting', { g: 0.5 });
-  push(W(27, 'name'), 'drone', { dur: +(L(35).end + 0.4 - W(27, 'name')).toFixed(3), g: 0.8 }); // the reveal: a low drone under the ledger
-  push(W(33, 'me'), 'boom', { g: 0.4 });
-  push(W(36, 'never'), 'hit', { g: 0.5 });
-  push(W(41, 'nobody'), 'drone', { dur: 1.2 });
-  push(W(43, 'name'), 'sting', { g: 0.45 });
-  push(W(44, 'blinking'), 'drone', { dur: +(L(47).end - W(44, 'blinking')).toFixed(3) });
-  push(W(47, 'smiled'), 'sting', { g: 0.6 });
-  push(W(49, 'benji'), 'gasp', { g: 0.45 });
-  push(W(53, 'again'), 'swell', { g: 0.45 });
-  push(W(55, 'me'), 'swell', { g: 0.35 });
-  push(W(56, 'thirteen'), 'boom', { g: 0.55 });
-  [[0, L(4).end + 0.3]].forEach(([a, b]) => push(a, 'drone', { dur: +(b - a).toFixed(3) }));
-  // the music steps back from "Then nobody" to the midnight strike so the ticking and the blink carry it (shotlist 7)
-  push(L(41).start, 'mduck', { dur: +(W(53, 'midnight') - L(41).start).toFixed(3), db: -8 });
+  const ev = [];
+  if (STORY) for (const A of [...STORY.ACTS, STORY.SOUND]) if (A && A.events) for (const e of A.events(demoAPI(), STORY.C) || []) if (e && e.t >= 0 && e.t < TOTAL) ev.push(e);
   return ev.sort((a, b) => a.t - b.t);
 }
+
 boot();
+
