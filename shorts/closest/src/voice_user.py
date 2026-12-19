@@ -12,7 +12,7 @@ old = json.load(open('build/timing.json'))
 LINE_GAP, LEAD = 0.18, 0.15
 PAUSE = {int(k): v for k, v in json.load(open('pauses.json')).items() if k.isdigit()}
 IN_MAX = 0.45  # longest pause kept inside a line (the speaker's own pause, trimmed to this)
-TEMPO = 1.05  # slight speed-up, pitch kept (atempo)
+TEMPO = float(os.environ.get('TEMPO', '1.0'))  # speed-up, pitch kept (atempo); 1.05 for slow human reads
 # speech/silence from the signal: 10 ms RMS frames, silent = 30 dB under the loud speech level
 HOP = int(0.01 * SR); env = np.sqrt(np.convolve(src ** 2, np.ones(HOP) / HOP, 'same')[::HOP] + 1e-12)
 dB = 20 * np.log10(env); THR = np.percentile(dB, 95) - 30
