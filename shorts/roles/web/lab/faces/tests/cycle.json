@@ -1,0 +1,4 @@
+{ "words": [["\"Now",0.22],["I",0.1],["know",0.22],["what",0.18],["that",0.16],["man",0.24],["saw,\"",0.4,0.1],["he",0.1],["said.",0.3]],
+  "spk": "dan", "stage": 32.4,
+  "setup": "const p=v3(8.1,0.16,7.0); const dir=camera.position.clone().sub(p).setY(0).normalize(); const C=p.clone().addScaledVector(dir,3.4).setY(1.85); S('dan', p, faceTo(p,C), { t: CUR.lt, face:'c_neutral', say:{ mode:'cycle', gesture:'beat' }, lookAt:'cam', lookW:0.5 }); camAt(C, v3(p.x,1.6,p.z), 38);",
+  "label": "dan", "t0": 0.0, "t1": 1.9, "fps": 30 }

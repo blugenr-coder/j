@@ -1,0 +1,78 @@
+--- a/web/scene.js
++++ b/web/scene.js
+@@ -4,6 +4,7 @@
+ import * as THREE from 'three';
+ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+ import { Reflector } from 'three/addons/objects/Reflector.js';
++import * as FX from './lib/faces.js';
+ 
+ const Q = new URLSearchParams(location.search);
+ const W = +(Q.get('w') || 1080), H = +(Q.get('h') || 1920);
+@@ -216,7 +217,7 @@
+ const FACES = {};
+ const FACE_PNG = { normal: 'neutral', blank: 'blank', scared: 'terror', sad: 'sad', closed: 'sleep', smile: 'evil', worried: 'worried', grin: 'grin', happy: 'happy', talk: 'talk', shock: 'shock' };
+ // every face file is also loadable by its own name (f_<file>): the cast v2 face plans (meta_cast_v2.json) point at them
+-for (const f of ['neutral', 'blank', 'terror', 'sad', 'sleep', 'evil', 'worried', 'grin', 'happy', 'talk', 'shock', 'c_angry', 'c_cry', 'c_grin', 'c_happy', 'c_neutral', 'c_sad', 'c_shock', 'c_smug', 'c_sus', 'c_talk', 'c_worried']) FACE_PNG['f_' + f] = f;
++for (const f of FX.FACE_FILES) FACE_PNG['f_' + f] = f;
+ async function loadFaces() {
+   const L = new THREE.TextureLoader();
+   await Promise.all(Object.entries(FACE_PNG).map(async ([k, f]) => { const t = await L.loadAsync(`../faces/${f}.png`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; FACES[k] = t; }));
+@@ -692,7 +693,7 @@
+     ch.ph = hash(h, 1); ch.rate = 0.88 + 0.24 * hash(h, 2); ch.style = Math.floor(hash(h, 3) * 6); ch.hs = h;
+   }
+   for (const k of JK) { P[k].rotation.set(0, 0, 0); P[k].position.copy(ch.base[k]); }
+-  ch._lk = null; ch._mouth = ch._walk = ch._lie = ch._talked = ch._listen = false; ch.setFace(ch.o.face || 'normal'); setOpacity(ch, 1);
++  ch._lk = null; ch._fs = null; ch._mouth = ch._walk = ch._lie = ch._talked = ch._listen = false; ch.setFace(ch.o.face || 'normal'); setOpacity(ch, 1);
+   resetStory(ch);
+ }
+ function setOpacity(ch, a) {
+@@ -703,7 +704,8 @@
+ function S(id, pos, ry = 0, p = {}) {
+   const ch = CH[id]; ch.g.visible = !ch.o.reflOnly; ch.g.userData.active = true;
+   ch.g.position.copy(pos); ch.g.rotation.y = ry;
+-  if (p.face) ch.setFace(p.face);
++  if (p.face) ch.setFace(FX.faceKey(p.face));
++  if (p.faces || p.say || p.blink !== undefined) ch._fs = { faces: p.faces, say: p.say, blink: p.blink, who: p.who };
+   if (p.noRefl) ch.g.userData.noRefl = true;
+   pose(ch, p); return ch;
+ }
+@@ -857,7 +859,6 @@
+   for (const k of JK) { P[k].quaternion.copy(B[k].q); P[k].position.copy(ch.base[k]).add(B[k].p); }
+   if (p.lie) g.rotation.set(-PI / 2, g.rotation.y + PI, 0); // on the back, head toward -Z (the pillow), face up
+   // blink now and then (normal faces only)
+-  if (!p.talk && ch.face === 'normal') { const bp = 2.6 + 1.8 * ch.ph, x = (t + ch.ph * 5) % bp; if (x < 0.12) ch.setFace('closed'); }
+   if (p.lookAt) ch._lk = { to: p.lookAt, w: p.lookW ?? 1 };
+ }
+ // heads that look at the camera or at the nearest person: resolved after the shot has placed the camera
+@@ -920,20 +921,17 @@
+       addRot(P.ArmL, 0, 0, -0.022 * (br + 1) * A); addRot(P.ArmR, 0, 0, 0.022 * (br + 1) * A);
+       addRot(P.Head, -0.01 * br * A, 0, -0.012 * ws * A);
+     }
+-    // the speaker: mouth flaps and nods on the spoken words (when the shot did not already give them `talk`)
+-    let mouth = ch._mouth;
+-    if (sp === ch && !ch._talked) {
+-      const W = lineWords(), QW = quoteWords(CUR.i);
+-      for (let j = 0; j < W.length; j++) { if (!QW[j]) continue; const w = W[j], e = Math.max(w.e, w.s + 0.12);
+-        if (T >= w.s && T < e + 0.04) { const x = clamp((T - w.s) / (e - w.s)); addRot(P.Head, -Math.sin(PI * x) * (hol ? 0.035 : 0.06), 0, 0); mouth = mouth || x < 0.7; } }
+-    }
+-    const fx = ch.face && ch.face.includes('#'); // a reaction blink (rx) is already on
+-    if (mouth && !fx && ch.face !== 'talk' && ch.face !== 'normal') ch.faceVar('m');
+-    // blinks: every 2.8-5 s (sometimes a double), 0.1 s shut; Mr. Hollow never blinks
+-    else if (!hol && !mouth && !fx && ch.face !== 'closed' && ch.face !== 'talk') {
+-      const bp = 2.8 + 2.2 * hash(h, 5), x = ((T + ph * 7.3) % bp + bp) % bp, dbl = hash(h + Math.floor((T + ph * 7.3) / bp), 6) > 0.7;
+-      if (x < 0.1 || (dbl && x > 0.24 && x < 0.33)) ch.faceVar('b');
+-    }
++    // faces (lib/faces.js): the shot's word-keyed face timeline, mouth flaps / face cycling on this character's quoted words
++    // with one gesture per line, and blinks every 3-5 s. A shot that used the old `talk` pose option keeps its own mouth.
++    if (!(ch._talked && !ch._fs) && !(ch.face && ch.face.includes('#'))) {
++      const fs = ch._fs || { say: sp === ch ? { nods: true } : false, blink: !hol }, W = lineWords();
++      const spans = fs.say ? FX.spansFor(ch.id, W, fs.who !== undefined ? fs.who : SPK[CUR.i]) : [];
++      const busy = { R: P.ArmR.quaternion.w < 0.95, L: P.ArmL.quaternion.w < 0.95 }; // an arm already raised over ~36 degrees
++      const r = FX.faceFrame(T, { words: W, s0: shotStart(CUR.i), seed: h, base: ch.face, spans, busy }, fs);
++      if (r.face !== ch.face) ch.setFace(r.face);
++      if (r.v) ch.faceVar(r.v);
++      for (const [j, x, y, z] of r.rots) addRot(P[j], x, y, z);
++    } else if (ch._mouth && ch.face !== 'talk' && ch.face !== 'normal') ch.faceVar('m');
+     // listeners turn their heads to whoever is speaking (staggered, springy), then drift back after the quote
+     if (ch._listen && SP.length) {
+       const L = ch._lk; let to = L && L.to && L.to.isVector3 ? L.to.clone() : null, w = L ? L.w : 0;

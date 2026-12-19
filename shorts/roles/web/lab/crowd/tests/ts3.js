@@ -1,0 +1,10 @@
+const X = -17, Z = -42;
+const mk = (o) => CR.buildCrowd(D, { n: 60, seed: 11, ...o });
+let C = mk({ layout: { type: 'box', x: X, z: Z, w: 9, d: 7, heading: 0, spacing: 1.05 } });
+await strip(C, 's3_cheer', [[0, 'stand', {}], [0.3, 'cheer', { at: [X, 2, Z + 12], react: 0.25 }]], [X, 2.4, Z + 7.5], [X, 1.3, Z], 0.3, 1.2, 8); CR.hideCrowd(C);
+C = mk({ layout: { type: 'box', x: X, z: Z, w: 10, d: 16, heading: Math.PI / 2 } });
+await strip(C, 's2_freeze', [[0, 'walk', { dir: Math.PI / 2, wrap: 24 }], [0.5, 'freeze', { at: [X + 3, 1.7, Z + 9], react: 0.1 }]], [X + 3, 2.4, Z + 9], [X, 1.0, Z], 0.25, 1.3, 8); CR.hideCrowd(C);
+C = mk({ layout: { type: 'box', x: X, z: Z, w: 10, d: 10, heading: 0, spread: 5 } });
+await strip(C, 's6_look', [[0, 'stand', {}], [0.3, 'look', { at: [X - 9, 1.5, Z + 3], from: [X - 9, Z + 3] }]], [X + 3, 4.0, Z + 11], [X, 0.8, Z], 0.2, 1.6, 8); CR.hideCrowd(C);
+C = mk({ layout: { type: 'box', x: X, z: Z, w: 10, d: 10, heading: 0 } });
+await strip(C, 's7_part', [[0, 'stand', {}], [0.3, 'part', { a: [X, Z + 8], b: [X, Z - 8], width: 1.2, from: [X, Z + 6] }]], [X, 7.5, Z + 9], [X, 0, Z - 1], 0.2, 1.8, 8); CR.hideCrowd(C);

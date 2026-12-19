@@ -162,7 +162,8 @@ export function sprint(o) {
 
 // position along a polyline path with rounded corners. pts = [[x, z], ...] (scene units), t = local time.
 // o: { speed (scene units/s), t0 (start time), round (corner radius, scene units), accel (s to reach speed, 0.25) }
-// returns { x, z, ry (heading for S()), dist (ground covered, for the stride lock), moving (0..1), done, u }
+// returns { x, z, ry (heading for S()), dist (ground covered, for the stride lock), s (path parameter), moving (0..1),
+//           done, u (0..1 along the path), len, T (arrival time) }
 const _pathCache = new WeakMap();
 function pathInfo(pts) {
   let I = _pathCache.get(pts); if (I) return I;
@@ -185,14 +186,15 @@ export function pathWalk(pts, t, o = {}) {
   else if (x < T) { const y = T - x; s = I.len - v * y * y / (2 * acc); }
   else s = I.len;
   const moving = x <= 0 || x >= T ? 0 : x < acc ? x / acc : x > T - acc ? (T - x) / acc : 1;
-  // smoothing: average the path over a window of +-r (corners become arcs); heading from the window ends
-  const rr = Math.min(r, s, I.len - s), N = 6; let px = 0, pz = 0;
-  for (let k = 0; k <= N; k++) { const p = pathAt(pts, I, s - rr + 2 * rr * k / N); px += p[0]; pz += p[1]; }
-  px /= N + 1; pz /= N + 1;
+  // smoothing: average the path over a window of +-r (corners become arcs); heading from the window ends.
+  // dist = arc length of the SMOOTHED curve (it cuts corners), so the stride lock holds through the turns too
+  const sm = q => { const rr = Math.min(r, q, I.len - q), N = 6; let px = 0, pz = 0; for (let k = 0; k <= N; k++) { const p = pathAt(pts, I, q - rr + 2 * rr * k / N); px += p[0]; pz += p[1]; } return [px / (N + 1), pz / (N + 1)]; };
+  const [px, pz] = sm(s);
+  let arc = 0; { const n = Math.ceil(s / 0.1); let a = sm(0); for (let k = 1; k <= n; k++) { const b = k === n ? [px, pz] : sm(s * k / n); arc += Math.hypot(b[0] - a[0], b[1] - a[1]); a = b; } }
   const h = Math.max(0.15, r), p0 = pathAt(pts, I, s - h), p1 = pathAt(pts, I, s + h);
   let dx = p1[0] - p0[0], dz = p1[1] - p0[1];
   if (Math.hypot(dx, dz) < 1e-6) { const q0 = pts[pts.length - 2], q1 = pts[pts.length - 1]; dx = q1[0] - q0[0]; dz = q1[1] - q0[1]; }
-  return { x: px, z: pz, ry: Math.atan2(dx, dz) + PI, dist: s, moving, done: x >= T, u: s / I.len, len: I.len, T: T + t0 };
+  return { x: px, z: pz, ry: Math.atan2(dx, dz) + PI, dist: arc, s, moving, done: x >= T, u: s / I.len, len: I.len, T: T + t0 };
 }
 
 // a fast body turn (the reference 180 deg turn takes about 0.5 s): returns a move with yaw = angle * spring
@@ -279,7 +281,7 @@ export function fall(t, o = {}) {
     const f = t * 13;
     m.aim.push(['ArmL', 2.6 + 0.5 * Math.sin(f), 0, -0.5 - 0.3 * Math.cos(f)], ['ArmR', 2.6 + 0.5 * Math.sin(f + 2), 0, 0.5 + 0.3 * Math.cos(f + 2)]);
     m.aim.push(['LegL', 0.5 * Math.sin(f * 0.8), 0, -0.15], ['LegR', -0.5 * Math.sin(f * 0.8), 0, 0.15]);
-    m.rot.push(['Head', back ? 0.3 : -0.2, 0, 0]); m.face = 'scared'; return m;
+    m.rot.push(['Head', back ? 0.3 : -0.2, 0, 0]); m.face = o.airFace || 'scared'; return m;
   }
   // landed: lying flat, one bounce (0.25 s), the limbs slap down and splay
   const y = x - T, bnc = Math.max(0, Math.sin(PI * y / 0.22)) * (y < 0.22 ? 1 : 0) * 0.35 * sc;
@@ -309,7 +311,7 @@ export function stumble(t, o = {}) {
     m.aim.push(['ArmL', 2.3, 0, -0.85, k * 1.2], ['ArmR', 1.7, 0, 1.0, k * 1.2]);
     m.aim.push(['LegL', -0.85 + 1.5 * ease(c), 0, 0, k], ['LegR', -0.1, 0, 0.05, k]);
     m.rot.push(['Head', 0.45 * k, 0, 0]);
-    m.face = x < 0.7 ? 'shock' : null;
+    m.face = x < 0.7 ? (o.face || 'shock') : null;
   }
   return m;
 }

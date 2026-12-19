@@ -3190,7 +3190,7 @@ async function boot() {
     frame(T, i, setup, label, st) {
       if (st) stage(st); // a real shot first: it resets the props and sets the look, then the test line takes over
       curT = T; CUR.i = i; CUR.lt = T - shotStart(i); CUR.d = 6; CUR.sub = null; CUR.k = 0; CUR.tag = ''; CUR.su = 0; CUR.st = CUR.lt;
-      allChars.forEach(resetChar); eval(setup); lifePass(); lookPass(); renderer.render(scene, camera); ctx.drawImage(glCanvas, 0, 0);
+      allChars.forEach(resetChar); eval(setup); camera.updateMatrixWorld(); fill.color.set(0xffd8b8); fill.position.copy(camera.position).add(v3(0, 1.5, 0)); fill.target.position.copy(camera.position).add(camera.getWorldDirection(v3(0, 0, 0)).multiplyScalar(10)); fill.intensity = 1.0; lifePass(); lookPass(); renderer.render(scene, camera); ctx.drawImage(glCanvas, 0, 0);
       const WL = TIMING.timing[i].words, w = WL.filter(o => T >= o.s && T < o.e + 0.04).pop();
       ctx.font = '700 15px Fred'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.fillStyle = '#fff';
       const txt = (w ? w.w : '') ; ctx.strokeText(txt, W / 2, H * 0.74); ctx.fillText(txt, W / 2, H * 0.74);

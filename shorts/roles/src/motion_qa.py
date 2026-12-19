@@ -78,12 +78,18 @@ def small_copy(path, cache=None):
     cache = cache or os.environ.get('MOTIONQA_CACHE') or os.path.join(
         os.environ.get('TMPDIR', '/tmp'), 'motionqa_cache')
     os.makedirs(cache, exist_ok=True)
-    st = os.stat(path)
-    key = hashlib.sha1(f'{os.path.abspath(path)}|{st.st_size}|{int(st.st_mtime)}'.encode()).hexdigest()[:12]
+    if os.path.isdir(path):
+        names = sorted(os.listdir(path))
+        ext = 'png' if any(f.endswith('.png') for f in names) else 'jpg'
+        sig = '|'.join(f'{f}:{os.stat(os.path.join(path, f)).st_mtime_ns}' for f in names if f.endswith(ext))
+        src = ['-framerate', str(FPS), '-pattern_type', 'glob', '-i', os.path.join(path, '*.' + ext)]
+    else:
+        st = os.stat(path); sig = f'{st.st_size}|{int(st.st_mtime)}'; src = ['-i', path]
+    key = hashlib.sha1(f'{os.path.abspath(path)}|{sig}'.encode()).hexdigest()[:12]
     out = os.path.join(cache, f'small_{key}.mp4')
     if not os.path.exists(out):
         tmp = out + '.part.mp4'
-        subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', path, '-vf', f'fps={FPS},scale={W}:{H}',
+        subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y'] + src + ['-vf', f'fps={FPS},scale={W}:{H}',
                         '-c:v', 'libx264', '-crf', '23', '-pix_fmt', 'yuv420p', '-an', tmp], check=True)
         os.replace(tmp, out)
     return out
@@ -136,7 +142,25 @@ def caption_box(full):
     return ((top + bot) / 2 / H, (bot - top + 1) / H)
 
 
-def measure_frames(path, crop=True, caption_every=15):
+def dense_residual(prev, g, M, crop=True):
+    """Lab metric (not used by the reference gates): Farneback flow minus the fitted camera motion,
+    97th percentile magnitude in px, with the caption band masked out (word swaps are not acting)."""
+    fl = cv2.calcOpticalFlowFarneback(prev, g, None, 0.5, 3, 15, 3, 5, 1.2, 0)
+    hh, ww = g.shape
+    ys, xs = np.mgrid[0:hh, 0:ww].astype(np.float32)
+    if M is None:
+        M = np.array([[1, 0, 0], [0, 1, 0]], np.float32)
+    cx_ = M[0, 0] * xs + M[0, 1] * ys + M[0, 2] - xs
+    cy_ = M[1, 0] * xs + M[1, 1] * ys + M[1, 2] - ys
+    r = np.hypot(fl[..., 0] - cx_, fl[..., 1] - cy_)
+    off = Y0 if crop else 0
+    a, b = max(0, int(H * 0.62) - off), max(0, int(H * 0.86) - off)
+    r[a:b] = 0
+    r[:4] = 0; r[-4:] = 0; r[:, :4] = 0; r[:, -4:] = 0
+    return float(np.percentile(r, 97))
+
+
+def measure_frames(path, crop=True, caption_every=15, dense=False):
     rows, caps = [], []
     prev = prevh = None
     cx, cy = W / 2, (Y1 - Y0) / 2 if crop else H / 2
@@ -177,6 +201,13 @@ def measure_frames(path, crop=True, caption_every=15):
                         resid = float((err > 1.5).mean())
                         row['locmag'] = float(np.percentile(err, 90))
             row.update(s=s, tx=tx, ty=ty, rot=rot, resid=resid, ninl=ninl)
+            if dense:
+                Mx = None
+                if s != 1.0 or tx or ty:
+                    th_ = math.radians(rot)
+                    Mx = np.array([[s * math.cos(th_), -s * math.sin(th_), 0], [s * math.sin(th_), s * math.cos(th_), 0]])
+                    c2 = Mx[:, :2] @ np.array([cx, cy]); Mx[0, 2] = cx + tx - c2[0]; Mx[1, 2] = cy + ty - c2[1]
+                row['dense'] = dense_residual(prev, g, Mx, crop)
         rows.append(row); prev = g; prevh = h
     return rows, caps
 
@@ -210,6 +241,7 @@ def detect_shots(R, crop=True):
             t0=a / FPS, dur=(c - a) / FPS, zoom=float(np.prod(S) - 1), pan=float(TX.sum() / W),
             tilt=float(TY.sum() / hh), roll=float(RO.sum()), z3=[float(np.sum(x)) for x in th],
             locmag=float(np.median(LM)), locmag_p90=float(np.percentile(LM, 90)),
+            dense=float(np.median(g('dense', 0.0))) if seg and 'dense' in seg[0] else None,
             jitter=float(np.std(np.diff(TX))) if len(TX) > 2 else 0.0,
             luma=mean('luma'), dark=mean('dark'), warm=mean('warm'), rb=mean('rb'), sat=mean('sat'),
             contrast=mean('contrast'),
@@ -474,9 +506,9 @@ def report(name, S, refs, extra=None):
 
 
 # ----------------------------------------------------------------------------- driver
-def analyse(path, words=None, crop=True, t_end=None, audio=True, fast=False):
-    vid = path if (fast or os.path.isdir(path)) else small_copy(path)
-    R, caps = measure_frames(vid, crop=crop)
+def analyse(path, words=None, crop=True, t_end=None, audio=True, fast=False, dense=False):
+    vid = path if fast else small_copy(path)
+    R, caps = measure_frames(vid, crop=crop, dense=dense)
     if t_end:
         R = R[:int(t_end * FPS)]; caps = [c for c in caps if c[0] < t_end]
     shots = detect_shots(R, crop=crop)
@@ -537,11 +569,18 @@ def build_refs(out):
     return refs
 
 
+# dense residual threshold: walking/acting reference shots measure 2.2-6 px, held poses in #3 0.25-0.65 px
+DENSE_ACT = 1.5
+
+
 def clip_report(shots, S):
-    out = [f"{'t0':>6s} {'dur':>5s} {'class':>6s} {'zoom':>6s} {'pan':>6s} {'tilt':>6s} {'roll':>6s} {'locmag':>7s} {'p90':>6s} motion"]
+    out = [f"{'t0':>6s} {'dur':>5s} {'class':>6s} {'zoom':>6s} {'pan':>6s} {'tilt':>6s} {'roll':>6s} {'locmag':>7s} {'p90':>6s} {'dense':>6s} ref>2px acting"]
     for s in shots:
         out.append(f"{s['t0']:6.2f} {s['dur']:5.2f} {cam_class(s):>6s} {s['zoom']:+6.3f} {s['pan']:+6.3f} {s['tilt']:+6.3f} "
-                   f"{s['roll']:+6.1f} {s['locmag']:7.2f} {s['locmag_p90']:6.2f} {'YES' if s['locmag'] > 2 else 'no'}")
+                   f"{s['roll']:+6.1f} {s['locmag']:7.2f} {s['locmag_p90']:6.2f} {fmt(s.get('dense')):>6s} "
+                   f"{'YES' if s['locmag'] > 2 else 'no':>7s} {'YES' if (s.get('dense') or 0) > DENSE_ACT else 'no'}")
+    act = [s for s in shots if (s.get('dense') or 0) > DENSE_ACT]
+    out.append(f"acting (dense > {DENSE_ACT} px, caption band masked): {len(act)}/{len(shots)} shots")
     out.append(f"shots {S['shots']}  in-frame motion {S['motion_shots']:.0f}% of shots  residual(w) {S['locmag_w']:.2f} px  "
                f"luma {S['luma']:.0f} hisat {S['hisat']:.0f}%")
     return '\n'.join(out)
@@ -561,6 +600,7 @@ def main(argv=None):
     ap.add_argument('--name', default='ours')
     ap.add_argument('--col', action='append', default=[], metavar='NAME=run.json',
                     help='add an earlier --json run as a column (e.g. hollow3=h.json); repeatable')
+    ap.add_argument('--dense', action='store_true', help='also compute the lab dense-flow residual per shot')
     ap.add_argument('--fast', action='store_true', help='skip the x264 270x480 intermediate (numbers drift ~1 pt)')
     a = ap.parse_args(argv)
     if a.build_refs:
@@ -571,11 +611,11 @@ def main(argv=None):
     if not a.video:
         ap.error('video required')
     R, shots, caps, S = analyse(a.video, a.words, crop=not a.nocrop, t_end=a.end, audio=not a.clip,
-                                fast=a.fast)
+                                fast=a.fast, dense=a.clip or a.dense)
     if a.json:
         json.dump(dict(summary=S, shots=shots, captions=caps), open(a.json, 'w'), indent=1)
     if a.contact:
-        contact_sheet(a.video if (a.fast or os.path.isdir(a.video)) else small_copy(a.video), shots, a.contact)
+        contact_sheet(a.video if a.fast else small_copy(a.video), shots, a.contact)
     if a.clip:
         print(clip_report(shots, S)); return 0
     rp = ref_path(a.ref)

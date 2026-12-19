@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import * as CAMV2 from '../../lib/camera.js';
+const CAM_V2 = !!new URLSearchParams(location.search).get('camv2');
 
 const Q = new URLSearchParams(location.search);
 const W = +(Q.get('w') || 1080), H = +(Q.get('h') || 1920);
@@ -1047,6 +1048,12 @@ function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
   camera.up.set(0, 1, 0);
   if (!o) { // fallback for a line without an authored list: the shot's own move, linear, nothing added
     const e = clamp(u); camera.position.copy(p0).lerp(p1, e); _c0.copy(l0).lerp(l1, e);
+  } else if (CAM_V2 && !o.s.trkW && !o.s.legacy) { // ---- camera grammar v2 (lib/camera.js) ----
+    const s = o.s, O = frameOf(s.fr), A = a => a && (O ? [a[0] + O.x, a[1] + O.y, a[2] + O.z] : a);
+    const spec = { ...s, L: A(s.L), L1: A(s.L1), P: A(s.P), P1: A(s.P1), fg: A(s.fg), kid: A(s.kid), top: A(s.top) };
+    if (s.trk) { const ch = s.trk[0] === 'dog' ? { g: dog } : CH[s.trk[0]], of = s.trk[1] || [0, 1.5, 0], w = s.trk[2] ?? 1, p = ch.g.position; spec.L = (spec.L || [p.x, p.y, p.z]).map((x, j) => lerp(x, [p.x, p.y, p.z][j] + of[j], w)); }
+    const c = CAMV2.shotCam(spec, CUR.st, Math.max(0.01, o.t1 - o.t0), { t: curT, i: CUR.i * 7 + CUR.k, pos: id => { const p = (id === 'dog' ? dog : CH[id].g).position; return [p.x, p.y, p.z]; } });
+    CAMV2.applyCam(camera, c); _c0.set(c.target[0], c.target[1], c.target[2]); return;
   } else {
     const s = o.s, su = CUR.su, O = frameOf(s.fr);
     const V = a => v3(a[0], a[1], a[2]).add(O || _cd.set(0, 0, 0));

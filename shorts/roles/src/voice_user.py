@@ -27,7 +27,7 @@ def snap(t0, d, reach=0.45, need=0.05):
     return t0 + d * 0.05
 def fade(x, n=int(0.012 * SR)):
     x = x.copy(); r = np.linspace(0, 1, n); x[:n] *= r; x[-n:] *= r[::-1]; return x
-out = [np.zeros(int(LEAD * SR))]; t = LEAD; timing = []
+out = [np.zeros(int(LEAD * SR))]; t = LEAD; timing = []; CP = []
 for i in range(len(old['timing'])):
     start = t; words = []
     rngs = CUTS[i] if i < len(CUTS) else []
@@ -41,7 +41,7 @@ for i in range(len(old['timing'])):
             # no clean silence before the next/previous word (the voice runs lines together): cut at the quietest 10 ms between them
             if prv and a0 <= prv[-1][0] + 0.05: a0 = quiet(max(prv[-1][1] - 0.05, a - 0.45), a)
             if nxt and b0 >= nxt[0][1] - 0.05: b0 = quiet(b, min(nxt[0][0] + 0.05, b + 0.45))
-            seg = fade(src[int(a0 * SR):int(b0 * SR)]); out.append(seg)
+            seg = fade(src[int(a0 * SR):int(b0 * SR)]); out.append(seg); CP.append((i, round(a0, 3), round(b0, 3)))
             for (s, e, w) in TR:
                 if a - 0.01 <= s and e <= b + 0.01:
                     # merge whisper's split "p" ".m." tokens
@@ -70,3 +70,4 @@ for tm in timing:  # Whisper sometimes doubles a word ("Sophie. Sophie."): keep 
 lines = [' '.join(w['w'] for w in tm['words']) for tm in timing]
 json.dump({'lines': lines, 'timing': timing, 'total': round(t + 0.8, 3)}, open(f'{D}/timing.json', 'w'), indent=1)
 print('total %.1fs  user lines %d  placeholder lines %d' % (t, sum(x['src'] == 'user' for x in timing), sum(x['src'] != 'user' for x in timing)))
+json.dump(CP, open('build/user/cutpoints.json', 'w'))

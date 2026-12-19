@@ -14,14 +14,15 @@ const tests = require(TESTS).filter(t => !ONLY || ONLY.split(',').includes(t.nam
     r.fulfill({ body: fs.readFileSync(fp), contentType: ct }); });
   page.on('pageerror', e => console.log('[pageerror]', e.message));
   page.on('console', m => { if (!/GL Driver|GPU stall/.test(m.text()) && (m.type() === 'error' || m.type() === 'log')) console.log('[page]', m.text()); });
-  await page.goto(`http://cam.local/web/lab/camera/index.html?w=${W}&h=${H}&lab=1&noev=1`);
+  await page.goto(`http://cam.local/web/lab/camera/index.html?w=${W}&h=${H}&lab=1&noev=1${process.env.CAMV2 ? '&camv2=1' : ''}`);
   await page.waitForFunction('window.READY === true', null, { timeout: 300000 });
+  await page.evaluate(fs.readFileSync(__dirname + '/helpers.js', 'utf8'));
   for (const T of tests) {
     const fps = T.fps || 30, dir = `${OUT}/${T.name}_f`; fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir);
     const t0 = Date.now(); let info = [];
     for (let f = 0; f < T.n; f++) {
-      const r = await page.evaluate(([src, f, fps]) => { const L = window.LAB, fn = eval('(' + src + ')'); let inf; L.frame(() => { inf = fn(L, f, f / fps); });
-        window.dispatchEvent(new Event('x')); return { inf, img: document.getElementById('out').toDataURL('image/png').split(',')[1] }; }, [T.body.toString(), f, fps]);
+      const r = await page.evaluate(([src, f, fps, raw]) => { const L = window.LAB, fn = eval('(' + src + ')'); let inf; if (raw) { window.renderFrame(raw + f / fps); } else L.frame(() => { inf = fn(L, f, f / fps); });
+        window.dispatchEvent(new Event('x')); return { inf, img: document.getElementById('out').toDataURL('image/png').split(',')[1] }; }, [T.body.toString(), f, fps, T.raw || 0]);
       fs.writeFileSync(`${dir}/${String(f).padStart(4, '0')}.png`, Buffer.from(r.img, 'base64')); if (r.inf !== undefined) info.push(r.inf);
     }
     execSync(`ffmpeg -y -v error -framerate ${fps} -i ${dir}/%04d.png -c:v libx264 -crf 14 -pix_fmt yuv420p ${OUT}/${T.name}.mp4`);

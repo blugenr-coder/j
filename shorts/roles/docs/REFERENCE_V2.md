@@ -467,3 +467,10 @@ review-render rounds (about 1 h each).
   likely re-render.**
 - **Total for #4: about 10-15 working days**, depending mostly on the number of sets and creatures the story needs.
   **Choose the story with that in mind:** one creature, ≤ 5 sets, ≤ 2 animal types, and a crowd of ≤ 80 keep it to about 10 days.
+
+## 11. MUST-FIX lessons from the engine demo review (added after build/demo.mp4 review, see /tmp/claude-0/s/949951425115/scratchpad/refv/eng_review.md)
+- **Faces must be SEEN on every beat.** In the demo, mains were shown from behind/profile during almost every emotional beat, so face swaps and mouth flaps were wasted. Rule: on every line with a face change or a quote, the speaker/reactor is 3/4-to-front facing the lens, MED or closer. Back/profile only for travel shots with no beat.
+- **Emotion must match the moment** (no smiling while someone is in danger): set the face timeline for every character in frame, including listeners.
+- **The camera must never enter geometry**: check every shot's first/last frame and crane paths (no solid-colour frames, no slab covering the frame).
+- **No 1-frame glitch shots**: minimum shot 0.3 s unless an intentional staccato count.
+- **Hands must touch what they hold / whom they hug**; no limbs through bodies.

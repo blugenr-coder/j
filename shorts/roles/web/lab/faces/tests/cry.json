@@ -1,0 +1,4 @@
+{ "words": [["I",0.1],["was",0.14],["crying,",0.45,0.12],["but",0.14],["I",0.1],["was",0.14],["smiling,",0.45,0.1],["too.",0.35]],
+  "spk": null, "stage": 32.4,
+  "setup": "const p=v3(8.1,0.16,7.0); const dir=camera.position.clone().sub(p).setY(0).normalize(); const C=p.clone().addScaledVector(dir,4.0).setY(1.8); S('dan', p, faceTo(p,C), { t: CUR.lt, face:'c_sad', faces:[['crying','c_tears'],['smiling','c_cry_smile']], lookAt:'cam', lookW:0.5 }); camAt(C, v3(p.x,1.5,p.z), 38);",
+  "label": "dan", "t0": 0.6, "t1": 1.9, "fps": 10 }

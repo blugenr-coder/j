@@ -1,0 +1,58 @@
+{
+ "words": [
+  [
+   "\"Mia,",
+   0.3,
+   0.05
+  ],
+  [
+   "are",
+   0.12
+  ],
+  [
+   "you",
+   0.12
+  ],
+  [
+   "okay?\"",
+   0.35,
+   0.08
+  ],
+  [
+   "Daniel",
+   0.3
+  ],
+  [
+   "asked.",
+   0.35,
+   0.2
+  ],
+  [
+   "\"I'm",
+   0.2
+  ],
+  [
+   "safe,\"",
+   0.4,
+   0.1
+  ],
+  [
+   "she",
+   0.12
+  ],
+  [
+   "cried.",
+   0.4
+  ]
+ ],
+ "spk": [
+  "dan",
+  "c9"
+ ],
+ "stage": 32.4,
+ "setup": "const p=v3(8.1,0.16,7.0); const dir=camera.position.clone().sub(p).setY(0).normalize(); const q=p.clone().add(new THREE.Vector3(-dir.z,0,dir.x).multiplyScalar(1.1)); const m=p.clone().lerp(q,0.5); const C=m.clone().addScaledVector(dir,3.9).setY(1.7); S('dan', p, faceTo(p,C.clone().lerp(q,0.35)), { t: CUR.lt, face:'c_worried', faces:[['safe','c_happy']], say:{ gesture:'open' }, lookAt:q.clone().setY(1.2), lookW:0.7 }); S('c9', q, faceTo(q,C.clone().lerp(p,0.35)), { t: CUR.lt, face:'c_sad', faces:[['mia','c_wail'],['safe','c_cry_smile']], say:{ gesture:'nod' }, lookAt:p.clone().setY(2.0), lookW:0.6 }); camAt(C, m.clone().setY(1.35), 40);",
+ "label": "dan,c9",
+ "t0": 0.0,
+ "t1": 3.6,
+ "fps": 15
+}

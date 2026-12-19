@@ -1,4 +1,4 @@
-// node web/lab/crowd/run.js <test.js> [w h] : serves the repo through page.route (no port), runs the test in the lab page.
+// node web/lab/crowd/run.js web/lab/crowd/tests/<test>.js [w h] : serves the repo through page.route (no port), runs the test in the lab page.
 // The test file is the body of an async function (L = window.LAB, CR = the crowd module, snap(name) saves a PNG).
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '../../..'), OUT = process.env.OUT || '/tmp/claude-0/s/949951425115/scratchpad/refv/eng_crowd';
@@ -13,7 +13,8 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
     r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' } }); });
   await p.exposeFunction('saveImg', (name, data) => { fs.mkdirSync(path.dirname(path.join(OUT, name)), { recursive: true }); fs.writeFileSync(path.join(OUT, name), Buffer.from(data.split(',')[1], 'base64')); });
   await p.goto(`http://lab.test/web/lab/crowd/index.html?lab=1&noev=1&w=${w}&h=${h}`); await p.waitForFunction('window.READY', null, { timeout: 180000 });
-  const body = fs.readFileSync(test, 'utf8');
+  const common = path.join(__dirname, 'tests', 'common.js'); // camera/strip helpers, prepended to every test
+  const body = (path.basename(test) !== 'common.js' && fs.existsSync(common) ? fs.readFileSync(common, 'utf8') + '\n' : '') + fs.readFileSync(test, 'utf8');
   const r = await p.evaluate(`(async () => { const L = window.LAB, CR = await import('/web/lib/crowd.js?' + Date.now());
     const snap = async n => window.saveImg(n, document.getElementById('out').toDataURL('image/png')); ${body} })()`);
   if (r !== undefined) console.log(JSON.stringify(r));

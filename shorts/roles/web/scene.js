@@ -4,6 +4,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+// ---- engine v2 modules (docs/ENGINE_V2.md) ----
+import * as FC from './lib/faces.js';     // word-keyed faces, mouth flaps, blinks, one gesture per line
+import * as LKS from './lib/looks.js';    // measured looks (day, night, suspense...), light events, 2D grade
+import * as CAMV2 from './lib/camera.js'; // camera grammar v2 (push, follow, crane, scale, ots...)
+import * as MV from './lib/moves.js';     // locomotion and big body moves (sprint, jump, fall, kneel, crawl...)
+import { applyIX, IX } from './lib/interact.js'; // two-person interactions (hug, carry, pull-up, push, hands, grab)
+import { buildCrowd, crowdFrame, hideCrowd, crowdCentroid } from './lib/crowd.js'; // role-coloured crowds, one group state
+import { createFX } from './lib/fx.js';  // particles, crust / turn-to-stone, healing light
 
 const Q = new URLSearchParams(location.search);
 const W = +(Q.get('w') || 1080), H = +(Q.get('h') || 1920);
@@ -162,6 +170,7 @@ const SKIES = {
     cirrus: [30, 'rgba(255,214,170,0.45)'],
     hills: [['rgba(130,120,120,0.55)', 26, 22, 3], ['rgba(90,92,80,0.75)', 15, 12, 7]] }),
 };
+for (const [k, o] of Object.entries(LKS.skyPaints(v3))) SKIES[k] = paintSky(o); // LOOKS2: day2 / night2 / dark / cold
 const skyMat = new THREE.MeshBasicMaterial({ map: SKIES.day, side: THREE.BackSide, depthWrite: false, fog: false });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), skyMat); sky.renderOrder = -1; scene.add(sky);
 const stars = (() => { // a few bright stars as points on top of the painted ones (they stay sharp at any size)
@@ -173,27 +182,15 @@ const stars = (() => { // a few bright stars as points on top of the painted one
 const moon = new THREE.Mesh(new THREE.CircleGeometry(13, 32), new THREE.MeshBasicMaterial({ color: 0xf6f3e2, fog: false }));
 moon.position.copy(MOON_AT).setLength(440); moon.lookAt(0, 0, 0); sky.add(moon);
 
-const LOOKS = { // fog colours match the painted horizon; hemi = cool sky fill over warm ground bounce
-  day: { sky: 'day', fog: [0xeccaa0, 60, 290], hemi: [0xb8d2ff, 0x8a6a48, 1.0], sun: [0xffc58a, 3.9, v3(15, 60, -25)], exp: 1.02, night: false, water: 0x9fb0b4 },
-  night: { sky: 'night', fog: [0x4a3c5c, 40, 190], hemi: [0xa8a0d0, 0x6a4430, 1.35], sun: [0xc8c4f0, 2.0, v3(-30, 50, -40)], exp: 1.38, night: true, water: 0xb0bccc },
-  dusk: { sky: 'dusk', fog: [0x7a5260, 40, 200], hemi: [0xb0a0e0, 0x4a2c30, 0.85], sun: [0xffa874, 2.2, SUN_DUSK], exp: 1.02, night: false, water: 0x7a7080 },
-  fog: { sky: 'fog', fog: [0xd6c4ac, 9, 62], hemi: [0xeee4d8, 0x7a6a58, 1.12], sun: [0xffd6a0, 1.15, SUN_MORN], exp: 1.02, night: false, water: 0x8a9498 },
-  indoor: { sky: 'night', fog: [0x000000, 200, 600], hemi: [0xffd2a0, 0x7a4a28, 1.5], sun: [0x9ab4ff, 0.9, v3(-10, 40, 30)], exp: 1.4, night: true, indoor: true, water: 0xb0bccc },
-  morning: { sky: 'dawn', fog: [0xf4c494, 55, 260], hemi: [0xc6d2f4, 0x9a7048, 1.15], sun: [0xffae62, 4.3, SUN_MORN], exp: 1.08, night: false, water: 0x9fb0b4 },
-  office: { sky: 'day', fog: [0x000000, 200, 600], hemi: [0xfff0dc, 0x5a3c26, 0.85], sun: [0xffcf98, 1.8, v3(20, 40, 30)], exp: 1.05, night: false, indoor: true, water: 0x8fa3a8 },
-};
+const LOOKS = LKS.buildLooks(v3); // LOOKS2 (web/lib/looks.js): day hope morning cold dusk night suspense interior interiorDay (+ old aliases)
 let curLook = null, curLookName = 'day';
 function look(name, focus = v3(0, 0, 0)) {
+  name = (CUR.sub && CUR.sub.s.look) || name; // a sub-shot { look: 'suspense' } overrides the shot's look
   const L = LOOKS[name]; curLook = L; curLookName = name;
-  skyMat.map = SKIES[L.sky]; skyMat.needsUpdate = true;
-  scene.fog = new THREE.Fog(L.fog[0], L.fog[1], L.fog[2]);
-  hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
-  sun.color.set(L.sun[0]); sun.intensity = L.sun[1];
-  sun.position.copy(focus).add(_ld.copy(L.sun[2]).setLength(80)); sun.target.position.copy(focus);
-  renderer.toneMappingExposure = L.exp; stars.visible = moon.visible = L.night;
-  waterLook(name, L);
-  setWindows(L.night ? 1 : 0);
-  lampFx(L.night, focus, !!L.indoor);
+  LKS.applyRig(L, { scene, THREE, hemi, sun, renderer, skyMat, SKIES, stars, moon, focus });
+  waterLook(L.wl, L);
+  setWindows(L.windows);
+  lampFx(L.lamps, focus, !!L.indoor, L.prac);
   warm.intensity = 0; red.intensity = 0; warm.color.set(L.indoor ? 0xffc890 : 0xffb060);
 }
 const _ld = v3(0, 0, 0);
@@ -216,7 +213,7 @@ function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); g.fil
 const FACES = {};
 const FACE_PNG = { normal: 'neutral', blank: 'blank', scared: 'terror', sad: 'sad', closed: 'sleep', smile: 'evil', worried: 'worried', grin: 'grin', happy: 'happy', talk: 'talk', shock: 'shock' };
 // every face file is also loadable by its own name (f_<file>): the cast v2 face plans (meta_cast_v2.json) point at them
-for (const f of ['neutral', 'blank', 'terror', 'sad', 'sleep', 'evil', 'worried', 'grin', 'happy', 'talk', 'shock', 'c_angry', 'c_cry', 'c_grin', 'c_happy', 'c_neutral', 'c_sad', 'c_shock', 'c_smug', 'c_sus', 'c_talk', 'c_worried']) FACE_PNG['f_' + f] = f;
+for (const f of FC.FACE_FILES) FACE_PNG['f_' + f] = f;
 async function loadFaces() {
   const L = new THREE.TextureLoader();
   await Promise.all(Object.entries(FACE_PNG).map(async ([k, f]) => { const t = await L.loadAsync(`../faces/${f}.png`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; FACES[k] = t; }));
@@ -298,13 +295,13 @@ function buildLampFx() {
     }
   }
 }
-function lampFx(on, focus, indoor) {
+function lampFx(on, focus, indoor, pk = 3.2) {
   for (const o of LAMP_OBJS) o.visible = on;
   prac.intensity = 0; prac.distance = 9;
   if (!indoor) return;
   let best = null, bd = 1e9; // the room's own lamp nearest the action lights it
   for (const L of LAMPS) { if (!L.glass || !LAMP_FX[L.name].inside) continue; const d = L.glass.distanceToSquared(focus); if (d < bd) { bd = d; best = L; } }
-  if (best && bd < 100) { prac.position.copy(best.glass); prac.intensity = on ? 3.2 : 1.2; }
+  if (best && bd < 100) { prac.position.copy(best.glass); prac.intensity = on ? pk : pk * 0.4; }
 }
 // ground height: the sidewalks are 0.16 kerbs (z 0.55..2.05 and 5.95..7.45)
 const gy = (x, z) => (Math.abs(z - 1.3) < 0.75 || Math.abs(z - 6.7) < 0.75) && x > -80 && x < 60 && (x < -29 || x > -5) ? 0.16 : 0; // no kerb across the square
@@ -675,6 +672,7 @@ function aim(B, k, x, y, z, w = 1) {
     B[k].p.x += (sx - (sx * c - sy * s)) * ww; B[k].p.y += (sy - (sx * s + sy * c)) * ww;
   }
 }
+const MVH = { THREE, clip, aim, rot, CLIPS }; // the joint helpers lib/moves.js applies its moves with
 // spring step with anticipation: a small opposite dip just before dt = 0, then the 0 -> 1 spring with overshoot
 function pop(dt, f = 5, z = 0.42, lead = 0.12, dip = 0.22) {
   if (dt < -lead) return 0; if (dt < 0) return -dip * Math.sin(PI * (dt + lead) / lead); return spr(dt, f, z);
@@ -692,7 +690,7 @@ function resetChar(ch) {
     ch.ph = hash(h, 1); ch.rate = 0.88 + 0.24 * hash(h, 2); ch.style = Math.floor(hash(h, 3) * 6); ch.hs = h;
   }
   for (const k of JK) { P[k].rotation.set(0, 0, 0); P[k].position.copy(ch.base[k]); }
-  ch._lk = null; ch._mouth = ch._walk = ch._lie = ch._talked = ch._listen = false; ch.setFace(ch.o.face || 'normal'); setOpacity(ch, 1);
+  ch._lk = null; ch._fs = null; ch._mouth = ch._walk = ch._lie = ch._talked = ch._listen = false; ch.setFace(ch.o.face || 'normal'); setOpacity(ch, 1);
   resetStory(ch);
 }
 function setOpacity(ch, a) {
@@ -703,7 +701,8 @@ function setOpacity(ch, a) {
 function S(id, pos, ry = 0, p = {}) {
   const ch = CH[id]; ch.g.visible = !ch.o.reflOnly; ch.g.userData.active = true;
   ch.g.position.copy(pos); ch.g.rotation.y = ry;
-  if (p.face) ch.setFace(p.face);
+  if (p.face) ch.setFace(FC.faceKey(p.face));
+  if (p.faces || p.say || p.blink !== undefined) ch._fs = { faces: p.faces, say: p.say, blink: p.blink, who: p.who };
   if (p.noRefl) ch.g.userData.noRefl = true;
   pose(ch, p); return ch;
 }
@@ -851,13 +850,19 @@ function pose(ch, p) {
     aim(B, 'LegL', 1.0 + 0.12 * sw, 0, -0.62, w); aim(B, 'LegR', 1.0 - 0.12 * sw, 0, 0.62, w);
     aim(B, 'ArmL', 1.12, -0.1, 0.6, w); aim(B, 'ArmR', 1.12, 0.1, -0.6, w); rot(B, 'Torso', -0.16 * w); rot(B, 'Head', 0.1 * w, 0, (p.rideLean ?? 0.18) * w);
   }
+  // --- big body moves (lib/moves.js): p.mv = one move descriptor or an array (applied in order, each with its own m.w) ---
+  if (p.mv) for (const m of [].concat(p.mv)) if (m) {
+    MV.applyMove(B, g, m, MVH, m.w ?? 1);
+    if (m.face && !p.face && !ch._fs) ch.setFace(FC.faceKey(m.face)); // the move's face snaps on its beat; an authored face / faces timeline wins
+    if (m.mouth) ch.faceVar('m');                                       // mouth-open flap (no-op when the face has no variant)
+  }
+  if (p.ix) applyIX(ch, B, p.ix); // two-person interactions (lib/interact.js): the plan overrides only the joints it names
   // --- authored head direction on top ---
   if (p.headX || p.headY) rot(B, 'Head', -(p.headX || 0), p.headY || 0, 0);
   // --- write the pose ---
   for (const k of JK) { P[k].quaternion.copy(B[k].q); P[k].position.copy(ch.base[k]).add(B[k].p); }
   if (p.lie) g.rotation.set(-PI / 2, g.rotation.y + PI, 0); // on the back, head toward -Z (the pillow), face up
   // blink now and then (normal faces only)
-  if (!p.talk && ch.face === 'normal') { const bp = 2.6 + 1.8 * ch.ph, x = (t + ch.ph * 5) % bp; if (x < 0.12) ch.setFace('closed'); }
   if (p.lookAt) ch._lk = { to: p.lookAt, w: p.lookW ?? 1 };
 }
 // heads that look at the camera or at the nearest person: resolved after the shot has placed the camera
@@ -920,20 +925,17 @@ function lifePass() {
       addRot(P.ArmL, 0, 0, -0.022 * (br + 1) * A); addRot(P.ArmR, 0, 0, 0.022 * (br + 1) * A);
       addRot(P.Head, -0.01 * br * A, 0, -0.012 * ws * A);
     }
-    // the speaker: mouth flaps and nods on the spoken words (when the shot did not already give them `talk`)
-    let mouth = ch._mouth;
-    if (sp === ch && !ch._talked) {
-      const W = lineWords(), QW = quoteWords(CUR.i);
-      for (let j = 0; j < W.length; j++) { if (!QW[j]) continue; const w = W[j], e = Math.max(w.e, w.s + 0.12);
-        if (T >= w.s && T < e + 0.04) { const x = clamp((T - w.s) / (e - w.s)); addRot(P.Head, -Math.sin(PI * x) * (hol ? 0.035 : 0.06), 0, 0); mouth = mouth || x < 0.7; } }
-    }
-    const fx = ch.face && ch.face.includes('#'); // a reaction blink (rx) is already on
-    if (mouth && !fx && ch.face !== 'talk' && ch.face !== 'normal') ch.faceVar('m');
-    // blinks: every 2.8-5 s (sometimes a double), 0.1 s shut; Mr. Hollow never blinks
-    else if (!hol && !mouth && !fx && ch.face !== 'closed' && ch.face !== 'talk') {
-      const bp = 2.8 + 2.2 * hash(h, 5), x = ((T + ph * 7.3) % bp + bp) % bp, dbl = hash(h + Math.floor((T + ph * 7.3) / bp), 6) > 0.7;
-      if (x < 0.1 || (dbl && x > 0.24 && x < 0.33)) ch.faceVar('b');
-    }
+    // faces (lib/faces.js): the shot's word-keyed face timeline, mouth flaps / face cycling on this character's quoted words
+    // with one gesture per line, and blinks every 3-5 s. A shot that used the old `talk` pose option keeps its own mouth.
+    if (!(ch._talked && !ch._fs) && !(ch.face && ch.face.includes('#'))) {
+      const fs = ch._fs || { say: sp === ch ? { nods: true } : false, blink: !hol }, W = lineWords();
+      const spans = fs.say ? FC.spansFor(ch.id, W, fs.who !== undefined ? fs.who : SPK[CUR.i]) : [];
+      const busy = { R: P.ArmR.quaternion.w < 0.95, L: P.ArmL.quaternion.w < 0.95 }; // an arm already raised over ~36 degrees
+      const r = FC.faceFrame(T, { words: W, s0: shotStart(CUR.i), seed: h, base: ch.face, spans, busy }, fs);
+      if (r.face !== ch.face) ch.setFace(r.face);
+      if (r.v) ch.faceVar(r.v);
+      for (const [j, x, y, z] of r.rots) addRot(P[j], x, y, z);
+    } else if (ch._mouth && ch.face !== 'talk' && ch.face !== 'normal') ch.faceVar('m');
     // listeners turn their heads to whoever is speaking (staggered, springy), then drift back after the quote
     if (ch._listen && SP.length) {
       const L = ch._lk; let to = L && L.to && L.to.isVector3 ? L.to.clone() : null, w = L ? L.w : 0;
@@ -990,6 +992,24 @@ function steam(pos, t, o = {}) {
   const G = PR.steam, s = o.s || 1; G.visible = true; G.position.copy(pos);
   G.children.forEach((sp, k) => { const x = ((t * (o.rate || 0.5) + k / 5) % 1 + 1) % 1; sp.position.set(Math.sin(x * 5 + k * 2) * 0.05 * s + x * 0.04 * s, x * 0.5 * s, Math.cos(x * 4 + k) * 0.03 * s); sp.scale.setScalar((0.05 + 0.2 * x) * s); sp.material.opacity = Math.min(0.85, Math.sin(PI * Math.min(1, x * 1.3)) * 0.5 * (o.a ?? 1)); });
 }
+// ---- engine v2 helpers (docs/ENGINE_V2.md) ----
+// walk (or o.run: sprint) along a polyline [[x,z],...], the stride locked, the corners rounded; o.mv adds moves on top
+function walkPath(id, pts, t, o = {}) {
+  const ch = CH[id], q = MV.pathWalk(pts, t, o);
+  const loco = o.run ? MV.sprint({ dist: q.dist, sc: ch.sc, ph: ch.ph, amp: o.amp ?? 1, w: q.moving })
+                     : MV.walkCycle({ dist: q.dist, sc: ch.sc, ph: ch.ph, clips: CLIPS, t, w: q.moving, sad: o.sad, amp: o.amp });
+  const { run, amp, sad, speed, t0, round, accel, y, ...rest } = o;
+  S(id, v3(q.x, y ?? gy(q.x, q.z), q.z), q.ry, { t, ...rest, mv: [loco, ...[].concat(o.mv || [])] }); return q;
+}
+// a move that carries its own root motion, from a fixed start (jump, fall, recoil, stumble, kneel, slump...)
+function M_(id, pos, ry, m, o = {}) { return S(id, pos, ry, { t: CUR.lt, ...o, mv: [].concat(m) }); }
+// role-coloured crowds (lib/crowd.js): CROWDS[name] built at boot; crowd(name, TL) poses it for this frame (TL = [[t0, state, opts], ...])
+const CROWDS = {};
+const CH_H = { clip, rot, aim, CLIPS };
+const crowdDeps = () => ({ THREE, RBX, AVMETA, headTex, faceVar, parent: world, AV_SCALE });
+function crowd(name, TL, lt = CUR.lt) { const C = CROWDS[name]; if (!C) return null; C.stats = crowdFrame(C, lt, TL, camera, CH_H); return C; }
+// particles / crust / stone (lib/fx.js): created in boot (FXS), CRUST is the town's Grey crust group
+let FXS = null, CRUST = null;
 function walk(id, a, b, u, t, o = {}) { // walk from a to b, facing the way it goes; the stride is locked to the ground covered
   const pos = a.clone().lerp(b, u), dist = Math.hypot(b.x - a.x, b.z - a.z) * u;
   return S(id, pos, face2(a, b) + PI, { walk: t * (o.speed || 9), dist, amp: o.amp ?? ((o.speed || 9) >= 13 ? 1 : 0.75), t, run: (o.speed || 9) >= 13, ...o });
@@ -1046,6 +1066,14 @@ function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
   camera.up.set(0, 1, 0);
   if (!o) { // fallback for a line without an authored list: the shot's own move, linear, nothing added
     const e = clamp(u); camera.position.copy(p0).lerp(p1, e); _c0.copy(l0).lerp(l1, e);
+  } else if ((CAM_V2 || o.s.mv) && !o.s.trkW && !o.s.legacy) { // ---- camera grammar v2 (lib/camera.js, docs/ENGINE_V2.md §camera) ----
+    const s = o.s, O = frameOf(s.fr), A = a => a && (O ? [a[0] + O.x, a[1] + O.y, a[2] + O.z] : a);
+    const spec = { ...s, L: A(s.L), L1: A(s.L1), P: A(s.P), P1: A(s.P1), fg: A(s.fg), kid: A(s.kid), top: A(s.top) };
+    if (s.trk) { const ch = CH[s.trk[0]], of = s.trk[1] || [0, 1.5, 0], w = s.trk[2] ?? 1, p = ch.g.position; spec.L = (spec.L || [p.x, p.y, p.z]).map((x, j) => lerp(x, [p.x, p.y, p.z][j] + of[j], w)); }
+    const c = CAMV2.shotCam(spec, CUR.st, Math.max(0.01, o.t1 - o.t0), { t: curT, i: CUR.i * 7 + CUR.k, pos: id => { const p = CH[id].g.position; return [p.x, p.y, p.z]; } });
+    CAMV2.applyCam(camera, c); _c0.set(c.target[0], c.target[1], c.target[2]);
+    if (!s.keepNear) clearLens(s.clearR || 0.7);
+    return;
   } else {
     const s = o.s, su = CUR.su, O = frameOf(s.fr);
     const V = a => v3(a[0], a[1], a[2]).add(O || _cd.set(0, 0, 0));
@@ -1097,6 +1125,9 @@ function clearLens(R) {
 const SH = v3(460, 0, 0), BED = v3(300, 0, 0), RZ = v3(380, 0, 0);
 const SL = (x, y, z) => v3(SH.x + x, y, SH.z + z);   // shop-interior local -> world
 const BL = (x, y, z) => v3(BED.x + x, y, BED.z + z);
+// camera grammar v2 for every sub-shot (lib/camera.js). The old story ("Hollow") keeps the legacy camera unless ?camv2=1;
+// the demo and the new story switch it on (DEMO sets CAM_V2 = true at boot). A spec with `mv` always uses v2.
+let CAM_V2 = !!Q.get('camv2');
 const frameOf = f => f === 'S' ? SH : f === 'B' ? BED : f === 'R' ? RZ : null;
 // ---- the shop outside (ho_shop at (-31, 0, 13) turned PI: local x -> world -x, local z -> 13 - z) ----
 const SHOPX = -31, SHOPZ = 13;
@@ -1530,6 +1561,7 @@ function buildCast() {
   makeChar('dan', { av: 'av2_daniel' });
   makeChar('ben', { av: 'av2_friend' });
   makeChar('mom', { av: 'av2_mom' });
+  makeChar('mia', { av: 'av2_sophie' }); // Daniel's little sister (the new story)
   makeChar('hollow', { av: crowdAv(37), scale: 1.3, face: 'f_c_neutral', bodyCol: 0x34303a, skin: '#e6e0d6', hideHair: true, fmap: { smile: 'f_evil' } });
   for (const [id, n] of Object.entries(NAMED)) if (id !== 'hollow') makeChar(id, { av: crowdAv(n) });
   for (const n of KIDS.concat(PARTY)) makeChar('c' + n, { av: crowdAv(n) });
@@ -1574,7 +1606,7 @@ function resetStory(ch) {
   if (ch.bodyM) ch.bodyM.forEach(m => m.color.set(ch.o.bodyCol || 0xffffff));
   if (ch.hats) for (const k in ch.hats) ch.hats[k].visible = (k === 'top' || k === 'baker' || k === 'cap');
   if (ch.cane) ch.cane.visible = false; if (ch.bag) ch.bag.visible = true; if (ch.slip) ch.slip.forEach(s => s.visible = false);
-  if (ch.watch) ch.watch.visible = true;
+  if (ch.watch) ch.watch.visible = !ch.o.noWatch;
   if (ch.scr) { ch.scr.map = ch.scr.emissiveMap = WT(String(defWatch(ch.id))); ch.scr.emissiveIntensity = 0.7; }
   ch.g.scale.setScalar(ch.o.scale || 1);
 }
@@ -2930,23 +2962,13 @@ function drawCaption(t) {
   ctx.restore();
 }
 // 2D grade per look: warm, contrasty and saturated like the reference (golden-hour Roblox 'Future' lighting)
-const GRADE = {
-  day: 'saturate(1.32) contrast(1.14) brightness(1.02) sepia(0.08)',
-  dusk: 'saturate(1.25) contrast(1.14) sepia(0.06)',
-  fog: 'saturate(1.14) contrast(1.08) sepia(0.12)',
-  night: 'saturate(1.2) contrast(1.1) brightness(1.1) sepia(0.12)',
-  indoor: 'saturate(1.2) contrast(1.1) brightness(1.1) sepia(0.1)',
-  morning: 'saturate(1.34) contrast(1.13) brightness(1.05) sepia(0.1)',
-  office: 'saturate(1.28) contrast(1.14) sepia(0.1)',
-};
 // cheap bloom: a quarter-size copy keeps only the bright parts (brightness + contrast act as a soft threshold),
 // is blurred at two radii and screened back on top: halos round the sun, lamps, windows and glints
-const BLOOM = { day: [0.62, 3.2, 0.55], dusk: [0.62, 3.0, 0.6], fog: [0.6, 3.0, 0.35], night: [0.72, 3.6, 0.75], indoor: [0.66, 3.6, 0.5], office: [0.62, 3.2, 0.5], morning: [0.62, 3.2, 0.55] };
 const bc1 = document.createElement('canvas'), bc2 = document.createElement('canvas');
 bc1.width = Math.ceil(W / 4); bc1.height = Math.ceil(H / 4); bc2.width = Math.ceil(W / 12); bc2.height = Math.ceil(H / 12);
 const bx1 = bc1.getContext('2d'), bx2 = bc2.getContext('2d');
 function bloom() {
-  const [b, c, k] = BLOOM[curLookName] || BLOOM.day;
+  const [b, c, k] = curLook.bloom;
   bx1.filter = `brightness(${b}) contrast(${c}) saturate(1.3)`; bx1.drawImage(out, 0, 0, bc1.width, bc1.height); bx1.filter = 'none';
   bx2.filter = `blur(${(bc2.width / 90).toFixed(2)}px)`; bx2.drawImage(bc1, 0, 0, bc2.width, bc2.height); bx2.filter = 'none';
   bx1.filter = `blur(${(bc1.width / 160).toFixed(2)}px)`; bx1.globalCompositeOperation = 'copy'; bx1.drawImage(bc1, 0, 0); bx1.filter = 'none'; bx1.globalCompositeOperation = 'source-over';
@@ -2955,22 +2977,7 @@ function bloom() {
   ctx.globalAlpha = k * 0.7; ctx.drawImage(bc2, 0, 0, W, H);
   ctx.restore();
 }
-const LIFT = { day: [14, 8, 2], dusk: [30, 16, 6], fog: [16, 10, 4], night: [42, 22, 10], indoor: [40, 20, 4], office: [26, 14, 4], morning: [16, 9, 3] };
-function grade(t, shot, u) {
-  // warm light from above, cool shade at the bottom (a soft split tone), then the vignette
-  ctx.save(); ctx.globalCompositeOperation = 'soft-light';
-  const tone = ctx.createLinearGradient(0, 0, 0, H), nt = curLook.night && !curLook.indoor;
-  tone.addColorStop(0, nt ? 'rgba(200,150,190,0.2)' : 'rgba(255,190,110,0.22)'); tone.addColorStop(1, nt ? 'rgba(255,150,70,0.34)' : 'rgba(255,170,90,0.16)');
-  ctx.fillStyle = tone; ctx.fillRect(0, 0, W, H); ctx.restore();
-  // shadows stay brown, never black (REFERENCE_STYLE 7.1: <=25% dark pixels, >=60% warm): a warm lift screened over everything
-  const lift = LIFT[curLookName] || LIFT.day;
-  ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = `rgb(${lift[0]},${lift[1]},${lift[2]})`; ctx.fillRect(0, 0, W, H); ctx.restore();
-  const vg = ctx.createRadialGradient(W / 2, H * 0.47, H * 0.3, W / 2, H * 0.47, H * 0.7);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.6, 'rgba(30,12,0,0.12)'); vg.addColorStop(1, 'rgba(30,12,0,0.42)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-  // short fade-in at every cut, flashes on scares
-  for (const e of FLASHES) { const dt = t - e; if (dt >= 0 && dt < 0.4) { ctx.fillStyle = `rgba(255,255,255,${Math.pow(0.5, dt * 30 / 3) * 0.85})`; ctx.fillRect(0, 0, W, H); } }
-  const end = TOTAL - t; if (end < 1.2) { ctx.fillStyle = `rgba(0,0,0,${clamp(1 - end / 1.2)})`; ctx.fillRect(0, 0, W, H); }
-}
+function grade(t, shot, u) { LKS.gradePass(ctx, W, H, curLook, { dim: CUR.dim || 0 }); } // LOOKS2: split tone, vignette, dim; no flashes, no end fade (REFERENCE_V2 §10.1)
 
 // =====================================================================================================================
 // props made at boot, small rigs used by the shots
@@ -3130,8 +3137,10 @@ const RESET_PR = ['steam', 'gift', 'bread', 'cookie', 'cakeBox', 'present', 'bal
 function stage(t) {
   curT = t;
   const i = shotAt(t), s0 = shotStart(i), s1 = i + 1 < TIMING.timing.length ? shotStart(i + 1) : TOTAL;
-  const d = s1 - s0, lt = t - s0, u = clamp(lt / d); CUR.i = i; CUR.lt = lt; CUR.d = d; CUR.memory = false; CUR.fill = undefined; CUR.noShadow = false; pickSub();
+  const d = s1 - s0, lt = t - s0, u = clamp(lt / d); CUR.i = i; CUR.lt = lt; CUR.d = d; CUR.memory = false; CUR.fill = undefined; CUR.lights = undefined; CUR.noShadow = false; pickSub();
   allChars.forEach(resetChar);
+  for (const k in CROWDS) hideCrowd(CROWDS[k]);
+  if (FXS) FXS.begin(t);
   for (const k of RESET_PR) if (PR[k]) PR[k].visible = false;
   SHG.visible = false; PR.ledger.visible = true; PR.moss.visible = i > 4; PR.moss.position.copy(MOSS_HOOK); PR.moss.scale.setScalar(1); PR.moss.rotation.set(0, 0, 0);
   if (PR.banner) PR.banner.position.y = PR.banner0; PR.party.visible = false; PR.tables.forEach(x => x.visible = false); PR.lanterns.visible = false; PR.tripod.visible = false; for (const n of [9, 10, 11]) PR.ageCard[n].visible = false;
@@ -3143,24 +3152,46 @@ function stage(t) {
   PR.blanket.visible = false; PR.balloon12.visible = true; PR.cal.visible = true;
   shoot(lt); // provisional camera from this frame's sub-shot, so poses that aim at the camera never read the previous frame's
   SHOTS[i](u, lt, d, i);
-  if (curLook.night || CUR.fill) { camera.updateMatrixWorld(); fill.color.set(curLook.indoor ? 0xffd2a8 : 0xffd8b8); // a warm key on every face, night and shop included
-    fill.position.copy(camera.position).add(v3(0, 1.5, 0)); fill.target.position.copy(camera.position).add(camera.getWorldDirection(v3(0, 0, 0)).multiplyScalar(10)); fill.intensity = CUR.fill ?? (curLook.indoor ? 0.45 : 1.0); } else fill.intensity = 0;
+  if (curLook.fill[1] > 0 || CUR.fill) { camera.updateMatrixWorld(); fill.color.set(curLook.fill[0]); // a warm key on every face, night and shop included
+    fill.position.copy(camera.position).add(v3(0, 1.5, 0)); fill.target.position.copy(camera.position).add(camera.getWorldDirection(v3(0, 0, 0)).multiplyScalar(10)); fill.intensity = CUR.fill ?? curLook.fill[1]; } else fill.intensity = 0;
   return { i, u };
+}
+// ---- LOOKS2 light events: CUR.lights (set by a shot) or the sub-shot's `lights` = { windows, lamps, prac, key, dim, mix } (web/lib/looks.js)
+function lightEvents() {
+  for (const o of LAMP_OBJS) o.material.opacity = 1; CUR.dim = 0; // stateless: undo the last frame's fades
+  const spec = CUR.lights || (CUR.sub && CUR.sub.s.lights); if (!spec) return;
+  const st = LKS.lightState(spec, CUR.lt, wd, curLook);
+  if (st.look !== curLook) { const nm = curLookName; LKS.applyRig(st.look, { scene, THREE, hemi, sun, renderer, skyMat, SKIES, stars, moon, focus: sun.target.position.clone() }); curLook = st.look; curLookName = nm; }
+  if (spec.windows) { const n = windowMats.length, sp = spec.windows.stagger || 0, ord = [...windowMats].sort((x, y) => (x.userData.hx ?? 0) - (y.userData.hx ?? 0));
+    ord.forEach((m, k) => { m.emissive.set(0xffc060); m.emissiveIntensity = 1.6 * (sp ? LKS.staggerLevel(spec.windows, CUR.lt, wd, curLook.windows, k, n, sp) : st.windows); }); }
+  if (spec.lamps) for (const o of LAMP_OBJS) { o.visible = st.lamps > 0.02; o.material.opacity = st.lamps; }
+  if (spec.prac) prac.intensity *= st.prac;
+  if (spec.key) { sun.intensity *= st.key; hemi.intensity *= st.key; fill.intensity *= st.key; }
+  CUR.dim = st.dim;
 }
 function renderFrame(t) {
   const { i, u } = stage(t);
+  lightEvents();
   lifePass(); lookPass();
+  if (FXS) FXS.end(camera);
   const macro = camera.position.distanceTo(_c0) < 1.4; // close-ups: the lamp's cube shadow is invisible there and costs ~0.5 s/frame
   warm.castShadow = warm.intensity > 0 && !!curLook.indoor && !macro;
   sun.castShadow = !CUR.noShadow;
   sun.visible = !(SHG.visible && camera.position.x > 400); // the shop ceiling shadows the sun completely: skip its light and shadow pass inside (same picture, ~0.6 s/frame less)
   renderer.render(scene, camera);
-  ctx.filter = (GRADE[curLookName] || GRADE.day) + (CUR.memory ? ' sepia(0.32) saturate(1.15) brightness(1.06)' : ''); ctx.drawImage(glCanvas, 0, 0); ctx.filter = 'none';
+  ctx.filter = LKS.cssFor(curLook) + (CUR.memory ? ' sepia(0.32) saturate(1.15) brightness(1.06)' : ''); ctx.drawImage(glCanvas, 0, 0); ctx.filter = 'none';
   bloom(); grade(t, i, u);
   if (CUR.memory) { ctx.fillStyle = 'rgba(255,236,200,0.07)'; ctx.fillRect(0, 0, W, H); }
   drawCaption(t);
 }
 
+// ---------- the engine handles the demo reel (web/demo.js) and later story modules use ----------
+function demoAPI() {
+  return { THREE, Q, W, H, PI, clamp, lerp, ease, spr, v3, rng, hash, CUR, CH, allChars, RBX, AVMETA, G, PR, world, scene, camera, renderer,
+    SHOTS, SUB, SPK, TIMING, CLIPS, S, pose, walk, walkPath, M_, wd, face2, handPos, armTo, look, setLook, setWindows, gy, place, std, addBox, tex, canvasTex,
+    MV, IX, FC, LKS, CAMV2, crowd, CROWDS, buildCrowd, crowdDeps, crowdCentroid, FXS, CRUST, LOOKS,
+    setCurT: x => { curT = x; }, curT: () => curT };
+}
 // ---------- boot ----------
 async function boot() {
   const loader = new GLTFLoader();
@@ -3175,18 +3206,26 @@ async function boot() {
   for (const [k, v] of Object.entries(mv)) AVMETA['av2_' + k] = v;
   try { loadClips(await (await fetch('../anims/r6.json')).json()); } catch (e) { console.warn('anims/r6.json missing: procedural walk only'); }
   const crowdFiles = [...new Set(AVN.concat(Object.values(NAMED)).map(crowdAv))];
-  const rb = ['daniel', 'mom', 'friend'].map(a => 'av2_' + a).concat(crowdFiles, ['m_mailbox']);
+  const rb = ['daniel', 'mom', 'friend', 'sophie'].map(a => 'av2_' + a).concat(crowdFiles, ['m_mailbox']);
   await Promise.all(rb.map(async n => RBX[n] = await loader.loadAsync(`../assets/rbx/${n}.glb`)));
   await document.fonts.load('900 40px Cap'); await document.fonts.load('700 40px Fred'); await loadFaces();
-  TIMING = await (await fetch('../build/timing.json')).json(); TOTAL = TIMING.total + 1.6;
+  const DEMO = Q.get('demo') ? await import('./demo.js') : null; // ?demo=1: the engine v2 demo reel (web/demo.js) instead of the story
+  if (DEMO) TIMING = DEMO.timing();
+  else { // the story's narration timing; until the new story is recorded, the old cut's timing keeps the old shots rendering
+    let r = await fetch('../build/timing.json'); if (!r.ok) r = await fetch('../../hollow/build/timing.json'); TIMING = await r.json();
+  }
+  TOTAL = TIMING.total + 1.6;
   buildTown(); buildShopInside(); buildRuizRoom(); buildBedroom(); buildCast(); extraProps(); buildLampFx();
+  FXS = createFX(THREE, world, { renderer });
+  CRUST = FXS.crustGroup('grey', { stone: 0x85888c, edge: 0xff9a50, scale: 0.9, jag: 0.7, width: 0.18 }); // the Grey: patch sets with CRUST.add(obj)
+  if (DEMO) { CAM_V2 = true; DEMO.install(demoAPI()); TOTAL = TIMING.total + 0.4; }
   buildCaptions(); buildSubs();
-  CUR.i = 12; CUR.d = 1; bakePhotos();
-  window.EVENTS = Q.get('noev') ? [] : buildEvents(); FLASHES = window.EVENTS.filter(e => e.id === 'sting').map(e => e.t);
-  if (Q.get('lab')) window.LAB = { ev: s => eval(s), lookPass, THREE, S, CH, cam, look, setLook, v3, camera, renderer, scene, allChars, resetChar, walk, pose, CUR, ctx, glCanvas, CLIPS, PR, stage, SUBS, SL, BL, SH, armTo, watchPos, setWatch, G, SHG, CW, BIKE,
+  if (!DEMO) { CUR.i = 12; CUR.d = 1; bakePhotos(); }
+  window.EVENTS = Q.get('noev') || DEMO ? [] : buildEvents(); FLASHES = window.EVENTS.filter(e => e.id === 'sting').map(e => e.t);
+  if (Q.get('lab')) window.LAB = { IX, MV, FC, LKS, CAMV2, FXS, CRUST, CROWDS, crowd, walkPath, M_, ev: s => eval(s), lookPass, THREE, S, CH, cam, look, setLook, v3, camera, renderer, scene, allChars, resetChar, walk, pose, CUR, ctx, glCanvas, CLIPS, PR, stage, SUBS, SL, BL, SH, armTo, watchPos, setWatch, G, SHG, CW, BIKE,
     setCurT: x => { curT = x; },
     frame(setup) { allChars.forEach(resetChar); setup(); lookPass(); renderer.render(scene, camera); ctx.drawImage(glCanvas, 0, 0); } };
-  window.TOTAL = TOTAL; window.renderFrame = renderFrame; window.SUBS = SUBS; window.shotStart = shotStart; window.READY = true;
+  window.LOOKNAME = () => curLookName; window.TOTAL = TOTAL; window.renderFrame = renderFrame; window.SUBS = SUBS; window.shotStart = shotStart; window.READY = true;
   if (Q.get('t')) renderFrame(+Q.get('t'));
 }
 
@@ -3322,7 +3361,7 @@ function buildEvents() {
     }
     // beds: what this frame shows
     let crowd = 0; for (const ch of allChars) if (ch.g.userData.active) crowd++;
-    const amb = SHG.visible ? 'shop' : indoor ? (curLook.night ? 'room_night' : 'day') : curLookName === 'morning' || curLookName === 'office' ? 'day' : curLookName;
+    const amb = SHG.visible ? 'shop' : indoor ? (curLook.night ? 'room_night' : 'day') : ({ morning: 'day', office: 'day', hope: 'day', cold: 'day', interiorDay: 'day', suspense: 'night', interior: 'room_night', indoor: 'room_night' })[curLookName] || curLookName;
     const wallIn = SHG.visible && WALLPTS.some(q => frustum.containsPoint(q));
     const one = SHG.visible && ONECL.some(q => frustum.containsPoint(q) && near(q, 1.9));
     const winD = !SHG.visible && curLook.night && !curLook.indoor && PR.lanternHalo.visible && frustum.containsPoint(WIN) ? camera.position.distanceTo(WIN) : 99;

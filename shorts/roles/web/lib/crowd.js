@@ -27,6 +27,13 @@ export const ROLES = {
   apron_brown: { label: 'brown apron', apron: 0x7a4a26, shirt: [0xefe6d2, 0x7a2c2c, 0x6b6a3a, 0xc49a3a], legs: [0x4a3e34, 0x2f2b28] },
   apron_white: { label: 'white apron', apron: 0xf3f0e8, shirt: [0x3f6a46, 0x7a2c2c, 0xc49a3a, 0x4a4645], legs: [0x39352f, 0x5a4a3a] },
   plain: { label: 'own clothes (blue removed)' },
+  // video #4 "The Golden Ticket" (docs/gt_cast.md): a role can reuse a painter with `kind`. Poor side = shabby, faded, never blue;
+  // rich side = white / cream / pastel coats with gold buttons (old people only).
+  poor_coat: { kind: 'coat', label: 'worn brown / olive coat', torso: [0x5a4632, 0x4e5236, 0x5e3f34, 0x4a4440], button: 0x2a241e, legs: [0x3a3530, 0x4b4239, 0x55493a] },
+  poor_apron: { kind: 'apron_brown', label: 'patched brown apron', apron: 0x5e4028, shirt: [0xb8ad96, 0x6e3a32, 0x6b6a4a, 0x8a7350], legs: [0x3e362e, 0x4a4036] },
+  poor_dull: { kind: 'dull', label: 'own clothes, faded and greyed (blue -> brown)', sat: 0.35, val: 0.72 },
+  rich_coat: { kind: 'coat', label: 'cream / pastel coat, gold buttons', torso: [0xf4efe4, 0xf2e2c0, 0xe8d8f0, 0xd8ecd8, 0xf6d8d8], button: 0xe0b040, legs: [0xf2efe8, 0xd9c9a3, 0xe8e4dc] },
+  rich_jog: { kind: 'vest', label: 'white / gold tracksuit (old joggers)', torso: [0xf6f4ee, 0xf3e6c4], band: 0xe2b23c, sleeves: [0xf6f4ee, 0xf3e6c4], legs: [0xf6f4ee, 0xe9dcc0] },
 };
 const rgbOf = h => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
 function hsv(r, g, b) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
@@ -35,7 +42,7 @@ const isBlue = (r, g, b) => { const [h, s, v] = hsv(r, g, b); return h > 185 && 
 
 const OUTFIT = new Map();
 // rasterise the part meshes' UV triangles: per atlas pixel -> part id, normalised position in the part, dominant normal axis
-function uvMap(THREE, inner, N, M) {
+export function uvMap(THREE, inner, N, M) {
   const part = new Uint8Array(N * M), ny = new Float32Array(N * M), nx = new Float32Array(N * M), side = new Int8Array(N * M);
   inner.traverse(n => {
     if (!n.isMesh) return; const key = Object.keys(PARTS).find(k => n.name.endsWith('_' + k)); if (!key) return;
@@ -72,7 +79,7 @@ function outfit(D, av, role, vr) {
   const cv = document.createElement('canvas'); cv.width = N; cv.height = M; const g = cv.getContext('2d', { willReadFrequently: true });
   if (img) g.drawImage(img, 0, 0, N, M);
   const id = g.getImageData(0, 0, N, M), d = id.data, U = uvMap(THREE, inner, N, M);
-  const meta = D.AVMETA[av] || { skin: [0.9, 0.75, 0.6] }, sk = meta.skin.map(x => x * 255), R = ROLES[role] || ROLES.plain;
+  const meta = D.AVMETA[av] || { skin: [0.9, 0.75, 0.6] }, sk = meta.skin.map(x => x * 255), R = ROLES[role] || ROLES.plain, K = R.kind || role;
   const pick = (a, k) => Array.isArray(a) ? a[(vr + k) % a.length] : a;
   const sleeve = rgbOf(pick(R.sleeves || R.shirt || [0xe9e5dc], 0)), shirt = rgbOf(pick(R.shirt || [0xe9e5dc], 0)), legs = rgbOf(pick(R.legs || [0x3a3530], 1));
   const avg = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
@@ -87,16 +94,16 @@ function outfit(D, av, role, vr) {
       const L = 0.3 * r + 0.59 * gg + 0.11 * b, Lm = lsum[p] / Math.max(1, ln[p]), k = clamp(0.9 + 0.45 * (L - Lm) / 255, 0.7, 1.1);
       const y = U.ny[j], x = U.nx[j], sd = U.side[j], front = sd === 1, torso = p === 1, arm = p === 2 || p === 3, leg = p === 4 || p === 5;
       let c = null;
-      if (role === 'vest') {
-        if (torso) { const band = (y > 0.2 && y < 0.29) || (y > 0.5 && y < 0.59); c = band ? rgbOf(R.band) : rgbOf(R.torso);
+      if (K === 'vest') {
+        if (torso) { const band = (y > 0.2 && y < 0.29) || (y > 0.5 && y < 0.59); c = band ? rgbOf(R.band) : rgbOf(pick(R.torso, 2));
           if (front && Math.abs(x - 0.5) < 0.035 && y < 0.93) c = [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55]; } // the zip
         else if (arm) c = sleeve; else if (leg) c = legs;
-      } else if (role === 'coat') {
-        if (torso) { c = rgbOf(R.torso);
+      } else if (K === 'coat') {
+        if (torso) { c = rgbOf(pick(R.torso, 2));
           if (front && Math.abs(x - 0.5) < 0.05 && [0.3, 0.5, 0.7].some(v => Math.abs(y - v) < 0.035)) c = rgbOf(R.button);
           else if (front && y > 0.86 && Math.abs(x - 0.5) < 0.18) c = [c[0] * 1.6, c[1] * 1.6, c[2] * 1.6]; } // a lighter collar
-        else if (arm) c = rgbOf(R.torso); else if (leg) c = legs;
-      } else if (role === 'apron_brown' || role === 'apron_white') {
+        else if (arm) c = rgbOf(pick(R.torso, 2)); else if (leg) c = legs;
+      } else if (K === 'apron_brown' || K === 'apron_white') {
         const ap = rgbOf(R.apron);
         if (torso) { c = shirt;
           if (front && y < 0.78 && x > 0.13 && x < 0.87) c = ap; // the bib
@@ -104,6 +111,10 @@ function outfit(D, av, role, vr) {
           else if ((sd === 5 || sd === 6 || sd === 2) && Math.abs(y - 0.12) < 0.04) c = ap; } // waist tie round the back
         else if (arm) c = shirt;
         else if (leg) c = front && y > 0.4 ? ap : legs;
+      } else if (K === 'dull') { // faded: pull toward a warm grey, darker; blue becomes brown
+        const L2 = 0.3 * r + 0.59 * gg + 0.11 * b, s2 = R.sat ?? 0.35, v2 = R.val ?? 0.75;
+        c = isBlue(r, gg, b) ? [lerp(60, 150, L2 / 255), lerp(50, 125, L2 / 255), lerp(40, 100, L2 / 255)]
+          : [lerp(L2 * 1.04, r, s2) * v2, lerp(L2 * 0.98, gg, s2) * v2, lerp(L2 * 0.9, b, s2) * v2];
       } else if (isBlue(r, gg, b)) { const L2 = (0.3 * r + 0.59 * gg + 0.11 * b) / 255; c = [lerp(60, 150, L2), lerp(50, 125, L2), lerp(40, 100, L2)]; }
       if (c) { r = clamp(c[0] * k, 0, 255); gg = clamp(c[1] * k, 0, 255); b = clamp(c[2] * k, 0, 255); d[j * 4] = r; d[j * 4 + 1] = gg; d[j * 4 + 2] = b; }
     }
@@ -153,7 +164,7 @@ function layout(o, rnd) {
 // ---------------------------------------------------------------- build
 // o: { n, avatars: [names] (default: every av_crowd_* loaded), roles: { vest: 0.3, coat: 0.2, ... } | [role per person] | 'plain',
 //      seed, layout | positions, near (max real avatars, default 36), lodDist (default 16), accShadow (default false),
-//      ground: (x, z) => y, kids: 0..1 share of children (scaled 0.72), exclude: [avatar names] }
+//      ground: (x, z) => y, kids: 0..1 share of children (scaled 0.72), exclude: [avatar names], recvShadow (default false) }
 export function buildCrowd(D, o = {}) {
   const THREE = D.THREE, seed = o.seed ?? 1; let s = (seed * 9301 + 49297) % 233280 || 1;
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -162,13 +173,16 @@ export function buildCrowd(D, o = {}) {
   const roleList = Array.isArray(o.roles) ? o.roles : null, roleW = roleList ? null : (o.roles === 'plain' ? { plain: 1 } : (o.roles || { vest: 0.27, coat: 0.25, apron_brown: 0.24, apron_white: 0.24 }));
   const pickRole = () => { if (roleList) return null; let u = rnd() * Object.values(roleW).reduce((a, b) => a + b, 0); for (const [k, w] of Object.entries(roleW)) if ((u -= w) <= 0) return k; return Object.keys(roleW)[0]; };
   const group = new THREE.Group(); group.name = 'crowd'; (D.parent || D.scene).add(group);
-  const C = { D, o, group, people: [], near: o.near ?? 36, lodDist: o.lodDist ?? 16, ground: o.ground || (() => 0) };
-  // impostor instanced parts: torso, head, arms, legs, hair
-  const box = new THREE.BoxGeometry(1, 1, 1), im = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-  const mk = (cnt) => { const m = new THREE.InstancedMesh(box, im, cnt); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0;
+  const C = { D, o, group, people: [], near: o.near ?? 60, lodDist: o.lodDist ?? 30, ground: o.ground || (() => 0) };
+  // far-crowd impostors: one InstancedMesh per R6 part (the real part geometry, every avatar shares it), flat colour per
+  // person; the head carries a white-skinned face texture tinted by the instance colour (skin); hair is a rounded blob
+  const im = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+  const mk = (geo, cnt, mat = im) => { const m = new THREE.InstancedMesh(geo, mat, cnt); m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; m.count = 0;
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cnt * 3), 3); group.add(m); return m; };
-  C.imp = { body: mk(n * 6), hair: mk(n) };
-  const base = av => { const inner = D.RBX[av].scene, f = sfx => { let r = null; inner.traverse(q => { if (!r && q.name.endsWith(sfx)) r = q; }); return r; }; return f; };
+  const proto = D.RBX[avs[0]].scene, pg = {}; proto.traverse(q => { if (!q.isMesh) return; const k = Object.keys(PARTS).find(k => q.name.endsWith('_' + k)); if (k) pg[k] = q.geometry; if (q.name.endsWith('_Head')) pg.Head = q.geometry; });
+  C.imp = {}; for (const k of Object.keys(PARTS)) C.imp[k] = mk(pg[k], n);
+  C.imp.Head = mk(pg.Head, n, new THREE.MeshStandardMaterial({ roughness: 0.6, map: D.headTex('#ffffff', 'normal') }));
+  C.imp.hair = mk(new THREE.SphereGeometry(0.5, 10, 7), n, new THREE.MeshStandardMaterial({ roughness: 0.9 }));
   for (let i = 0; i < n; i++) {
     const sp = spots[i], av = avs[Math.floor(rnd() * avs.length)], role = roleList ? roleList[i % roleList.length] : pickRole(), vr = Math.floor(rnd() * 4);
     const meta = D.AVMETA[av] || { skin: [0.9, 0.75, 0.6], height: 1 }, kid = rnd() < (o.kids || 0);
@@ -180,11 +194,11 @@ export function buildCrowd(D, o = {}) {
     const of = outfit(D, av, role, vr), skin = '#' + new THREE.Color().setRGB(...meta.skin, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace);
     const parts = []; let hairM = null, hairN = -1;
     inner.traverse(q => {
-      if (!q.isMesh) return; q.castShadow = true; q.receiveShadow = true;
+      if (!q.isMesh) return; q.castShadow = true; q.receiveShadow = !!o.recvShadow; // receiving costs ~120 ms/frame at 1080x1920 for 100 people and barely shows
       const nm = q.material.name || '';
       if (/_body$/.test(nm)) q.material = of.mat;
       if (/_acc_/.test(nm)) { q.castShadow = !!o.accShadow; const c = q.geometry.index ? q.geometry.index.count : q.geometry.attributes.position.count; if (c > hairN) { hairN = c; hairM = q; } }
-      const pk = Object.keys(PARTS).find(k => q.name.endsWith('_' + k)); if (pk || q === P.HeadMesh) { q.geometry.computeBoundingBox(); parts.push({ mesh: q, id: pk ? PARTS[pk] : 0 }); }
+      const pk = Object.keys(PARTS).find(k => q.name.endsWith('_' + k)); if (pk || q === P.HeadMesh) { q.geometry.computeBoundingBox(); parts.push({ mesh: q, id: pk ? PARTS[pk] : 0, key: pk || 'Head' }); }
     });
     P.HeadMesh.material = new THREE.MeshStandardMaterial({ roughness: 0.6 });
     const bse = {}, B = {}; for (const k of JK) { bse[k] = P[k].position.clone(); B[k] = { q: new THREE.Quaternion(), p: new THREE.Vector3() }; }
@@ -205,7 +219,7 @@ const DT = 1 / 60;
 // walk/run: dir (heading, rad; 0 = +Z) or to: [x, z]; speed; wrap: length (the stream loops, centred on the layout)
 // flee: from (point to run away from), speed   part: a, b ([x, z] ends of the path), width (half width)
 // empty: exits: [[x, z], ...] or dir; run: bool; gone: distance to exit at which a person is removed
-export const STATE_FACE = { stand: 'normal', walk: 'normal', run: 'normal', flee: 'scared', freeze: 'shock', cheer: ['happy', 'grin'], kneel: 'normal', bow: 'normal', look: 'worried', part: 'worried', empty: 'worried' };
+export const STATE_FACE = { stand: 'normal', walk: 'normal', run: 'normal', flee: 'scared', freeze: 'shock', cheer: 'grin', kneel: 'normal', bow: 'normal', look: 'worried', part: 'worried', empty: 'worried' };
 const V2 = a => a ? { x: a[0], z: a.length > 2 ? a[2] : a[1] } : null;
 
 function simulate(C, t, TL) {
@@ -214,7 +228,7 @@ function simulate(C, t, TL) {
     let x = p.home.x, z = p.home.z, h = p.home.h, vx = 0, vz = 0, dist = 0, k = -1, enterT = 0, gone = false;
     let fdx = 0, fdz = 0, ptx = null, ptz = null, exit = null, frozeCyc = null, cyc = p.ph;
     const W = { loco: 0, run: 0, freeze: 0, cheer: 0, kneel: 0, bow: 0, look: 0 };
-    const delay = (sg, px, pz) => { const r = (sg.o.react ?? 0.35) * hash(p.hs, 21 + segs.indexOf(sg)); const f = V2(sg.o.from); return r + (f && sg.st !== 'flee' ? Math.hypot(px - f.x, pz - f.z) / (sg.o.wave || 10) : f && sg.st === 'flee' ? Math.hypot(px - f.x, pz - f.z) / (sg.o.wave || 14) : 0); };
+    const delay = (sg, px, pz) => { const r = (sg.o.react ?? 0.35) * hash(p.hs, 21 + segs.indexOf(sg)); const f = V2(sg.o.from); return r + (f && sg.st !== 'flee' ? Math.hypot(px - f.x, pz - f.z) / (sg.o.wave || 18) : f && sg.st === 'flee' ? Math.hypot(px - f.x, pz - f.z) / (sg.o.wave || 14) : 0); };
     for (let n = 0; n <= steps; n++) {
       const tau = n * DT;
       while (k + 1 < segs.length && tau >= segs[k + 1].t0 + delay(segs[k + 1], x, z)) { // enter the next state
@@ -222,7 +236,7 @@ function simulate(C, t, TL) {
         if (sg.st === 'flee') { const f = V2(O.from) || { x: x - Math.sin(h), z: z - Math.cos(h) }; let dx = x - f.x, dz = z - f.z; const l = Math.hypot(dx, dz) || 1; const j = (hash(p.hs, 31) - 0.5) * 0.7, a = Math.atan2(dx / l, dz / l) + j; fdx = Math.sin(a); fdz = Math.cos(a); }
         if (sg.st === 'part') { const a = V2(O.a), b = V2(O.b), ex = b.x - a.x, ez = b.z - a.z, L = Math.hypot(ex, ez) || 1, ux = ex / L, uz = ez / L;
           const s = (x - a.x) * ux + (z - a.z) * uz, d = (x - a.x) * -uz + (z - a.z) * ux, w = (O.width ?? 1.6);
-          if (Math.abs(d) < w + 0.6) { const sgn = d === 0 ? (hash(p.hs, 5) > 0.5 ? 1 : -1) : Math.sign(d), nd = sgn * (w + 0.3 + 0.9 * hash(p.hs, 6)); ptx = a.x + ux * s - uz * nd; ptz = a.z + uz * s + ux * nd; }
+          if (Math.abs(d) < w + 1.4) { const sgn = d === 0 ? (hash(p.hs, 5) > 0.5 ? 1 : -1) : Math.sign(d), nd = sgn * Math.max(Math.abs(d) + 0.3, w + 0.25 + 0.7 * hash(p.hs, 6)); /* the near ones press back too */ ptx = a.x + ux * s - uz * nd; ptz = a.z + uz * s + ux * nd; }
           else { ptx = x; ptz = z; } }
         if (sg.st === 'empty') { const ex = O.exits ? O.exits.map(V2) : null;
           if (ex) { let best = null, bd = 1e9; for (const e of ex) { const dd = Math.hypot(e.x - x, e.z - z) * (0.8 + 0.4 * hash(p.hs, 41 + ex.indexOf(e))); if (dd < bd) { bd = dd; best = e; } } exit = best; }
@@ -236,7 +250,7 @@ function simulate(C, t, TL) {
         let a = O.dir ?? h; if (O.to) { const q = V2(O.to); a = Math.atan2(q.x - x, q.z - z); }
         const sp = (O.speed ?? (st === 'run' ? 3.6 : 1.35)) * p.spd; tvx = Math.sin(a) * sp; tvz = Math.cos(a) * sp; th = a;
       } else if (st === 'flee') { const sp = (O.speed ?? 4.2) * (0.9 + 0.2 * p.spd); tvx = fdx * sp; tvz = fdz * sp; th = Math.atan2(fdx, fdz); kv = 4; kh = 10; }
-      else if (st === 'part') { const dx = ptx - x, dz = ptz - z, l = Math.hypot(dx, dz), sp = Math.min(1.7, l * 3); if (l > 0.02) { tvx = dx / l * sp; tvz = dz / l * sp; }
+      else if (st === 'part') { const dx = ptx - x, dz = ptz - z, l = Math.hypot(dx, dz), sp = Math.min(2.4, l * 4); if (l > 0.02) { tvx = dx / l * sp; tvz = dz / l * sp; }
         const a = V2(O.a), b = V2(O.b), ex = b.x - a.x, ez = b.z - a.z, L = Math.hypot(ex, ez) || 1, d = (x - a.x) * -ez / L + (z - a.z) * ex / L;
         th = Math.atan2(ez / L * Math.sign(d || 1), -ex / L * Math.sign(d || 1)); } // face the path
       else if (st === 'empty') { const dx = exit.x - x, dz = exit.z - z, l = Math.hypot(dx, dz), sp = (O.speed ?? (O.run ? 3.8 : 1.6)) * p.spd;
@@ -285,16 +299,18 @@ function posePerson(C, p, t, H) {
     lift += Math.abs(Math.cos((W.run > 0.5 ? cr : cw) * TAU)) * (W.run > 0.5 ? 0.05 : 0.025) * W.loco;
     void frozen;
   }
-  // freeze: caught mid-step, arms jerk out, torso pulls back, head up
-  if (W.freeze > 0.01) { const f = W.freeze, j = Math.sin(t * 41 + p.ph * 9) * 0.012 * f;
-    aim(B, 'ArmL', 0.35, 0, -0.38, f * 0.8); aim(B, 'ArmR', 0.35, 0, 0.38, f * 0.8); rot(B, 'Torso', 0.1 * f + j); rot(B, 'Head', 0.12 * f); }
-  // cheer: half jump for joy (the R6 emote, per-person cycle), half pump both fists over the head with a hop
-  if (W.cheer > 0.01) { const c = W.cheer, ts = S.ts + p.ph * 2;
-    if (p.hs % 3 === 0 && CLIPS.cheer) { const cy = 1.05 + 0.35 * p.ph; clip(B, 'cheer', ts % cy, c); }
-    else { const f = 2.1 + 0.6 * p.ph, u = Math.sin(ts * f * TAU), pump = 0.5 + 0.5 * u; const up = p.hs % 3 === 1;
-      if (up) { aim(B, 'ArmL', -0.1, 0, -(2.35 + 0.35 * pump), c); aim(B, 'ArmR', -0.1, 0, 2.35 + 0.35 * pump, c); }
-      else { aim(B, 'ArmR', 2.4 + 0.5 * pump, 0, 0.25, c); aim(B, 'ArmL', 0.3, 0, -0.25, c * 0.6); }
-      rot(B, 'Torso', 0.08 * c); rot(B, 'Head', 0.25 * c); lift += Math.max(0, u) * 0.16 * c * (up ? 1 : 0.6); } }
+  // freeze: caught mid-step (the stride is held), a jolt: arms jerk out, torso pulls back, head up (a spring, with overshoot)
+  if (W.freeze > 0.01) { const f = S.st === 'freeze' ? Math.min(1.15, spr(S.ts, 11, 0.35)) : W.freeze, j = Math.sin(t * 41 + p.ph * 9) * 0.012 * f;
+    aim(B, 'ArmL', 0.55, 0, -0.7, f * 0.9); aim(B, 'ArmR', 0.55, 0, 0.7, f * 0.9); rot(B, 'Torso', 0.16 * f + j); rot(B, 'Head', 0.14 * f); }
+  // cheer: four kinds, per person: the R6 jump-for-joy emote; both arms up in a Y; alternating fist pumps up-forward;
+  // both fists punched up together. Arms pump at 2.2-2.9 Hz with a hop on every pump (v2 #117-118, v3 22.5 s)
+  if (W.cheer > 0.01) { const c = W.cheer, ts = S.ts + p.ph * 2, v = p.hs % 4;
+    if (v === 0 && CLIPS.cheer) { const cy = 0.95 + 0.3 * p.ph; clip(B, 'cheer', ts % cy, c); lift += Math.max(0, Math.sin(ts / cy * TAU)) * 0.12 * c; }
+    else { const f = 2.2 + 0.7 * p.ph, u = Math.sin(ts * f * TAU), pump = 0.5 + 0.5 * u;
+      if (v === 1) { aim(B, 'ArmL', -0.1, 0, -(2.2 + 0.45 * pump), c); aim(B, 'ArmR', -0.1, 0, 2.2 + 0.45 * pump, c); }
+      else if (v === 2) { aim(B, 'ArmR', 2.2 + 0.7 * pump, 0, 0.2, c); aim(B, 'ArmL', 2.9 - 0.7 * pump, 0, -0.2, c); }
+      else { aim(B, 'ArmR', 2.3 + 0.6 * pump, 0, 0.3, c); aim(B, 'ArmL', 2.3 + 0.6 * pump, 0, -0.3, c); }
+      rot(B, 'Torso', 0.1 * c - 0.05 * pump * c); rot(B, 'Head', 0.28 * c); lift += Math.max(0, u) * 0.17 * c; } }
   // kneel on one knee (R6: thigh forward, the other leg back to the ground), head bowed, hands on the knee / together
   let drop = 0;
   if (W.kneel > 0.01) { const w = W.kneel, alt = p.hs % 2, lean = 0.12;
@@ -324,7 +340,7 @@ function posePerson(C, p, t, H) {
 function faceFor(p, S, t, D) {
   const f = S.o.face ?? STATE_FACE[S.st] ?? 'normal', base = Array.isArray(f) ? f[p.hs % f.length] : f;
   let k = base;
-  if (S.st === 'cheer' && S.W.cheer > 0.5) { const m = Math.sin((S.ts + p.ph) * TAU * (4 + p.ph)) > 0; if (m) k = D.faceVar && D.faceVar(base, 'm') ? base + '#m' : 'talk'; }
+  if (S.st === 'cheer' && S.W.cheer > 0.5 && !S.o.face) k = Math.sin((S.ts + p.ph) * TAU * (4 + 0.8 * p.ph)) > -0.2 ? 'grin' : 'happy'; // mouth flaps at 4-5 Hz
   else if (k === 'normal') { const bp = 2.6 + 1.8 * p.ph, x = (t + p.ph * 5) % bp; if (x < 0.12) k = 'closed'; }
   return k;
 }
@@ -336,7 +352,7 @@ export function crowdFrame(C, t, TL, cam, H) {
   simulate(C, t, TL);
   const cp = cam.position, order = C.people.map(p => [p, p.s.gone ? 1e9 : Math.hypot(p.s.x - cp.x, p.s.z - cp.z)]).sort((a, b) => a[1] - b[1]);
   order.forEach(([p, d], r) => { p.lod = p.s.gone ? 2 : r < C.near && d < C.lodDist ? 0 : 1; });
-  const ib = C.imp.body, ih = C.imp.hair; let nb = 0, nh = 0; C.group.updateMatrixWorld();
+  const I = C.imp, cnt = {}; for (const k in I) cnt[k] = 0; C.group.updateMatrixWorld();
   const M = C._m || (C._m = { m: new THREE.Matrix4(), s: new THREE.Matrix4(), v: new THREE.Vector3(), c: new THREE.Vector3() });
   for (const p of C.people) {
     if (p.lod === 2) { p.g.visible = false; continue; }
@@ -346,17 +362,12 @@ export function crowdFrame(C, t, TL, cam, H) {
       const k = faceFor(p, p.s, t, D); if (k !== p.face) { p.P.HeadMesh.material.map = D.headTex(p.skin, k); p.P.HeadMesh.material.needsUpdate = true; p.face = k; }
     } else {
       p.g.visible = false; p.g.updateMatrixWorld(true);
-      for (const q of p.parts) { // one box per part, fitted to its mesh's bounding box
-        const bb = q.mesh.geometry.boundingBox; bb.getCenter(M.c); bb.getSize(M.v);
-        M.s.makeScale(M.v.x, M.v.y, M.v.z).setPosition(M.c); M.m.multiplyMatrices(q.mesh.matrixWorld, M.s);
-        ib.setMatrixAt(nb, M.m); ib.setColorAt(nb, q.id === 0 ? p.skinCol : p.col[q.id]); nb++;
-      }
+      for (const q of p.parts) { const m = I[q.key], j = cnt[q.key]++; m.setMatrixAt(j, q.mesh.matrixWorld); m.setColorAt(j, q.id === 0 ? p.skinCol : p.col[q.id]); }
       if (p.hair) { const hm = p.hair, bb = hm.geometry.boundingBox || (hm.geometry.computeBoundingBox(), hm.geometry.boundingBox); bb.getCenter(M.c); bb.getSize(M.v);
-        M.s.makeScale(M.v.x * 0.82, M.v.y * 0.82, M.v.z * 0.82).setPosition(M.c); M.m.multiplyMatrices(hm.matrixWorld, M.s); ih.setMatrixAt(nh, M.m); ih.setColorAt(nh, p.hairCol); nh++; }
+        M.s.makeScale(M.v.x * 0.86, M.v.y * 0.8, M.v.z * 0.86).setPosition(M.c); M.m.multiplyMatrices(hm.matrixWorld, M.s); const j = cnt.hair++; I.hair.setMatrixAt(j, M.m); I.hair.setColorAt(j, p.hairCol); }
     }
   }
-  ib.count = nb; ih.count = nh; ib.instanceMatrix.needsUpdate = ih.instanceMatrix.needsUpdate = true;
-  if (ib.instanceColor) ib.instanceColor.needsUpdate = true; if (ih.instanceColor) ih.instanceColor.needsUpdate = true;
+  for (const k in I) { I[k].count = cnt[k]; I[k].instanceMatrix.needsUpdate = true; if (I[k].instanceColor) I[k].instanceColor.needsUpdate = true; }
   return { near: C.people.filter(p => p.lod === 0).length, far: C.people.filter(p => p.lod === 1).length, gone: C.people.filter(p => p.lod === 2).length };
 }
 export function hideCrowd(C) { C.group.visible = false; }

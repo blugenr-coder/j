@@ -1,0 +1,150 @@
+--- scene.js	2026-12-19 15:09:36.812407220 +0000
++++ -	2026-12-19 15:34:09.075910603 +0000
+@@ -4,6 +4,7 @@
+ import * as THREE from 'three';
+ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+ import { Reflector } from 'three/addons/objects/Reflector.js';
++import * as LKS from '../../lib/looks.js';
+ 
+ const Q = new URLSearchParams(location.search);
+ const W = +(Q.get('w') || 1080), H = +(Q.get('h') || 1920);
+@@ -162,6 +163,7 @@
+     cirrus: [30, 'rgba(255,214,170,0.45)'],
+     hills: [['rgba(130,120,120,0.55)', 26, 22, 3], ['rgba(90,92,80,0.75)', 15, 12, 7]] }),
+ };
++for (const [k, o] of Object.entries(LKS.skyPaints(v3))) SKIES[k] = paintSky(o); // LOOKS2: day2 / night2 / dark / cold
+ const skyMat = new THREE.MeshBasicMaterial({ map: SKIES.day, side: THREE.BackSide, depthWrite: false, fog: false });
+ const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), skyMat); sky.renderOrder = -1; scene.add(sky);
+ const stars = (() => { // a few bright stars as points on top of the painted ones (they stay sharp at any size)
+@@ -173,27 +175,16 @@
+ const moon = new THREE.Mesh(new THREE.CircleGeometry(13, 32), new THREE.MeshBasicMaterial({ color: 0xf6f3e2, fog: false }));
+ moon.position.copy(MOON_AT).setLength(440); moon.lookAt(0, 0, 0); sky.add(moon);
+ 
+-const LOOKS = { // fog colours match the painted horizon; hemi = cool sky fill over warm ground bounce
+-  day: { sky: 'day', fog: [0xeccaa0, 60, 290], hemi: [0xb8d2ff, 0x8a6a48, 1.0], sun: [0xffc58a, 3.9, v3(15, 60, -25)], exp: 1.02, night: false, water: 0x9fb0b4 },
+-  night: { sky: 'night', fog: [0x4a3c5c, 40, 190], hemi: [0xa8a0d0, 0x6a4430, 1.35], sun: [0xc8c4f0, 2.0, v3(-30, 50, -40)], exp: 1.38, night: true, water: 0xb0bccc },
+-  dusk: { sky: 'dusk', fog: [0x7a5260, 40, 200], hemi: [0xb0a0e0, 0x4a2c30, 0.85], sun: [0xffa874, 2.2, SUN_DUSK], exp: 1.02, night: false, water: 0x7a7080 },
+-  fog: { sky: 'fog', fog: [0xd6c4ac, 9, 62], hemi: [0xeee4d8, 0x7a6a58, 1.12], sun: [0xffd6a0, 1.15, SUN_MORN], exp: 1.02, night: false, water: 0x8a9498 },
+-  indoor: { sky: 'night', fog: [0x000000, 200, 600], hemi: [0xffd2a0, 0x7a4a28, 1.5], sun: [0x9ab4ff, 0.9, v3(-10, 40, 30)], exp: 1.4, night: true, indoor: true, water: 0xb0bccc },
+-  morning: { sky: 'dawn', fog: [0xf4c494, 55, 260], hemi: [0xc6d2f4, 0x9a7048, 1.15], sun: [0xffae62, 4.3, SUN_MORN], exp: 1.08, night: false, water: 0x9fb0b4 },
+-  office: { sky: 'day', fog: [0x000000, 200, 600], hemi: [0xfff0dc, 0x5a3c26, 0.85], sun: [0xffcf98, 1.8, v3(20, 40, 30)], exp: 1.05, night: false, indoor: true, water: 0x8fa3a8 },
+-};
++const LOOKS = LKS.buildLooks(v3); // LOOKS2 (web/lib/looks.js)
++const LOOK_MAP = Object.fromEntries((Q.get('map') || '').split(',').filter(Boolean).map(x => x.split(':'))); // lab only
+ let curLook = null, curLookName = 'day';
+ function look(name, focus = v3(0, 0, 0)) {
++  name = LOOK_MAP[name] || LOOK_MAP['*'] || (CUR.sub && CUR.sub.s.look) || name; // LOOK_MAP: lab only. sub-shot { look: 'night' } overrides the shot's look
+   const L = LOOKS[name]; curLook = L; curLookName = name;
+-  skyMat.map = SKIES[L.sky]; skyMat.needsUpdate = true;
+-  scene.fog = new THREE.Fog(L.fog[0], L.fog[1], L.fog[2]);
+-  hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
+-  sun.color.set(L.sun[0]); sun.intensity = L.sun[1];
+-  sun.position.copy(focus).add(_ld.copy(L.sun[2]).setLength(80)); sun.target.position.copy(focus);
+-  renderer.toneMappingExposure = L.exp; stars.visible = moon.visible = L.night;
+-  waterLook(name, L);
+-  setWindows(L.night ? 1 : 0);
+-  lampFx(L.night, focus, !!L.indoor);
++  LKS.applyRig(L, { scene, THREE, hemi, sun, renderer, skyMat, SKIES, stars, moon, focus });
++  waterLook(L.wl, L);
++  setWindows(L.windows);
++  lampFx(L.lamps, focus, !!L.indoor, L.prac);
+   warm.intensity = 0; red.intensity = 0; warm.color.set(L.indoor ? 0xffc890 : 0xffb060);
+ }
+ const _ld = v3(0, 0, 0);
+@@ -298,13 +289,13 @@
+     }
+   }
+ }
+-function lampFx(on, focus, indoor) {
++function lampFx(on, focus, indoor, pk = 3.2) {
+   for (const o of LAMP_OBJS) o.visible = on;
+   prac.intensity = 0; prac.distance = 9;
+   if (!indoor) return;
+   let best = null, bd = 1e9; // the room's own lamp nearest the action lights it
+   for (const L of LAMPS) { if (!L.glass || !LAMP_FX[L.name].inside) continue; const d = L.glass.distanceToSquared(focus); if (d < bd) { bd = d; best = L; } }
+-  if (best && bd < 100) { prac.position.copy(best.glass); prac.intensity = on ? 3.2 : 1.2; }
++  if (best && bd < 100) { prac.position.copy(best.glass); prac.intensity = on ? pk : pk * 0.4; }
+ }
+ // ground height: the sidewalks are 0.16 kerbs (z 0.55..2.05 and 5.95..7.45)
+ const gy = (x, z) => (Math.abs(z - 1.3) < 0.75 || Math.abs(z - 6.7) < 0.75) && x > -80 && x < 60 && (x < -29 || x > -5) ? 0.16 : 0; // no kerb across the square
+@@ -2946,7 +2937,7 @@
+ bc1.width = Math.ceil(W / 4); bc1.height = Math.ceil(H / 4); bc2.width = Math.ceil(W / 12); bc2.height = Math.ceil(H / 12);
+ const bx1 = bc1.getContext('2d'), bx2 = bc2.getContext('2d');
+ function bloom() {
+-  const [b, c, k] = BLOOM[curLookName] || BLOOM.day;
++  const [b, c, k] = curLook.bloom;
+   bx1.filter = `brightness(${b}) contrast(${c}) saturate(1.3)`; bx1.drawImage(out, 0, 0, bc1.width, bc1.height); bx1.filter = 'none';
+   bx2.filter = `blur(${(bc2.width / 90).toFixed(2)}px)`; bx2.drawImage(bc1, 0, 0, bc2.width, bc2.height); bx2.filter = 'none';
+   bx1.filter = `blur(${(bc1.width / 160).toFixed(2)}px)`; bx1.globalCompositeOperation = 'copy'; bx1.drawImage(bc1, 0, 0); bx1.filter = 'none'; bx1.globalCompositeOperation = 'source-over';
+@@ -2956,21 +2947,7 @@
+   ctx.restore();
+ }
+ const LIFT = { day: [14, 8, 2], dusk: [30, 16, 6], fog: [16, 10, 4], night: [42, 22, 10], indoor: [40, 20, 4], office: [26, 14, 4], morning: [16, 9, 3] };
+-function grade(t, shot, u) {
+-  // warm light from above, cool shade at the bottom (a soft split tone), then the vignette
+-  ctx.save(); ctx.globalCompositeOperation = 'soft-light';
+-  const tone = ctx.createLinearGradient(0, 0, 0, H), nt = curLook.night && !curLook.indoor;
+-  tone.addColorStop(0, nt ? 'rgba(200,150,190,0.2)' : 'rgba(255,190,110,0.22)'); tone.addColorStop(1, nt ? 'rgba(255,150,70,0.34)' : 'rgba(255,170,90,0.16)');
+-  ctx.fillStyle = tone; ctx.fillRect(0, 0, W, H); ctx.restore();
+-  // shadows stay brown, never black (REFERENCE_STYLE 7.1: <=25% dark pixels, >=60% warm): a warm lift screened over everything
+-  const lift = LIFT[curLookName] || LIFT.day;
+-  ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = `rgb(${lift[0]},${lift[1]},${lift[2]})`; ctx.fillRect(0, 0, W, H); ctx.restore();
+-  const vg = ctx.createRadialGradient(W / 2, H * 0.47, H * 0.3, W / 2, H * 0.47, H * 0.7);
+-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.6, 'rgba(30,12,0,0.12)'); vg.addColorStop(1, 'rgba(30,12,0,0.42)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+-  // short fade-in at every cut, flashes on scares
+-  for (const e of FLASHES) { const dt = t - e; if (dt >= 0 && dt < 0.4) { ctx.fillStyle = `rgba(255,255,255,${Math.pow(0.5, dt * 30 / 3) * 0.85})`; ctx.fillRect(0, 0, W, H); } }
+-  const end = TOTAL - t; if (end < 1.2) { ctx.fillStyle = `rgba(0,0,0,${clamp(1 - end / 1.2)})`; ctx.fillRect(0, 0, W, H); }
+-}
++function grade(t, shot, u) { LKS.gradePass(ctx, W, H, curLook, { dim: CUR.dim || 0 }); }
+ 
+ // =====================================================================================================================
+ // props made at boot, small rigs used by the shots
+@@ -3143,19 +3120,36 @@
+   PR.blanket.visible = false; PR.balloon12.visible = true; PR.cal.visible = true;
+   shoot(lt); // provisional camera from this frame's sub-shot, so poses that aim at the camera never read the previous frame's
+   SHOTS[i](u, lt, d, i);
+-  if (curLook.night || CUR.fill) { camera.updateMatrixWorld(); fill.color.set(curLook.indoor ? 0xffd2a8 : 0xffd8b8); // a warm key on every face, night and shop included
+-    fill.position.copy(camera.position).add(v3(0, 1.5, 0)); fill.target.position.copy(camera.position).add(camera.getWorldDirection(v3(0, 0, 0)).multiplyScalar(10)); fill.intensity = CUR.fill ?? (curLook.indoor ? 0.45 : 1.0); } else fill.intensity = 0;
++  if (curLook.fill[1] > 0 || CUR.fill) { camera.updateMatrixWorld(); fill.color.set(curLook.fill[0]); // a warm key on every face, night and shop included
++    fill.position.copy(camera.position).add(v3(0, 1.5, 0)); fill.target.position.copy(camera.position).add(camera.getWorldDirection(v3(0, 0, 0)).multiplyScalar(10)); fill.intensity = CUR.fill ?? curLook.fill[1]; } else fill.intensity = 0;
+   return { i, u };
+ }
++// ---- LOOKS2 light events: CUR.lights is the shot spec { windows, lamps, prac, key, dim, mix } (see web/lib/looks.js)
++const LAB_LIGHTS = { demo: { windows: { base: 0, stagger: 0.5, keys: [[0.5, 1, { flick: 0.3 }], [1.7, 0], [2.3, 1, { flick: 0.45, hz: 18 }]] },
++  lamps: { keys: [[1.15, 0], [2.6, 1, { flick: 0.3 }]] }, key: { keys: [[1.7, 0.55, { ramp: 0.12 }], [2.3, 1, { ramp: 0.3 }]] } },
++  out: { mix: { to: 'suspense', track: { keys: [[1.2, 1, { flick: 0.4 }]] } }, windows: { keys: [[1.2, 0, { flick: 0.4 }]] }, lamps: { keys: [[1.2, 0, { flick: 0.4 }]] } } };
++function lightEvents() {
++  for (const o of LAMP_OBJS) o.material.opacity = 1; CUR.dim = 0; // stateless: undo the last frame's fades
++  const spec = CUR.lights || (CUR.sub && CUR.sub.s.lights) || LAB_LIGHTS[Q.get('lights')]; if (!spec) return;
++  const st = LKS.lightState(spec, CUR.lt, wd, curLook);
++  if (st.look !== curLook) { const nm = curLookName; LKS.applyRig(st.look, { scene, THREE, hemi, sun, renderer, skyMat, SKIES, stars, moon, focus: sun.target.position.clone() }); curLook = st.look; curLookName = nm; }
++  if (spec.windows) { const n = windowMats.length, sp = spec.windows.stagger || 0, ord = [...windowMats].sort((x, y) => (x.userData.hx ?? 0) - (y.userData.hx ?? 0));
++    ord.forEach((m, k) => { m.emissive.set(0xffc060); m.emissiveIntensity = 1.6 * (sp ? LKS.staggerLevel(spec.windows, CUR.lt, wd, curLook.windows, k, n, sp) : st.windows); }); }
++  if (spec.lamps) for (const o of LAMP_OBJS) { o.visible = st.lamps > 0.02; o.material.opacity = st.lamps; }
++  if (spec.prac) prac.intensity *= st.prac;
++  if (spec.key) { sun.intensity *= st.key; hemi.intensity *= st.key; fill.intensity *= st.key; }
++  CUR.dim = st.dim;
++}
+ function renderFrame(t) {
+   const { i, u } = stage(t);
++  lightEvents(); // LOOKS2 light events (lab: ?lights=demo)
+   lifePass(); lookPass();
+   const macro = camera.position.distanceTo(_c0) < 1.4; // close-ups: the lamp's cube shadow is invisible there and costs ~0.5 s/frame
+   warm.castShadow = warm.intensity > 0 && !!curLook.indoor && !macro;
+   sun.castShadow = !CUR.noShadow;
+   sun.visible = !(SHG.visible && camera.position.x > 400); // the shop ceiling shadows the sun completely: skip its light and shadow pass inside (same picture, ~0.6 s/frame less)
+   renderer.render(scene, camera);
+-  ctx.filter = (GRADE[curLookName] || GRADE.day) + (CUR.memory ? ' sepia(0.32) saturate(1.15) brightness(1.06)' : ''); ctx.drawImage(glCanvas, 0, 0); ctx.filter = 'none';
++  ctx.filter = LKS.cssFor(curLook) + (CUR.memory ? ' sepia(0.32) saturate(1.15) brightness(1.06)' : ''); ctx.drawImage(glCanvas, 0, 0); ctx.filter = 'none';
+   bloom(); grade(t, i, u);
+   if (CUR.memory) { ctx.fillStyle = 'rgba(255,236,200,0.07)'; ctx.fillRect(0, 0, W, H); }
+   drawCaption(t);
+@@ -3186,7 +3180,7 @@
+   if (Q.get('lab')) window.LAB = { ev: s => eval(s), lookPass, THREE, S, CH, cam, look, setLook, v3, camera, renderer, scene, allChars, resetChar, walk, pose, CUR, ctx, glCanvas, CLIPS, PR, stage, SUBS, SL, BL, SH, armTo, watchPos, setWatch, G, SHG, CW, BIKE,
+     setCurT: x => { curT = x; },
+     frame(setup) { allChars.forEach(resetChar); setup(); lookPass(); renderer.render(scene, camera); ctx.drawImage(glCanvas, 0, 0); } };
+-  window.TOTAL = TOTAL; window.renderFrame = renderFrame; window.SUBS = SUBS; window.shotStart = shotStart; window.READY = true;
++  window.LOOKNAME = () => curLookName; window.TOTAL = TOTAL; window.renderFrame = renderFrame; window.SUBS = SUBS; window.shotStart = shotStart; window.READY = true;
+   if (Q.get('t')) renderFrame(+Q.get('t'));
+ }
+ 

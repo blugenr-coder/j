@@ -173,8 +173,8 @@ const T = {
   storm(t) { look(false); S.stone.visible = false;
     const ch = show('c1', v3(0, 0, 0), PI + 0.4, 'terror'); R(ch, 'ArmR', 1.0, 0, 0.3);
     FX.stone(ch.g, 1, { clear: [v3(-3, 1, 0), lerp(0, 4.5, seg(t, 0.1, 1.2))] });
-    FX.peel(ch.g, 0.2, t, { n: 140, dur: 1.0, order: 'up', wind: v3(2.6, 0.9, 0.6), life: 1.8, size: 0.09 });
-    FX.chips(v3(0, 1, 0), 0.25, t, { kind: 'paper', n: 40, color: 0xf4f1ea, wind: v3(2.2, 0.2, 0.5), speed: 1.5, size: 0.12, ground: 0.01, life: Infinity, seed: 2 });
+    FX.peel(ch.g, 0.2, t, { n: 140, dur: 1.0, order: 'up', wind: v3(2.6, 0.9, 0.6), life: 1.8, size: 0.13 });
+    FX.chips(v3(0, 1, 0), 0.25, t, { kind: 'paper', n: 50, color: 0xf4f1ea, wind: v3(2.2, 0.2, 0.5), speed: 1.5, size: 0.3, ground: 0.01, life: Infinity, seed: 2 });
     pushCam(v3(0.6, 1.0, 0), v3(0.25, 0.15, 1), 5.2, 4.4, t / 1.8, 45);
   },
 };
@@ -189,8 +189,8 @@ async function boot() {
   TOWN.add(S.ground); TOWN.add(S.square); TOWN.add(S.wall); S.houses.forEach(h => TOWN.add(h)); TOWN.add(S.stone);
   window.LAB = {
     frame(name, t) { for (const k in CH) reset(CH[k]); S.stone.visible = true; if (pick) pick.visible = false; S.crate.visible = false; S.anvil.visible = false;
-      FX.begin(t); T[name](t); FX.end(camera); const t0 = performance.now(); renderer.render(scene, camera); return { ms: performance.now() - t0, dbg: FX.debug }; },
-    shot() { return renderer.domElement.toDataURL('image/jpeg', 0.9).split(',')[1]; },
+      FX.begin(t); T[name](t); FX.end(camera); if (window.PRE) eval(window.PRE); const t0 = performance.now(); renderer.render(scene, camera); return { ms: performance.now() - t0, dbg: FX.debug }; },
+    fx: () => FX, shot() { return renderer.domElement.toDataURL('image/jpeg', 0.9).split(',')[1]; },
   };
   window.READY = true;
 }

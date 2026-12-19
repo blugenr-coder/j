@@ -103,13 +103,13 @@ const vel = (p, t, dt = 0.1) => mul(sub(V(p(t)), V(p(t - dt))), 1 / dt);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Default move for a shot with no authored move ("every shot moves", §2.1). Deterministic per shot index i.
-// Distribution: push 74% (+10..+16%, median +13%), slow pull 14% (-6..-16%), the rest still push gently;
+// Distribution: push 86% (subject +13..+23%, frame +9..+16%, median +13%), slow pull 14% (frame -6..-15%), the rest still push gently;
 // pan (orbit yaw 6-12 deg, ~8-20% of the width) on 23%; roll drift 2-8 deg on 28%, sign alternating.
 // ---------------------------------------------------------------------------------------------------------------------
 export function defaultMove(i, seed = 0) {
   const h = k => hash(i + 0.37 * seed, k);
   const pull = h(1) < 0.14;
-  const push = pull ? -(0.06 + 0.10 * h(2)) : 0.10 + 0.06 * h(2);
+  const push = pull ? -(0.08 + 0.14 * h(2)) : 0.13 + 0.10 * h(2); // subject scale; measures ~0.7x on the frame (see zm)
   const pan = h(3) < 0.23 ? (h(4) < 0.5 ? -1 : 1) * (6 + 6 * h(5)) : 0;
   const rmag = h(6) < 0.28 ? 2 + 6 * h(7) : 0, sgn = i % 2 ? 1 : -1;
   return { push, pan, roll: rmag ? [-rmag / 2 * sgn, rmag / 2 * sgn] : [0, 0] };
@@ -131,9 +131,9 @@ export function defaultMove(i, seed = 0) {
 //   shake  0..1.5 (peril only)             auto  false to switch off the default move for a spec without push/pan/roll
 // ---------------------------------------------------------------------------------------------------------------------
 const MV_DEFAULT = { // per-class defaults (measured): push, ease, fov
-  push: { push: 0.13 }, pull: { push: -0.14 }, dolly: { push: 0.45 }, fly: { push: 2.2, ez: 'fly' },
-  reveal: { push: 0.35, ez: 'snap' }, crane: { push: -0.73, ez: 'out', de: 50 }, orbit: { push: 0.12, pan: 18, e: 84 },
-  follow: { push: 0.1 }, truck: { push: 0.08 }, panf: { push: 0.05 }, ots: { push: 0.07 }, scale: { push: -0.4 }, whip: { pan: 35, ez: 'in' }, static: { push: 0 },
+  push: { push: 0.18 }, pull: { push: -0.18 }, dolly: { push: 0.6 }, fly: { push: 3.0, ez: 'fly', zm: 0 },
+  reveal: { push: 0.7, ez: 'snap' }, crane: { push: -0.9, ez: 'out', de: 50 }, orbit: { push: 0.16, pan: 18, e: 84 },
+  follow: { push: 0.12 }, truck: { push: 0.1 }, panf: { push: 0.08 }, ots: { push: 0.09 }, scale: { push: -0.4 }, whip: { pan: 35, ez: 'in' }, static: { push: 0 },
 };
 export function shotCam(spec, lt, dur, ctx = {}) {
   const mv = spec.mv || 'push', D = MV_DEFAULT[mv] || {};
@@ -141,7 +141,12 @@ export function shotCam(spec, lt, dur, ctx = {}) {
   const authored = ['push', 'pan', 'roll', 'de', 'dy'].some(k => spec[k] !== undefined) || (spec.mv && spec.mv !== 'push');
   if (!authored && spec.auto !== false && ctx.i !== undefined) s = { ...s, ...defaultMove(ctx.i, ctx.seed || 0) };
   const u = clamp(lt / Math.max(1e-3, dur)), e = ease(s.ez || 'lin', u);
-  const k = 1 / (1 + (s.push || 0)); // distance factor at the end (dolly, not zoom: real parallax)
+  // push = the subject's scale change. It is split into a dolly (real parallax) and a lens zoom: zm = the zoom share of it
+  // (default 0.5). On our sets a pure dolly of +13% measures only +6% on the frame, because the measured scale is dominated
+  // by the background; with zm 0.5, push 0.18 measures the reference +13% and the subject grows 18%.
+  const Lp = Math.log(Math.max(0.05, 1 + (s.push || 0))), zm = s.zm ?? 0.5;
+  const k = Math.exp(-(1 - zm) * Lp); // distance factor at the end of the shot
+  const zoomAt = x => Math.exp(zm * Lp * x);
   let pos, target, up = [0, 1, 0], fov = s.fov1 !== undefined ? lerp(s.fov ?? 46, s.fov1, e) : (s.fov ?? 46), roll = 0;
   const path = s.path || (s.who && ctx.pos ? (t => ctx.pos(s.who, t)) : null);
   const off = V(s.off || [0, 1.6, 0]); // look-at height on a character
@@ -167,19 +172,32 @@ export function shotCam(spec, lt, dur, ctx = {}) {
   } else if (mv === 'ots') {
     // over the shoulder: fg = the listener's head (foreground), L = the speaker's face. The camera sits behind and to the
     // side of fg, low enough that the shoulder is a thin edge (< 15% of the width) and never over the speaker's face.
-    const F = V(s.fg), Lt = V(s.L), dir = norm(sub(F, Lt)), side = norm(cross([0, 1, 0], dir)), sd = s.side ?? 1;
-    const back = s.back ?? 2.2, lat = (s.lat ?? 0.95) * sd, rise = s.rise ?? 0.15;
+    const F = V(s.fg), Lt = V(s.L), dd = len(sub(F, Lt)), dir = norm(sub(F, Lt)), side = norm(cross([0, 1, 0], dir)), sd = s.side ?? 1;
+    const back = s.back ?? 1.3 * dd, lat = (s.lat ?? 0.85 * dd) * sd, rise = s.rise ?? 0.18 * dd;
     const P0 = add(add(add(F, mul(dir, back)), mul(side, lat)), [0, rise, 0]);
-    target = add(Lt, mul(side, -0.25 * sd)); // speaker a touch off-centre, away from the shoulder
+    target = add(Lt, mul(side, 0.12 * dd * sd)); // aim past the speaker on the shoulder's side: the shoulder slides to the frame edge
     pos = vlerp(target, P0, lerp(1, k, e));
+    // auto lens: a MED single on the speaker (frame height ~1.3 x the head-to-head distance); the listener's body drops out
+    // of the bottom, leaving the head and shoulder as the thin edge occluder
+    if (s.fov === undefined) fov = 2 * Math.atan(0.65 * dd / len(sub(target, P0))) / D2R;
   } else if (mv === 'scale') {
     // a huge thing over small people: the camera low behind the people, looking up so the threat fills the top 40%
     // and the people stand small at the bottom centre. kid = the people (ground point), top = the top of the threat.
-    const kid = V(s.kid), top = V(s.top), h = top[1] - kid[1], flat = norm([kid[0] - top[0], 0, kid[2] - top[2]]);
-    const dist = (s.r ?? Math.max(6, h * 0.55));
-    const P0 = add(kid, add(mul(flat, dist), [0, s.camY ?? 0.7, 0]));
-    target = vlerp(add(kid, [0, 1.2, 0]), top, s.tilt ?? 0.55);
-    pos = vlerp(target, P0, 1 / lerp(1, k, 0) * lerp(1, k, e)); // push > 0 moves in, push < 0 pulls back (the "huge" pull)
+    // The pitch and the fov are solved so the kid's feet sit at `feetY` of the frame height (from the top) and the top of
+    // the threat at `topY`; give fov to override. az (deg) swings the camera off the kid-threat line for a 3/4 view.
+    const kid = V(s.kid), top = V(s.top), h = top[1] - kid[1];
+    let flat = norm([kid[0] - top[0], 0, kid[2] - top[2]]); if (s.az) { const c = Math.cos(s.az * D2R), sn = Math.sin(s.az * D2R); flat = [flat[0] * c + flat[2] * sn, 0, -flat[0] * sn + flat[2] * c]; }
+    const r0 = s.r ?? Math.max(4, h * 0.45), P0 = add(kid, add(mul(flat, r0), [0, s.camY ?? 0.8, 0]));
+    // framing solved once, at the start; then the camera travels back (push < 0, the "huge" pull) or in along its own view line
+    const hz = (p) => Math.hypot(p[0] - P0[0], p[2] - P0[2]), aF = Math.atan2(kid[1] - P0[1], hz(kid)), aT = Math.atan2(top[1] - P0[1], hz(top));
+    const fy = s.feetY ?? 0.86, ty = s.topY ?? 0.08; // frame fractions from the top
+    // pinhole: screen y = tan(a - pitch) / tan(vfov/2); solve pitch and vfov so both land where asked (2 equations)
+    let pitch = (aF + aT) / 2, tv = 0.5;
+    for (let it = 0; it < 30; it++) { tv = (Math.tan(aT - pitch) - Math.tan(aF - pitch)) / ((1 - 2 * ty) - (1 - 2 * fy)); pitch += 0.5 * (Math.tan(aT - pitch) - tv * (1 - 2 * ty)) * Math.cos(aT - pitch) ** 2; }
+    if (s.fov === undefined) fov = clamp(2 * Math.atan(tv) / D2R, 30, 95);
+    const fwdH = mul(flat, -1), dirv = [fwdH[0] * Math.cos(pitch), Math.sin(pitch), fwdH[2] * Math.cos(pitch)];
+    const travel = r0 * (1 - lerp(1, k, e)) / Math.max(0.2, Math.cos(pitch)); // + = in, - = back
+    pos = add(P0, mul(dirv, travel)); target = add(pos, mul(dirv, 10));
   } else {
     // orbit-style shots: push / pull / dolly / fly / reveal / crane / orbit / whip / static
     const La = V(s.L || [0, 0, 0]), Lb = s.L1 ? V(s.L1) : La;
@@ -197,6 +215,7 @@ export function shotCam(spec, lt, dur, ctx = {}) {
     if (s.dy) pos[1] += s.dy * e;
   }
 
+  fov = 2 * Math.atan(Math.tan(fov * D2R / 2) / zoomAt(e)) / D2R; // the zoom share of the push
   // up vector: never flips near straight down (top-downs keep "up" = away from the camera's side)
   const fwd = norm(sub(target, pos));
   if (s.up) up = V(s.up);

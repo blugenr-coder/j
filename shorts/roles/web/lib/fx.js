@@ -192,12 +192,12 @@ export function createFX(THREE, parent, opts = {}) {
 
   // wave meshes
   const wallMat = new THREE.ShaderMaterial({ uniforms: { uCol: { value: new THREE.Color(1, 0.9, 0.6) }, uI: { value: 1 } },
-    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 uCol; uniform float uI; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vD; varying float vH; void main(){ vUv = uv; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); vD = -mv.z; vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition; vH = length(wp.xz) / max(1e-3, length(wp)); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uCol; uniform float uI; varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vD; varying float vH;
       void main(){ float h = vUv.y; float a = pow(1.0 - h, 2.2) * 0.9 + 0.1 * (1.0 - h);
         float rim = 0.35 + 0.65 * pow(1.0 - abs(dot(vN, vV)), 1.5);
         float streaks = 0.75 + 0.25 * sin(vUv.x * 380.0) * sin(vUv.x * 141.0 + h * 3.0);
-        gl_FragColor = vec4(uCol * a * rim * streaks * uI, 1.0);
+        gl_FragColor = vec4(uCol * a * rim * streaks * uI * smoothstep(1.5, 9.0, vD) * vH * vH, 1.0); // fades as it passes the lens (no white-out)
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -207,7 +207,7 @@ export function createFX(THREE, parent, opts = {}) {
     vertexShader: `varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `uniform vec3 uCol; uniform float uR, uW, uI, uTrail; varying vec2 vP;
       void main(){ float d = length(vP); float x = (d - uR) / uW; float band = exp(-x * x * 2.0);
-        float trail = d < uR ? 0.18 * exp(-(uR - d) / uTrail) : 0.0; float a = (band + trail) * uI; if (a < 0.003) discard;
+        float trail = d < uR ? 0.08 * exp(-(uR - d) / uTrail) : 0.0; float a = (band + trail) * uI; if (a < 0.003) discard;
         gl_FragColor = vec4(uCol * a, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -295,7 +295,7 @@ export function createFX(THREE, parent, opts = {}) {
         let px = x0, py = y0, pz = z0, uy = vy, ux = vx, uz = vz, tt = dt; tr = 0;
         for (let b = 0; b < 4; b++) {
           const disc = uy * uy + 2 * g * Math.max(0, py - gy), th = (uy + Math.sqrt(disc)) / g; // time to hit the ground
-          if (tt < th || b === 3 && false) { px += ux * tt; pz += uz * tt; py += uy * tt - 0.5 * g * tt * tt; tr += tt; tt = 0; break; }
+          if (tt < th) { px += ux * tt; pz += uz * tt; py += uy * tt - 0.5 * g * tt * tt; tr += tt; tt = 0; break; }
           px += ux * th; pz += uz * th; py = gy; tr += th; tt -= th;
           const vimp = uy - g * th; uy = -vimp * e; ux *= 0.55; uz *= 0.55;
           if (uy < 0.6 || b === 3) { rest = true; break; }
@@ -421,7 +421,7 @@ export function createFX(THREE, parent, opts = {}) {
     const col = C(o.color ?? 0xffe7a8);
     wall.visible = true; wall.position.set(O.x, O.y, O.z); wall.scale.set(R, hgt, R); wallMat.uniforms.uCol.value.copy(col); wallMat.uniforms.uI.value = 0.42 * kk;
     ring.visible = true; ring.position.set(O.x, O.y + 0.03, O.z); const ext = R + 6; ring.scale.set(ext, 1, ext);
-    ringMat.uniforms.uR.value = R / ext * 1; ringMat.uniforms.uW.value = (o.band ?? 1.6) / ext; ringMat.uniforms.uTrail.value = 8 / ext; ringMat.uniforms.uI.value = 0.8 * kk; ringMat.uniforms.uCol.value.copy(col);
+    ringMat.uniforms.uR.value = R / ext * 1; ringMat.uniforms.uW.value = (o.band ?? 1.6) / ext; ringMat.uniforms.uTrail.value = 8 / ext; ringMat.uniforms.uI.value = (o.ringK ?? 0.3) * kk; ringMat.uniforms.uCol.value.copy(col);
     // rising motes released when the front passed them
     const nm = o.motes ?? 260, seed = o.seed ?? 0;
     for (let k = 0; k < nm; k++) {

@@ -179,7 +179,7 @@ const LOOKS = LKS.buildLooks(v3); // LOOKS2 (web/lib/looks.js)
 const LOOK_MAP = Object.fromEntries((Q.get('map') || '').split(',').filter(Boolean).map(x => x.split(':'))); // lab only
 let curLook = null, curLookName = 'day';
 function look(name, focus = v3(0, 0, 0)) {
-  name = LOOK_MAP[name] || LOOK_MAP['*'] || name; // lab only
+  name = LOOK_MAP[name] || LOOK_MAP['*'] || (CUR.sub && CUR.sub.s.look) || name; // LOOK_MAP: lab only. sub-shot { look: 'night' } overrides the shot's look
   const L = LOOKS[name]; curLook = L; curLookName = name;
   LKS.applyRig(L, { scene, THREE, hemi, sun, renderer, skyMat, SKIES, stars, moon, focus });
   waterLook(L.wl, L);
@@ -3129,7 +3129,8 @@ const LAB_LIGHTS = { demo: { windows: { base: 0, stagger: 0.5, keys: [[0.5, 1, {
   lamps: { keys: [[1.15, 0], [2.6, 1, { flick: 0.3 }]] }, key: { keys: [[1.7, 0.55, { ramp: 0.12 }], [2.3, 1, { ramp: 0.3 }]] } },
   out: { mix: { to: 'suspense', track: { keys: [[1.2, 1, { flick: 0.4 }]] } }, windows: { keys: [[1.2, 0, { flick: 0.4 }]] }, lamps: { keys: [[1.2, 0, { flick: 0.4 }]] } } };
 function lightEvents() {
-  const spec = CUR.lights || LAB_LIGHTS[Q.get('lights')]; CUR.dim = 0; if (!spec) return;
+  for (const o of LAMP_OBJS) o.material.opacity = 1; CUR.dim = 0; // stateless: undo the last frame's fades
+  const spec = CUR.lights || (CUR.sub && CUR.sub.s.lights) || LAB_LIGHTS[Q.get('lights')]; if (!spec) return;
   const st = LKS.lightState(spec, CUR.lt, wd, curLook);
   if (st.look !== curLook) { const nm = curLookName; LKS.applyRig(st.look, { scene, THREE, hemi, sun, renderer, skyMat, SKIES, stars, moon, focus: sun.target.position.clone() }); curLook = st.look; curLookName = nm; }
   if (spec.windows) { const n = windowMats.length, sp = spec.windows.stagger || 0, ord = [...windowMats].sort((x, y) => (x.userData.hx ?? 0) - (y.userData.hx ?? 0));

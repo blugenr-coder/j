@@ -86,25 +86,22 @@ export function legAim(d) { return new THREE.Quaternion().setFromUnitVectors(V(0
 // kneel / crouch: hips lowered to 2 - 1.1k studs, front leg planted ahead, back leg (the "knee") behind.
 // lean = torso pitch (x < 0 forward). Returns bone targets and the root height change (studs).
 export function kneel(k, lean = 0, front = 'L', w = 1) {
-  const hh = 2 - 1.1 * clamp(k), phi = Math.acos(clamp(hh / 2, -1, 1));
-  const back = front === 'L' ? 'R' : 'L';
+  k = clamp(k); const hh = 2 - 1.15 * k; // hip height (studs)
+  const back = front === 'L' ? 'R' : 'L', fz = front === 'L' ? -1 : 1;
   const bones = {
     Torso: { q: qE(lean, 0, 0), w },
-    ['Leg' + front]: { q: qE(phi * 1.05 - lean, 0, front === 'L' ? -0.06 : 0.06), w },
-    ['Leg' + back]: { q: qE(-phi * 0.95 - lean, 0, back === 'L' ? -0.04 : 0.04), w },
+    ['Leg' + front]: { q: qE(1.4 * k - lean, 0, fz * 0.06 * k), w },   // the raised knee
+    ['Leg' + back]: { q: qE(-1.2 * k - lean, 0, -fz * 0.05 * k), w },  // the shin along the ground
   };
-  // torso centre height: hips are 1 stud below it, rotated by the lean
-  const cy = hh + Math.cos(lean);
+  const cy = hh + Math.cos(lean); // torso centre: hips are 1 stud below it, rotated by the lean
   return { bones, dy: cy - R6.TC, hipBack: Math.sin(-lean) };
 }
-
 // shift a character along unit direction n (horizontal) so that the grip of an arm whose pivot is at `piv` lands on
-// `target` exactly (closed form). Returns the shift (scene units, + = along n) clamped to [lo, hi].
+// `target` exactly, the target staying ahead along n (closed form). Returns the shift (scene units, + = along n) clamped to [lo, hi].
 export function reachShift(piv, target, L, n, lo = -1, hi = 1) {
   const d = target.clone().sub(piv), dn = d.dot(n), dv = d.clone().sub(n.clone().multiplyScalar(dn));
   const r2 = L * L - dv.lengthSq(); if (r2 <= 0) return clamp(dn, lo, hi);
-  const r = Math.sqrt(r2); // want (dn - s) = +-r: pick the smaller move
-  const s1 = dn - r, s2 = dn + r; return clamp(Math.abs(s1) < Math.abs(s2) ? s1 : s2, lo, hi);
+  return clamp(dn - Math.sqrt(r2), lo, hi); // the solution with the target ahead along n (arms reaching forward)
 }
 // where two straight arms (pivots P1, P2, reaches L1, L2) can both hold one point; prefers the lowest solution
 export function meet(P1, L1, P2, L2, down = V(0, -1, 0)) {
@@ -160,7 +157,9 @@ export function holdHands(A, B, posA, posB, t, o = {}) {
 // HUG — A hugs B (and B hugs back unless o.mutual === false). B keeps posB; A steps in from posA to contact
 // (the gap closes over the reach). Heights are handled: a much taller hugger kneels / bends, a small one hugs the
 // waist / legs and looks up.   o: { at (the moment of contact, ~0.3 s after the arms start), mutual, sway (1),
-//   squeeze (1), lift (0..1: A lifts B off the ground, legs dangle — catch-and-hug), release (time the hug ends) }
+//   squeeze (1), lift (0..1: A lifts B off the ground, legs dangle — catch-and-hug), release (time the hug ends),
+//   zone / zoneB ('neck' | 'chest' | 'waist' | 'legs': where A's / B's arms go on the other; default from the heights),
+//   headA / headB (1: the cheek turns to its own left; -1: to the right — pick the side that shows the face to camera) }
 // Measured (v1 s111 "So I hugged him"): arms come up and wrap in ~0.3 s, the bodies overlap, then a held squeeze.
 export function hug(A, B, posA, posB, t, o = {}) {
   const at = o.at ?? 0, dt = t - at, rel = o.release;
@@ -190,9 +189,10 @@ export function hug(A, B, posA, posB, t, o = {}) {
       merge(pl, K.bones);
       pl.lift = V(0, K.dy * X.sc, 0).add(fwd(pl.ry).multiplyScalar(-K.hipBack * X.sc * 0.5));
     }
-    addTo(pl, 'Torso', 0, 0.05 * sway * (isA ? 1 : -1), 0.035 * sway);
-    // head: cheek beside the other's head (turn to the side), a small one looks up into the other's belly
-    addTo(pl, 'Head', mySmall * 0.45 * wA - myTall * 0.2 * wA, (isA ? 0.55 : 0.55) * wA * (1 - mySmall * 0.6), 0.16 * wA + 0.03 * sway);
+    addTo(pl, 'Torso', 0, 0.05 * sway * (isA ? 1 : -1), 0.035 * sway + 0.07 * wA); // each leans to its own left: heads side by side
+    // head: cheek beside the other's head (turn to the side), a small one looks up into the other's belly;
+    // a tall one keeps the face up over the small one's head so it reads to camera (v1 s112)
+    addTo(pl, 'Head', mySmall * 0.45 * wA + myTall * 0.3 * wA, (isA ? 0.55 * (o.headA ?? 1) : 0.55 * (o.headB ?? 1)) * wA * (1 - mySmall * 0.6), 0.16 * wA + 0.03 * sway);
     return K;
   };
   const KA = doSide(a, A, ryA, 'A', B, tall, small, true, clamp(wArm));
@@ -210,7 +210,8 @@ export function hug(A, B, posA, posB, t, o = {}) {
   const hugTargets = (me, Mb, Ob, Oc, over) => {
     // height on the other's torso: over the shoulders (y 0.8), under the arms (0.2), or round the waist / hips (-0.7)
     const myPiv = Mb.pivot('R').y, oy = Ob.toLocal(V(0, myPiv, 0).add(V(Ob.C.x, 0, Ob.C.z))).y;
-    const y = clamp(oy - 0.35, -1.4, over ? 0.95 : 0.35);
+    const Z = { neck: 0.95, chest: 0.35, waist: -0.6, legs: -1.6 };
+    const y = (me === 'A' ? o.zone : o.zoneB) ? Z[me === 'A' ? o.zone : o.zoneB] : (over ? clamp(oy + 0.25, -1.4, 0.95) : clamp(oy - 0.35, -1.4, 0.35));
     const out = [];
     for (const s of ['R', 'L']) { // my right hand goes round the other's left side (their -x seen from them? their +x is my left)
       const xs = s === 'R' ? -1 : 1; // in the other's torso frame my right side is their left (-x)
@@ -218,8 +219,8 @@ export function hug(A, B, posA, posB, t, o = {}) {
     }
     return out;
   };
-  for (const h of hugTargets('A', BA, BB, B, ratio > 1.05)) a.ik.push({ ...h, w: clamp(wArm) });
-  if (mutual) for (const h of hugTargets('B', BB, BA, A, ratio <= 1.05)) b.ik.push({ ...h, w: clamp(wArm * clamp(spr(dt + 0.12, 3, 0.55))) });
+  for (const h of hugTargets('A', BA, BB, B, ratio > 0.95)) a.ik.push({ ...h, w: clamp(wArm) });
+  if (mutual) for (const h of hugTargets('B', BB, BA, A, ratio <= 0.95)) b.ik.push({ ...h, w: clamp(wArm * clamp(spr(dt + 0.12, 3, 0.55))) });
   // before contact the arms open wide (anticipation) as the hugger comes in
   const open = clamp((dt + 0.32) / 0.12) * (1 - clamp((dt + 0.12) / 0.14));
   if (open > 0) { addTo(a, 'ArmL', 0.5 * open, 0, -0.55 * open); addTo(a, 'ArmR', 0.5 * open, 0, 0.55 * open); }
@@ -245,21 +246,21 @@ export function carry(A, B, posA, t, o = {}) {
   if (mode === 'back') {
     aLean = -0.24 * up;
     // rider torso centre in carrier torso space (studs): behind the back, shoulders above the carrier's shoulders
-    at3 = V(0.12, 0.98 - 0.61 * kS + bob, R6.HALF_D + R6.HALF_D * kS + 0.04);
-    qRel = qE(-0.22 + bob * 0.5, 0.05, 0.03);
+    at3 = V(0.42, 0.98 - 0.61 * kS + bob, R6.HALF_D + R6.HALF_D * kS + 0.04);
+    qRel = qE(-0.22 + bob * 0.5, 0.08, -0.1);
     // legs: forward and spread, wrapping round the carrier's waist
     riderLegs = { LegL: legAim(V(-0.75, -0.55, -1)), LegR: legAim(V(0.75, -0.55, -1)) };
     // rider's hands on the carrier's chest (carrier torso-local), over the shoulders
-    bArms = [{ side: 'L', at: [-0.55, 0.55, -0.62] }, { side: 'R', at: [0.6, 0.35, -0.62] }];
+    bArms = [{ side: 'L', at: [-0.85, 0.1, -0.62] }, { side: 'R', at: [0.9, -0.05, -0.62] }];
     // the carrier's hands under the rider's knees: rider knee points in carrier torso space
     const knee = s => { const hip = V(s * R6.HIP[0], R6.HIP[1], 0), lq = riderLegs['Leg' + (s < 0 ? 'L' : 'R')];
       return V(0, -1.0, 0).applyQuaternion(lq).add(hip).applyQuaternion(qRel).multiplyScalar(kS).add(at3); };
     aArms = [{ side: 'L', self: knee(-1).add(V(-0.15, -0.1, 0)) }, { side: 'R', self: knee(1).add(V(0.15, -0.1, 0)) }];
   } else { // 'arms': cradled
     aLean = 0.1 * up;
-    at3 = V(-0.25, 0.15 + bob, -1.35 - 0.2 * kS);
+    at3 = V(-0.1, -0.3 + 0.5 * kS + bob, -1.2 - 0.1 * kS);
     // rider's frame: spine along the carrier's -x (head to his left), face up and toward him
-    const upv = V(-1, 0.42, 0).normalize(), front = V(0.1, 0.75, 0.62).normalize();
+    const upv = V(-1, 0.18, 0).normalize(), front = V(0.05, 0.92, 0.38).normalize();
     const rt = upv.clone().cross(front.clone().negate()).normalize(); // x = y cross z, z = back = -front
     const bk = rt.clone().cross(upv).normalize();
     qRel = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(rt, upv, bk));
@@ -296,69 +297,73 @@ export function carry(A, B, posA, t, o = {}) {
 //   o: { at, ry, edge, struggle (0..1), oneHand }
 export function pullUp(A, B, posA, t, o = {}) {
   const ry = o.ry ?? 0, at = o.at ?? 0, dt = t - at;
-  const n = fwd(ry), sA = A.sc, sB = B.sc;
+  const n = fwd(ry), sA = A.sc, sB = B.sc, ryB = ry + PI, up = V(0, 1, 0);
   const E = posA.clone().add(n.clone().multiplyScalar((o.edge ?? 1.35) * sA)); // the edge (top)
   const lat = R6.PIV[0] * (sA + sB) / 2; // the two grips sit this far either side of the centre line
-  // master path of the joined hands (edge frame: along n out over the drop, up)
-  const keys = [[-9, 0.12, -0.12], [0, 0.12, -0.12], [0.3, -0.25, 0.62], [0.55, -0.75, 0.95]];
-  const kAt = (ks, x) => { let i = 0; while (i < ks.length - 2 && x > ks[i + 1][0]) i++; const [t0, ...p0] = ks[i], [t1, ...p1] = ks[i + 1];
-    const u = t1 > t0 ? clamp((x - t0) / (t1 - t0)) : 1; const e = ease(u); return p0.map((v, j) => lerp(v, p1[j], e)); };
-  // the pull itself springs: a fast heave with a small overshoot, not a constant-speed slide
-  const tp = dt;
-  const [gn, gy] = kAt(keys, Math.min(tp, 0.55));
-  const struggle = (o.struggle || 0) * (dt < 0.1 ? 1 : 0);
-  const shake = struggle * Math.sin(t * 38) * 0.025;
-  const G = E.clone().add(n.clone().multiplyScalar(gn * sA)).add(V(0, (gy + shake) * sA, 0));
-  const release = ease(seg(dt, 0.5, 0.72)); // hands let go once B is on the ledge
-  // --- B: torso pitch and the distance from the wall; its height is solved so the arms hold G exactly ---
-  const thB = dt < 0 ? 0.02 * Math.sin(t * 2.1) : kAt([[0, 0], [0.3, -0.55], [0.55, -0.75], [0.8, -0.35], [1.05, 0]], tp)[0];
-  const bOff = kAt([[-9, 0.6], [0, 0.6], [0.3, 0.45], [0.55, -0.6], [1.05, -1.15]], tp)[0]; // centre along n (studs*sB)
-  const ryB = ry + PI;
-  const qB = qE(thB, 0, 0);
-  let CB;
-  if (dt < 0.55) { // hanging from the hands
-    const pivMid = V(0, R6.PIV[1], 0).applyQuaternion(qB).multiplyScalar(sB).applyQuaternion(qY(ryB)); // pivot offset
-    const latErr = lat - R6.PIV[0] * sB, L = REACH * sB;
-    const Cxz = E.clone().add(n.clone().multiplyScalar(bOff * sB));
-    const dh = flat(G.clone().sub(Cxz.clone().add(pivMid))).length();
-    const vy = Math.sqrt(Math.max(0.0001, L * L - dh * dh - latErr * latErr));
-    CB = V(Cxz.x, G.y - pivMid.y - vy, Cxz.z);
+  const K = (ks, x) => { if (x <= ks[0][0]) return ks[0].slice(1); let i = 0; while (i < ks.length - 2 && x > ks[i + 1][0]) i++;
+    const [t0, ...p0] = ks[i], [t1, ...p1] = ks[i + 1]; const e = ease(clamp((x - t0) / (t1 - t0))); return p0.map((v, j) => lerp(v, p1[j], e)); };
+  const struggle = (o.struggle || 0) * (1 - seg(dt, -0.05, 0.05));
+  const T1 = 0.45; // the hands let go here: B is over the edge
+  // the joined hands (edge frame, A studs: along n out over the drop, up): reaching down, heaved up, pulled back
+  const gAt = x => { const [gn, gy] = K([[0, 0.12, -0.12], [0.2, -0.2, 1.5], [T1, -1.8, 2.5]], x);
+    return E.clone().add(n.clone().multiplyScalar(gn * sA)).add(V(0, (gy + struggle * Math.sin(t * 38) * 0.06) * sA, 0)); };
+  // B while held: its torso pitch and arm direction are keyed, its centre hangs from the grips exactly
+  const bHeld = x => {
+    const G = gAt(x), [th] = K([[0, 0], [0.15, -0.12], [T1, -1.05]], x), k = ease(seg(x, 0.1, T1 - 0.03));
+    const arm = up.clone().lerp(n.clone().negate().add(V(0, 0.25, 0)).normalize(), k).normalize(); // overhead -> toward A
+    const latErr = lat - R6.PIV[0] * sB, L = Math.sqrt(Math.max(0.01, (REACH * sB) ** 2 - latErr * latErr));
+    const pivOff = V(0, R6.PIV[1], 0).applyQuaternion(qE(th, 0, 0)).multiplyScalar(sB).applyQuaternion(qY(ryB));
+    const C = G.clone().sub(arm.multiplyScalar(L)).sub(pivOff);
+    // never inside the wall below the edge
+    const into = -C.clone().sub(E).dot(n) + R6.HALF_D * sB + 0.02;
+    if (C.y < E.y && into > 0) C.add(n.clone().multiplyScalar(into));
+    return { C, th, G };
+  };
+  const hang = dt < 0 ? Math.sin(t * 2.1) : 0;
+  let CB, thB, G;
+  if (dt < T1) { const h = bHeld(Math.max(0, dt)); CB = h.C; thB = h.th + 0.03 * hang; G = h.G; }
+  else { // over the edge: kneel on the ledge, then stand up
+    const h = bHeld(T1), x = dt - T1;
+    const [bo, th, kn] = K([[0, 0, -1.05, 0], [0.18, -0.55, -0.45, 1], [0.32, -0.7, -0.3, 0.85], [0.6, -0.95, 0, 0]], x);
+    const Kb = kneel(kn, th, 'L');
+    const Cend = E.clone().add(n.clone().multiplyScalar(bo * sB * 2)).add(V(0, (R6.TC + Kb.dy) * sB, 0));
+    CB = h.C.clone().lerp(Cend, ease(seg(x, 0, 0.18)) * 0.85 + 0.15 * seg(x, 0, 0.18)); if (x > 0.18) CB = Cend; thB = th; G = h.G;
   }
-  // after the pull B kneels on the ledge, then stands
-  const kneelB = kAt([[0.3, 0], [0.55, 1], [0.75, 0.9], [1.05, 0]], tp)[0];
-  const KB = kneel(dt < 0.3 ? 0 : kneelB, thB, 'L');
-  const CBstand = E.clone().add(n.clone().multiplyScalar(bOff * sB)).add(V(0, (R6.TC + KB.dy) * sB, 0));
-  if (!CB) CB = CBstand; else { const bl = ease(seg(tp, 0.42, 0.55)); CB.lerp(CBstand, bl); }
   const b = plan(V(CB.x, CB.y - R6.TC * sB, CB.z), ryB);
-  merge(b, KB.bones);
-  if (dt < 0.42) { // dangling legs (swing; scrabbling while pulled)
-    const sw = dt < 0 ? Math.sin(t * 2.1) * 0.12 : Math.sin(dt * 22) * 0.35 * (1 - seg(dt, 0.3, 0.42));
-    setB(b, 'LegL', qE(0.08 + sw - thB * 0.6, 0, -0.05)); setB(b, 'LegR', qE(0.02 - sw - thB * 0.6, 0, 0.05));
+  const release = ease(seg(dt, T1 - 0.05, T1 + 0.12));
+  if (dt >= T1) { const x = dt - T1, [, , kn] = K([[0, 0, -1.05, 0], [0.18, -0.55, -0.45, 1], [0.32, -0.7, -0.3, 0.85], [0.6, -0.95, 0, 0]], x); merge(b, kneel(kn, thB, 'L').bones); }
+  else {
+    setB(b, 'Torso', qE(thB, 0, 0));
+    // dangling legs: a slow swing while hanging, scrabbling at the wall during the heave, trailing behind as he dives over
+    const sw = dt < 0 ? hang * 0.12 + struggle * Math.sin(t * 8.5) * 0.38 : Math.sin(dt * 24) * 0.4 * (1 - seg(dt, 0.25, T1)); // o.struggle: the legs kick (v1 s85-86)
+    setB(b, 'LegL', qE(0.1 + sw - thB * 0.35, 0, -0.05)); setB(b, 'LegR', qE(0.02 - sw - thB * 0.35, 0, 0.05));
   }
   const gR = G.clone().add(right(ry).multiplyScalar(lat)), gL = G.clone().add(right(ry).multiplyScalar(-lat));
-  // B's right hand is on A's left side (they face each other)
   const wHold = 1 - release;
-  b.ik.push({ side: 'R', to: gL.clone(), w: wHold }, { side: 'L', to: gR.clone(), w: wHold });
-  if (release > 0) { setB(b, 'ArmL', qE(0.25, 0, -0.12), release); setB(b, 'ArmR', qE(0.25, 0, 0.12), release); }
-  addTo(b, 'Head', dt < 0.3 ? 0.35 : 0.1, 0, 0);
-  // --- A: kneeling over the edge, then heaving back and standing; slides along n so the grip is exact ---
-  const leanA = kAt([[-9, -0.95], [0, -0.95], [0.25, -0.25], [0.5, 0.18], [0.8, 0.05], [1.05, 0]], tp)[0] + struggle * Math.sin(t * 31) * 0.02;
-  const knA = kAt([[-9, 1], [0, 1], [0.3, 0.55], [0.55, 0.15], [0.9, 0]], tp)[0];
+  b.ik.push({ side: 'R', to: gL.clone(), w: wHold }, { side: 'L', to: gR.clone(), w: wHold }); // B's right hand is on A's left
+  if (release > 0) { setB(b, 'ArmL', qE(0.9 - 0.7 * seg(dt, T1 + 0.2, T1 + 0.5), 0, -0.15), release); setB(b, 'ArmR', qE(0.9 - 0.7 * seg(dt, T1 + 0.2, T1 + 0.5), 0, 0.15), release); }
+  addTo(b, 'Head', dt < 0.25 ? 0.4 : 0.1, 0, 0);
+  // A: kneeling, leaning over the edge; heaves up and back to standing; slides along n so the grip stays exact
+  const [leanA0, knA] = K([[0, -0.85, 0.75], [0.2, -0.3, 0.35], [T1, 0.28, 0], [T1 + 0.3, 0.06, 0], [T1 + 0.55, 0, 0]], Math.max(0, dt));
+  const leanA = leanA0 + struggle * Math.sin(t * 31) * 0.025;
   const KA = kneel(knA, leanA, 'L');
-  const qA = KA.bones.Torso.q;
-  const bA0 = body(A, posA, ry, qA, KA.dy);
   let shift = 0;
-  if (release < 1) {
-    const piv = bA0.pivot('R'), tgt = gR; shift = reachShift(piv, tgt, REACH * sA, n, -1.2 * sA * 2, 0.4 * sA * 2);
-    shift *= 1 - release; if (dt < -0) shift = Math.min(shift, 0.3 * sA);
+  if (dt < T1 + 0.1) {
+    const piv = body(A, posA, ry, KA.bones.Torso.q, KA.dy).pivot('R');
+    shift = reachShift(piv, gR, REACH * sA, n, -2.6 * sA, 0.6 * sA);
+  }
+  if (dt >= T1 - 0.05) { // keep the shift reached at the release
+    const piv = body(A, posA, ry, kneel(0, 0.28).bones.Torso.q, kneel(0, 0.28).dy).pivot('R');
+    const s1 = reachShift(piv, gAt(T1).add(right(ry).multiplyScalar(lat)), REACH * sA, n, -2.6 * sA, 0.6 * sA);
+    shift = lerp(shift, s1, ease(seg(dt, T1 - 0.05, T1 + 0.1))) - 0.9 * sA * ease(seg(dt, T1, T1 + 0.35)); // steps back as B lands
   }
   const a = plan(posA.clone().add(n.clone().multiplyScalar(shift)), ry);
   merge(a, KA.bones); a.lift = V(0, KA.dy * sA, 0);
   a.ik.push({ side: 'R', to: gR.clone(), w: wHold }, { side: 'L', to: gL.clone(), w: wHold });
-  if (release > 0) { setB(a, 'ArmL', qE(0.15, 0, -0.1), release); setB(a, 'ArmR', qE(0.15, 0, 0.1), release); }
-  addTo(a, 'Head', -0.45 * (1 - seg(tp, 0.2, 0.6)) + 0.1, 0, 0);
+  if (release > 0) { setB(a, 'ArmL', qE(0.5 - 0.35 * seg(dt, T1 + 0.1, T1 + 0.5), 0, -0.1), release); setB(a, 'ArmR', qE(0.5 - 0.35 * seg(dt, T1 + 0.1, T1 + 0.5), 0, 0.1), release); }
+  addTo(a, 'Head', -0.5 * (1 - seg(dt, 0.15, 0.5)) + 0.08, 0, 0);
   a.face = o.faceA; b.face = o.faceB;
-  a.solved = b.solved = { grip: G, edge: E, shift };
+  a.solved = b.solved = { grip: G, edge: E, shift, release };
   return { a, b };
 }
 
@@ -392,25 +397,27 @@ export function push(A, B, posA, posB, t, o = {}) {
   if (dt > 0) {
     const back = n.clone().negate();
     if (mode === 'fly') {
-      const dur = o.dur ?? 0.5, dist = (o.dist ?? 2.2) * sB / 0.38, s = clamp(dt / dur), land = o.land || 'lie';
+      // a short shove in contact (o.contact, 0.12 s: B is driven back, A's hands on him), then the flight
+      const cp = o.contact ?? 0.12, dur = o.dur ?? 0.5, dist = (o.dist ?? 2.2) * sB / 0.38, land = o.land || 'lie';
+      const c = ease(seg(dt, 0, cp)), sh = 0.32 * sB * 2 * c, th0 = 0.32 * c;
+      const df = Math.max(0, dt - cp), s = clamp(df / dur);
       // ballistic: horizontal ~constant speed (a quick start), a parabola up and down
       const hs = 1 - Math.pow(1 - s, 1.6), hgt = (o.height ?? 0.55) * sB / 0.38 * 4 * s * (1 - s);
-      const endTh = land === 'lie' ? PI / 2 : 0.35, th = endTh * Math.pow(s, 0.8) * (1 + 0.12 * Math.sin(PI * s));
+      const endTh = land === 'lie' ? PI / 2 : 0.35, th = lerp(th0, endTh, Math.pow(s, 0.8)) * (1 + 0.1 * Math.sin(PI * s));
       const yEnd = land === 'lie' ? R6.HALF_D * sB + 0.02 : (R6.TC - 1.25) * sB;
-      // landing bounce after s = 1
-      const bnc = dt > dur ? Math.exp(-(dt - dur) * 9) * Math.sin((dt - dur) * 24) * 0.05 * sB / 0.38 : 0;
-      const C = posB.clone().add(back.clone().multiplyScalar(dist * hs)).add(V(0, lerp(R6.TC * sB, yEnd, ease(s)) + hgt + Math.abs(bnc), 0));
+      const bnc = df > dur ? Math.exp(-(df - dur) * 9) * Math.sin((df - dur) * 24) * 0.05 * sB / 0.38 : 0; // landing bounce
+      const C = posB.clone().add(back.clone().multiplyScalar(sh + dist * hs)).add(V(0, lerp(R6.TC * sB, yEnd, ease(s)) + hgt + Math.abs(bnc), 0));
       b.pos = V(C.x, C.y - R6.TC * sB, C.z);
       setB(b, 'Torso', qE(th, 0, 0.08 * Math.sin(PI * s)), 1);
       const fl = clamp(spr(dt, 4, 0.45), 0, 1.2), wob = Math.sin(dt * 18) * 0.15 * (1 - s);
-      // arms flung forward and up (toward the pusher), legs kicked up, head whipping forward
-      const land2 = ease(seg(dt, dur, dur + 0.35));
-      setB(b, 'ArmL', qE(lerp(0, 2.2, fl) * (1 - land2) + 0.3 * land2 + wob, 0, -0.55 * fl * (1 - land2) - 0.2), 1);
-      setB(b, 'ArmR', qE(lerp(0, 2.0, fl) * (1 - land2) + 0.3 * land2 - wob, 0, 0.6 * fl * (1 - land2) + 0.2), 1);
+      // arms flung forward and out (the v1 flip reads as a T-pose), legs kicked up, head whipping forward
+      const land2 = ease(seg(df, dur, dur + 0.35));
+      setB(b, 'ArmL', qE(lerp(0, 1.5, fl) * (1 - land2) + 0.3 * land2 + wob, 0, -1.05 * fl * (1 - land2) - 0.2), 1);
+      setB(b, 'ArmR', qE(lerp(0, 1.4, fl) * (1 - land2) + 0.3 * land2 - wob, 0, 1.1 * fl * (1 - land2) + 0.2), 1);
       if (land === 'sit') { setB(b, 'LegL', qE(1.45 * ease(s) - th, 0, -0.08)); setB(b, 'LegR', qE(1.35 * ease(s) - th, 0, 0.08)); }
-      else { setB(b, 'LegL', qE(0.75 * fl * (1 - land2) + 0.05 + wob, 0, -0.06)); setB(b, 'LegR', qE(0.5 * fl * (1 - land2) + 0.05 - wob, 0, 0.06)); }
+      else { setB(b, 'LegL', qE(0.55 * fl * (1 - land2) + 0.05 + wob, 0, -0.06)); setB(b, 'LegR', qE(0.35 * fl * (1 - land2) + 0.05 - wob, 0, 0.06)); }
       addTo(b, 'Head', -0.45 * fl * (1 - land2) + 0.15 * land2, 0, 0);
-      b.solved = { s, landed: dt > dur };
+      b.solved = { s, landed: df > dur };
     } else { // stumble
       const dur = 0.65, s = clamp(dt / dur), dist = (o.dist ?? 0.9) * sB / 0.38;
       const hs = 1 - Math.pow(1 - s, 2.2);
@@ -444,14 +451,14 @@ export function grabArm(A, B, posA, posB, t, o = {}) {
   const rB = right(ryB), toA = toB.clone().negate();
   const arm = o.arm || (rB.dot(toA) >= 0 ? 'R' : 'L');
   const w = clamp(spr(dt, 3.6, 0.55), 0, 1.1) * (o.release !== undefined ? 1 - ease(seg(t, o.release, o.release + 0.25)) : 1);
-  const tug = (o.tug ?? 0.6) * clamp(spr(dt - 0.12, 3, 0.5), 0, 1.15) * (o.release !== undefined ? 1 - ease(seg(t, o.release, o.release + 0.3)) : 1);
+  const tug = (o.tug ?? 0.35) * clamp(spr(dt - 0.12, 3, 0.5), 0, 1.15) * (o.release !== undefined ? 1 - ease(seg(t, o.release, o.release + 0.3)) : 1);
   const pull = (o.pull || 0) * clamp(spr(dt - 0.3, 2.2, 0.7), 0, 1.05);
   const pB = posB.clone().add(toA.clone().multiplyScalar(pull * 0.35 * sB * 2));
   const b = plan(pB, ryB);
   // B's grabbed arm: swung out toward A; its wrist is where A's hand goes
   const bB = body(B, pB, ryB, qE(0, 0, 0));
   const piv = bB.pivot(arm);
-  const dir = V(0, -1, 0).lerp(toA.clone().add(V(0, -0.25, 0)).normalize(), 0.25 + 0.45 * tug).normalize();
+  const dir = V(0, -1, 0).lerp(toA.clone().add(V(0, -0.9, 0)).normalize(), 0.2 + 0.5 * tug).normalize();
   const W = piv.clone().add(dir.multiplyScalar(REACH * sB * 0.82));
   b.ik.push({ side: arm, to: W.clone(), w: clamp(tug * 1.4) });
   const turn = Math.atan2(toA.dot(rB), toA.dot(fwd(ryB))); // angle to A in B's frame (+ = A on B's right)
@@ -473,6 +480,7 @@ export function grabArm(A, B, posA, posB, t, o = {}) {
 // a single reach, for anything else (take a statue's hand, a hand on a shoulder): one arm of a character onto a world
 // point, or onto another character's torso-local point (studs) when `to` is { ch, at: [x, y, z] } (that character
 // must already be posed this frame). Merge it into any plan: plan.ik.push(reach('R', target, w)).
+export const empty = (pos, ry = 0) => plan(pos, ry); // a plan to fill by hand (reach(), bones, add)
 export function reach(side, to, w = 1) { return to && to.ch ? { side, other: to.ch, at: V(...to.at), w } : { side, to, w }; }
 
 // =====================================================================================================================
@@ -531,5 +539,18 @@ export function both(S, idA, idB, r, pa = {}, pb = {}) {
   const b = S(idB, r.b.pos, r.b.ry, { ...pb, ix: r.b });
   return [a, b];
 }
-export const IX = { hug, carry, pullUp, push, grabArm, holdHands, reach, applyIX, both, kneel, armIK, legAim, body, meet, reachShift, fwd, right, heading, spr, R6 };
+// spec-driven form for shot tables: { kind: 'hug'|'push'|'grab'|'hands'|'pull'|'carry', a: 'dan', b: 'mia',
+//   pa: [x, y, z], pb: [x, y, z] (world, feet), at: seconds | 'word' (resolved with wd), ...opts of that kind,
+//   poseA: {...}, poseB: {...} (extra pose() options, e.g. walk / dist / face) }
+// run(S, CH, spec, t, wd) poses both characters and returns the result (r.a / r.b plans).
+export function run(S, CH, sp, t, wd = null) {
+  const o = { ...sp }; if (typeof o.at === 'string') o.at = wd ? wd(o.at) : 0;
+  for (const k of ['release']) if (typeof o[k] === 'string') o[k] = wd ? wd(o[k]) : undefined;
+  const A = CH[sp.a], B = CH[sp.b], pa = sp.pa ? V(...sp.pa) : null, pb = sp.pb ? V(...sp.pb) : null;
+  const f = { hug: () => hug(A, B, pa, pb, t, o), push: () => push(A, B, pa, pb, t, o), grab: () => grabArm(A, B, pa, pb, t, o),
+    hands: () => holdHands(A, B, pa, pb, t, o), pull: () => pullUp(A, B, pa, t, o), carry: () => carry(A, B, pa, t, o) }[sp.kind];
+  if (!f) throw new Error('interact: unknown kind ' + sp.kind);
+  const r = f(); both(S, sp.a, sp.b, r, { t, ...(sp.poseA || {}) }, { t, ...(sp.poseB || {}) }); return r;
+}
+export const IX = { run, empty, hug, carry, pullUp, push, grabArm, holdHands, reach, applyIX, both, kneel, armIK, legAim, body, meet, reachShift, fwd, right, heading, spr, R6 };
 export default IX;

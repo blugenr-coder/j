@@ -1,0 +1,39 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000"><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"../../../node_modules/three/build/three.module.js","three/addons/":"../../../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// gt_* prop preview with a real avatar and posed pivots (three.js coords, Y up). Query:
+//  f=assets/x.glb  pose=Node:rx|ry|rz:rad;...   av=assets/rbx/av2_daniel.glb avh=0.94 avp=x,y,z avr=rx,ry,rz
+//  attach=1 (prop at the avatar's neck base, follows avr)  cams=px,py,pz,tx,ty,tz|...  night=1
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const Q = new URLSearchParams(location.search), W = +(Q.get('w') || 480), H = +(Q.get('h') || 640);
+const cams = (Q.get('cams') || '').split('|').filter(Boolean).map(s => s.split(',').map(Number));
+const NV = Math.max(1, cams.length || 3);
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); r.setSize(W * NV, H);
+r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.setScissorTest(true);
+const night = Q.get('night') === '1';
+const s = new THREE.Scene(); s.background = new THREE.Color(night ? 0x0d1a3a : 0xe8c49a);
+s.add(new THREE.HemisphereLight(night ? 0x5a78c0 : 0xffeedd, night ? 0x101828 : 0x6a5a40, night ? 0.6 : 1.3));
+const sun = new THREE.DirectionalLight(night ? 0x8aa4ff : 0xffd6a8, night ? 1.0 : 3); sun.position.set(8, 14, 10); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15 }); s.add(sun);
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: night ? 0x223040 : 0x7fa060 })); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; s.add(gnd);
+const L = new GLTFLoader(); const g = (await L.loadAsync('../../../' + Q.get('f'))).scene; s.add(g);
+const names = []; g.traverse(n => { names.push(n.name + (n.material ? '[' + n.material.name + ']' : '')); if (n.isMesh) { n.castShadow = n.receiveShadow = true;
+  if (/glass|^Glow$/i.test(n.material.name)) { n.material.emissive = n.material.color.clone(); n.material.emissiveIntensity = night ? 1.5 : 0.4; } } });
+for (const p of (Q.get('pose') || '').split(';').filter(Boolean)) { const [nm, ax, v] = p.split(':'); const o = g.getObjectByName(nm); if (o) o.rotation[ax.at(-1)] = +v; else console.log('#nopivot ' + nm); }
+let av = null;
+if (Q.get('av')) {
+  av = (await L.loadAsync('../../../' + Q.get('av'))).scene; const h = +(Q.get('avh') || 1); av.scale.setScalar(0.407 * h);
+  const ap = (Q.get('avp') || '0,0,0').split(',').map(Number), ar = (Q.get('avr') || '0,0,0').split(',').map(Number);
+  av.position.set(...ap); av.rotation.set(...ar); av.traverse(n => { if (n.isMesh) n.castShadow = true; }); s.add(av);
+  if (Q.get('attach')) { av.updateMatrixWorld(true); const t = av.getObjectByProperty('name', av.children[0]?.name); 
+    const torso = []; av.traverse(n => { if (/_Torso$/.test(n.name)) torso.push(n); });
+    const anchor = new THREE.Object3D(); anchor.position.set(0, 1, 0); torso[0].add(anchor); anchor.scale.setScalar(1 / 0.407); anchor.rotation.y = Math.PI; anchor.add(g); }
+}
+s.updateMatrixWorld(true);
+const bb = new THREE.Box3().setFromObject(g), size = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+const R = Math.max(size.x, size.y, size.z, 2.4) * 1.5, cam = new THREE.PerspectiveCamera(40, W / H, 0.01, 500);
+const views = cams.length ? cams.map(v => [new THREE.Vector3(v[0], v[1], v[2]), new THREE.Vector3(v[3], v[4], v[5])])
+  : [[c.clone().add(new THREE.Vector3(0, size.y * 0.1, R)), c], [c.clone().add(new THREE.Vector3(R * 0.7, R * 0.6, R * 0.7)), c], [c.clone().add(new THREE.Vector3(-R * 0.7, R * 0.3, -R * 0.7)), c]];
+views.forEach(([p, t], i) => { cam.position.copy(p); cam.lookAt(t); r.setViewport(i * W, 0, W, H); r.setScissor(i * W, 0, W, H); r.render(s, cam); });
+window.INFO = { size: size.toArray().map(v => +v.toFixed(2)), min: bb.min.toArray().map(v => +v.toFixed(2)), names }; window.READY = true;
+</script></body></html>
