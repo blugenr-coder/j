@@ -5,3 +5,4 @@ voices/*.onnx
 voices/*.onnx.json
 assets/rbx/
 music/
+__pycache__/
