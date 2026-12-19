@@ -1,0 +1,41 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000"><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// Crowd line-up: every assets/rbx/av_crowd_*.glb (from src/import_crowd.py) in rows, faces painted like scene.js
+// (CanvasTexture = skin colour + face PNG, flipY=false, on the *_Head mesh), heights from meta_crowd.json.
+// Avatars face -Z, so the camera sits at -Z. ?meta=assets/rbx/meta_crowd.json&prefix=av_&cols=12&w=2400&h=1500
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const Q = new URLSearchParams(location.search), W = +(Q.get('w') || 2400), H = +(Q.get('h') || 1500), COLS = +(Q.get('cols') || 12);
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H);
+r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+const s = new THREE.Scene(); s.background = new THREE.Color(0xd8c4a8);
+s.add(new THREE.HemisphereLight(0xfff2e0, 0x6a5a40, 1.4)); const sun = new THREE.DirectionalLight(0xffe0c0, 2.6); sun.position.set(-6, 14, -12); sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 }); s.add(sun);
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x8a9a6a })); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; s.add(gnd);
+const meta = await (await fetch('../' + (Q.get('meta') || 'assets/rbx/meta_crowd.json'))).json();
+const FACES = ['neutral', 'happy', 'worried', 'grin', 'sad', 'talk', 'blank', 'shock'];
+const L = new THREE.TextureLoader(), faceImg = {};
+await Promise.all(FACES.map(async f => { try { faceImg[f] = (await L.loadAsync(`../faces/${f}.png`)).image; } catch (e) { } }));
+function headTex(skin, f) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = skin; g.fillRect(0, 0, 256, 256); if (faceImg[f]) g.drawImage(faceImg[f], 0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t;
+}
+const names = Object.keys(meta), loader = new GLTFLoader(), SC = 0.407, DX = 1.45, DZ = 1.6;
+const rows = Math.ceil(names.length / COLS);
+await Promise.all(names.map(async (n, i) => {
+  const g = (await loader.loadAsync(`../assets/rbx/${Q.get('prefix') || 'av_'}${n}.glb`)).scene, m = meta[n];
+  g.scale.setScalar(SC * (m.height || 1)); 
+  const col = i % COLS, row = Math.floor(i / COLS);
+  g.position.set((col - (COLS - 1) / 2) * DX + (row % 2) * DX * 0.5, row * 1.25, row * DZ);
+  if (row) { const st = new THREE.Mesh(new THREE.BoxGeometry(1.3, row * 1.25, 1.2), new THREE.MeshStandardMaterial({ color: 0x9a8a70 })); st.position.set(g.position.x, row * 0.625, g.position.z); st.receiveShadow = st.castShadow = true; s.add(st); }
+  const skin = '#' + new THREE.Color().setRGB(...m.skin, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace);
+  g.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true;
+    if (o.name.endsWith('_Head')) { o.material = new THREE.MeshStandardMaterial({ map: headTex(skin, FACES[i % FACES.length]), roughness: 0.6 }); } });
+  s.add(g);
+}));
+const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 200);
+const span = COLS * DX, cy = 0.5 + (rows - 1) * 1.25 / 2 + 0.6, cz = (rows - 1) * DZ / 2;
+cam.position.set(0, cy + 1.2, -span * 1.1 - 2); cam.lookAt(0, cy, cz);
+r.render(s, cam); window.READY = true;
+</script></body></html>

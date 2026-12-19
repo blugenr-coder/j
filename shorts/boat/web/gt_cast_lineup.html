@@ -1,0 +1,91 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000;font:bold 22px sans-serif">
+<div style="position:relative"><canvas id="c"></canvas><div id="lab" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></div></div>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// Video #4 "The Golden Ticket" cast line-up (web/lib/gt_cast.js, docs/gt_cast.md). Rendered by src/gt_cast_lineup.js.
+// ?mode=cast (default): 2x2 panels  front | 3/4 back | crowds (poor side / rich side) | close-ups with each person's fear/evil face
+// ?mode=cand&names=av_crowd_02,av_doctor,...: raw candidate avatars in a labelled row (to pick bases)
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GT_CAST, GT_PROPS, GT_CROWDS, gtMakeOpts, gtDress, gtCrowdProps } from './lib/gt_cast.js';
+import { buildCrowd } from './lib/crowd.js';
+const Q = new URLSearchParams(location.search), W = +(Q.get('w') || 2400), H = +(Q.get('h') || 1600), MODE = Q.get('mode') || 'cast';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H);
+r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.setScissorTest(true);
+const s = new THREE.Scene(); s.background = new THREE.Color(0xcdb89a);
+s.add(new THREE.HemisphereLight(0xfff2e0, 0x6a5a40, 1.4)); const sun = new THREE.DirectionalLight(0xffe0c0, 2.6); sun.position.set(-6, 14, -12); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16 }); s.add(sun);
+const back = new THREE.DirectionalLight(0xc0d0ff, 1.2); back.position.set(6, 8, 12); s.add(back);
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x8a9a6a })); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; s.add(gnd);
+const AV_SCALE = 0.407, loader = new GLTFLoader(), RBX = {}, G = {}, AVMETA = {};
+const j = async u => (await fetch(u)).json();
+const mc = await j('../assets/rbx/meta_crowd.json'), mv = await j('../assets/rbx/meta_cast_v2.json'), mo = await j('../assets/rbx/meta.json');
+for (const [k, v] of Object.entries(mc)) AVMETA['av_' + k] = v; for (const [k, v] of Object.entries(mv)) AVMETA['av2_' + k] = v;
+for (const [k, v] of Object.entries(mo)) if (!AVMETA['av_' + k]) AVMETA['av_' + k] = v;
+const L = new THREE.TextureLoader(), imgs = {};
+const img = async f => { if (!(f in imgs)) { try { imgs[f] = (await L.loadAsync(`../faces/${f}.png`)).image; } catch (e) { imgs[f] = null; console.error('missing face', f); } } return imgs[f]; };
+function headTexI(skin, im) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = skin; g.fillRect(0, 0, 256, 256); if (im) g.drawImage(im, 0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t;
+}
+const skinHex = m => '#' + new THREE.Color().setRGB(...m.skin, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace);
+const lab = document.getElementById('lab');
+const label = (t, x, y, c = '#fff', sz = 22) => { const d = document.createElement('div'); d.textContent = t; Object.assign(d.style, { position: 'absolute', left: x + 'px', top: y + 'px', color: c, fontSize: sz + 'px', textShadow: '0 0 4px #000, 0 0 2px #000' }); lab.appendChild(d); };
+async function person(av, o = {}) { // a minimal makeChar: same node lookup, scale and head painting as web/scene.js
+  if (!RBX[av]) RBX[av] = await loader.loadAsync(`../assets/rbx/${av}.glb`);
+  const m = AVMETA[av] || { skin: [0.9, 0.75, 0.6], height: 1 }, inner = RBX[av].scene.clone(true); inner.scale.setScalar(AV_SCALE * (m.height || 1));
+  const g = new THREE.Group(); g.add(inner); g.scale.setScalar(o.scale || 1);
+  const find = sfx => { let q = null; inner.traverse(n => { if (!q && n.name.endsWith(sfx)) q = n; }); return q; };
+  const P = { Torso: find('_Torso_joint'), Head: find('_Head_joint'), ArmL: find('_Left_Arm_joint'), ArmR: find('_Right_Arm_joint'), LegL: find('_Left_Leg_joint'), LegR: find('_Right_Leg_joint'), HeadMesh: find('_Head') };
+  inner.traverse(n => { if (n.isMesh) { n.castShadow = n.receiveShadow = true; n.material = n.material.clone(); } });
+  const skin = o.skin || skinHex(m);
+  P.HeadMesh.material = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+  const ch = { g, P, o, setFace: async f => { P.HeadMesh.material.map = headTexI(skin, await img(f)); P.HeadMesh.material.needsUpdate = true; } };
+  await ch.setFace(o.face || 'neutral'); s.add(g); return ch;
+}
+function panel(ix, iy, pos, look, title, fov = 28) {
+  const PW = W / 2, PH = H / 2, cam = new THREE.PerspectiveCamera(fov, PW / PH, 0.1, 300);
+  cam.position.set(...pos); cam.lookAt(...look); cam.updateMatrixWorld();
+  const vx = ix * PW, vy = (1 - iy) * PH; r.setViewport(vx, vy, PW, PH); r.setScissor(vx, vy, PW, PH); r.render(s, cam);
+  label(title, ix * PW + 14, iy * PH + 10, '#ffe'); return cam;
+}
+const proj = (cam, p, ix, iy) => { const v = p.clone().project(cam); return [ix * W / 2 + (v.x + 1) / 2 * W / 2, iy * H / 2 + (1 - v.y) / 2 * H / 2]; };
+
+if (MODE === 'cand') {
+  const names = (Q.get('names') || '').split(','), DX = 1.35, cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 200);
+  r.setScissorTest(false);
+  const xs = names.map((n, i) => (i - (names.length - 1) / 2) * DX);
+  const chs = await Promise.all(names.map(async (n, i) => { const ch = await person(n, { face: 'happy' }); ch.g.position.set(-xs[i], 0, 0); return ch; }));
+  cam.position.set(0, 1.6, -names.length * DX * 1.35 - 2); cam.lookAt(0, 1.0, 0); r.render(s, cam);
+  names.forEach((n, i) => { const v = new THREE.Vector3(-xs[i], 0.05, 0).project(cam); label(n.replace('av_crowd_', 'c').replace('av_', ''), (v.x + 1) / 2 * W - 30, (1 - v.y) / 2 * H, '#111', 20);
+    const m = AVMETA[n] || {}; label((m.body || '') + ' ' + (m.height || ''), (v.x + 1) / 2 * W - 40, (1 - v.y) / 2 * H + 24, '#333', 15); });
+  window.READY = true;
+} else {
+  await Promise.all(GT_PROPS.map(async n => { G[n] = await loader.loadAsync(`../assets/${n}.glb`); }));
+  const D = { THREE, G, AV_SCALE, AVMETA, RBX };
+  const ids = Object.keys(GT_CAST), DX = 1.35, xs = ids.map((n, i) => (i - (ids.length - 1) / 2) * DX), CH = {};
+  for (const [i, id] of ids.entries()) { const ch = await person(GT_CAST[id].av, gtMakeOpts(id)); ch.id = id; gtDress(D, ch); ch.g.position.set(-xs[i], 0, 0); CH[id] = ch; }
+  // crowds far behind the line-up (panel 3 only): poor side (left) and rich side (right)
+  for (const av of [...new Set(Object.keys(mc).map(k => 'av_' + k))]) if (!RBX[av]) RBX[av] = await loader.loadAsync(`../assets/rbx/${av}.glb`);
+  const CD = { THREE, RBX, AVMETA, AV_SCALE, parent: s, headTex: (sk, f) => headTexI(sk, imgs.neutral) }; await img('neutral'); await img('worried'); await img('happy');
+  const CZ = 40, crowds = {
+    poor: buildCrowd(CD, { ...GT_CROWDS.poor, n: 24, seed: 4, layout: { type: 'box', x: 3.2, z: CZ, w: 5.6, d: 4, heading: Math.PI } }),
+    rich: buildCrowd(CD, { ...GT_CROWDS.rich, n: 16, seed: 7, layout: { type: 'box', x: -3.2, z: CZ, w: 5.6, d: 4, heading: Math.PI } }) };
+  gtCrowdProps(D, crowds.rich);
+  for (const [k, C] of Object.entries(crowds)) { C.group.visible = false;
+    for (const pp of C.people) { pp.g.position.set(pp.home.x, 0, pp.home.z); pp.g.rotation.y = 0; pp.P.HeadMesh.material.map = headTexI(pp.skin, imgs[k === 'poor' ? 'worried' : 'happy']); pp.P.HeadMesh.material.needsUpdate = true; } }
+  const show = v => { for (const C of Object.values(crowds)) C.group.visible = v; for (const ch of Object.values(CH)) ch.g.visible = !v; };
+  show(false);
+  let cam = panel(0, 0, [0, 1.9, -27], [0, 1.0, 0], 'THE GOLDEN TICKET - cast (front)');
+  ids.forEach((id, i) => { const [x, y] = proj(cam, new THREE.Vector3(-xs[i], 0.02, 0), 0, 0); const c = GT_CAST[id];
+    label(id, x - 26, y + 2, c.cap, 21); label(c.av.replace('av_crowd_', 'crowd_'), x - 40, y + 26, '#222', 14); });
+  panel(1, 0, [13, 5, 19], [0, 0.9, 0], '3/4 back (props: bag, blanket, caps, stethoscope)');
+  show(true);
+  cam = panel(0, 1, [0, 2.4, CZ - 13], [0, 0.9, CZ], 'crowds: POOR side (faded, never blue, kids)  |  RICH side (old, cream/pastel/gold, joggers)');
+  show(false);
+  const ALT = { dan: 'terror', mia: 'cry', mom: 'worried', doctor: 'evil', pale: 'blank', richmom: 'evil', nurse: 'happy', guard1: 'c_angry_open', guard2: 'c_angry' };
+  await Promise.all(ids.map(id => CH[id].setFace(ALT[id])));
+  cam = panel(1, 1, [0, 2.3, -17.5], [0, 1.75, 0], 'close: dan terror, mia cry, mom worried, doctor evil, pale blank, richmom evil, guards angry', 30);
+  window.READY = true;
+}
+</script></body></html>
