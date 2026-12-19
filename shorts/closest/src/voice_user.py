@@ -10,6 +10,8 @@ TR = [(s, e, w.strip()) for seg in json.load(open(f'{D}/tr.json')) for (s, e, w)
 CUTS = json.load(open(f'{D}/cuts.json'))
 old = json.load(open('build/timing.json'))
 LINE_GAP, LEAD = 0.18, 0.15
+PAUSE = {int(k): v for k, v in json.load(open('pauses.json')).items() if k.isdigit()}
+IN_MAX = 0.45  # longest pause kept inside a line (the speaker's own pause, trimmed to this)
 TEMPO = 1.05  # slight speed-up, pitch kept (atempo)
 # speech/silence from the signal: 10 ms RMS frames, silent = 30 dB under the loud speech level
 HOP = int(0.01 * SR); env = np.sqrt(np.convolve(src ** 2, np.ones(HOP) / HOP, 'same')[::HOP] + 1e-12)
@@ -45,7 +47,7 @@ for i in range(len(old['timing'])):
                     words.append({'w': w, 's': round(t + s - a0, 3), 'e': round(t + e - a0, 3)})
             t += len(seg) / SR
             if k < len(rngs) - 1:
-                g = min(0.17, max(0.1, rngs[k + 1][0] - b - 0.15)); out.append(np.zeros(int(g * SR))); t += g
+                g = min(IN_MAX, max(0.1, rngs[k + 1][0] - b - 0.08)); out.append(np.zeros(int(g * SR))); t += g
         src_kind = 'user'
     else:  # placeholder: previous edge-tts line
         x, s2 = sf.read(f'build/lines/p{i:02d}.wav'); assert s2 == SR
@@ -53,7 +55,7 @@ for i in range(len(old['timing'])):
         words = [{'w': w['w'], 's': round(t + w['s'] - o['start'], 3), 'e': round(t + w['e'] - o['start'], 3)} for w in o['words']]
         t += len(x) / SR; src_kind = 'placeholder'
     timing.append({'i': i, 'start': round(start, 3), 'end': round(t, 3), 'words': words, 'src': src_kind})
-    out.append(np.zeros(int(LINE_GAP * SR))); t += LINE_GAP
+    g = PAUSE.get(i, LINE_GAP); out.append(np.zeros(int(g * SR))); t += g
 y = np.concatenate(out).astype(np.float32)
 sf.write(f'{D}/raw.wav', y, SR)
 subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{D}/raw.wav', '-af', f'atempo={TEMPO},highpass=f=70,acompressor=threshold=-20dB:ratio=3:attack=5:release=80,loudnorm=I=-15:TP=-1.5', '-ar', str(SR), '-ac', '1', f'{D}/voice.wav'], check=True)

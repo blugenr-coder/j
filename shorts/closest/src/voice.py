@@ -7,6 +7,7 @@ TEMPO = 0.95    # pulls speed back a bit -> net speed x1.14
 K = 1 / (RATE * TEMPO)  # how source seconds map to output seconds
 GAP = 0.18      # silence between lines (s)
 LEAD = 0.15     # silence before the first line
+PAUSE = {int(k): v for k, v in json.load(open('pauses.json')).items() if k.isdigit()}
 files = sorted(glob.glob('build/lines/[0-9][0-9].mp3')) or sorted(glob.glob('build/lines/[0-9][0-9].wav'))
 def dur(p):
     return float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p]))
@@ -27,11 +28,13 @@ for i, f in enumerate(files):
     entry = {'i': i, 'start': round(t,3), 'end': round(t+d,3)}
     if words:
         entry['words'] = [{'w': w, 's': round(t + (s - a) * K, 3), 'e': round(t + (s + du - a) * K, 3)} for w, s, du in words]
-    timing.append(entry); parts.append(o); t += d + GAP
+    g = PAUSE.get(i, GAP); gp = f'build/lines/gap_{int(g*1000)}.wav'
+    if not os.path.exists(gp): subprocess.run(['ffmpeg','-y','-v','error','-f','lavfi','-i','anullsrc=r=44100:cl=mono','-t',str(g),gp],check=True)
+    timing.append(entry); parts.append((o, gp)); t += d + g
 lst = 'build/lines/list.txt'
 with open(lst,'w') as fh:
     fh.write("file 'lead.wav'\n")
-    for p in parts: fh.write(f"file '{p.split('/')[-1]}'\nfile 'gap.wav'\n")
+    for p, gp in parts: fh.write(f"file '{p.split('/')[-1]}'\nfile '{gp.split('/')[-1]}'\n")
 subprocess.run(['ffmpeg','-y','-v','error','-f','lavfi','-i','anullsrc=r=44100:cl=mono','-t',str(LEAD),'build/lines/lead.wav'],check=True)
 subprocess.run(['ffmpeg','-y','-v','error','-f','lavfi','-i','anullsrc=r=44100:cl=mono','-t',str(GAP),'build/lines/gap.wav'],check=True)
 subprocess.run(['ffmpeg','-y','-v','error','-f','concat','-safe','0','-i',lst,'-ar','44100','build/voice.wav'],check=True)
