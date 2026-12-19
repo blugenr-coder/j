@@ -50,9 +50,9 @@ function spr(x, f = 6, z = 0.45) {
   if (x <= 0) return 0; const w = 2 * PI * f, wd = w * Math.sqrt(1 - z * z);
   return 1 - Math.exp(-z * w * x) * (Math.cos(wd * x) + z * w / wd * Math.sin(wd * x));
 }
-function pop(dt, f = 5, z = 0.42, lead = 0.12, dip = 0.22) {
-  if (dt < -lead) return 0; if (dt < 0) return -dip * Math.sin(PI * (dt + lead) / lead); return spr(dt, f, z);
-}
+// FIX_PLAN B6: gestures are TWEENS (quadOut in over 0.2 s, held for the whole line, out over 0.2 s): no spring, no dip
+const tw = (t, t0, d) => (t <= t0 ? 0 : t >= t0 + d ? 1 : 1 - (1 - (t - t0) / d) ** 2);
+void spr;
 export const norm = w => w.toLowerCase().replace(/[^a-z0-9']/g, '');
 
 // ---------- words ----------
@@ -161,8 +161,7 @@ export function gestureRots(kind, w, busy = {}, dt = 0) {
   else if (k === 'beatL' && busy.L) k = busy.R ? 'nod' : 'beat';
   else if ((k === 'open' || k === 'shrug' || k === 'up') && (busy.R || busy.L)) k = 'nod';
   const out = GEST[k].map(([j, x, y, z]) => [j, x * w, y * w, z * w]);
-  if (k === 'fist') { const s = 0.3 * Math.sin(2 * PI * 3.2 * Math.max(0, dt)) * Math.exp(-2 * Math.max(0, dt)) * w; out.push(['ArmR', -s, 0, 0], ['Head', -0.6 * s, 0, 0]); }
-  return out;
+  void dt; return out; // (the old fist shake is gone: one held pose per line)
 }
 
 // ---------- the whole thing, per character per frame ----------
@@ -185,13 +184,13 @@ export function faceFrame(T, ctx, spec = {}) {
     const mode = say.mode || 'flap';
     for (let li = 0; li < spans.length; li++) {
       const sp = spans[li];
-      // one gesture per line, on its first word (or say.gAt), springing in with a small anticipation dip, held, then easing out
+      // one gesture per line, on its first word (or say.gAt): tweened in over 0.2 s, HELD for the whole line, out over 0.2 s
       const gk = Array.isArray(say.gesture) ? say.gesture[li % say.gesture.length] : say.gesture;
       if (gk !== false && gk !== null) {
         let tg = sp.s; if (say.gAt) { const a = wordAt(words, say.gAt, s0); if (a !== null && a >= sp.s - 0.05 && a <= sp.e) tg = a; }
-        const dt = T - tg, hold = say.hold ?? clamp(sp.e - tg - 0.3, 0.3, 0.5); // in ~0.15 s, held ~0.3-0.5 s, out ~0.3 s (v4: a gesture ~0.3 s)
-        if (dt > -0.15 && dt < hold + 1.0) {
-          const w = pop(dt, 5, 0.42) * (1 - spr(dt - hold, 3.2, 0.6)) * (say.gw ?? 1);
+        const dt = T - tg, hold = say.hold ?? Math.max(0.3, sp.e - tg + 0.15); // held until the line ends (v4: one held pose)
+        if (dt > -0.1 && dt < hold + 0.2) {
+          const w = tw(dt, -0.1, 0.2) * (1 - tw(dt, hold, 0.2)) * (say.gw ?? 1);
           rots.push(...gestureRots(gk || AUTO[Math.floor(hash(li + 3, seed + 5) * AUTO.length)], w, ctx.busy, dt));
         }
       }
@@ -213,7 +212,7 @@ export function faceFrame(T, ctx, spec = {}) {
         if (!open) face = closed;
         else if (openF && !(say.two && st.k % 4 === 2)) face = openF;
         else { face = closed; v = 'm'; }
-        if (say.nods) { const dp = T - ph.s; rots.push(['Head', -0.06 * Math.sin(PI * clamp(dp / 0.3)), 0, 0]); }
+        if (say.nods) { const dp = T - ph.s; rots.push(['Head', dp < 0.2 ? -0.05 : 0, 0, 0]); } // opt-in: a 1-frame dip per phrase
       }
     }
   }

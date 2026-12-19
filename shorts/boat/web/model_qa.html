@@ -1,0 +1,87 @@
+<!DOCTYPE html><html><body style="margin:0;background:#222"><canvas id="sheet"></canvas>
+<!-- Model QA turntable sheet (driven by src/model_qa.js). ?glb=assets/x.glb&qa=build/qa/x.json&av=assets/rbx/av2_daniel.glb&avs=0.407&pw=360&ph=480 -->
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const Q = new URLSearchParams(location.search);
+const PW = +(Q.get('pw') || 360), PH = +(Q.get('ph') || 480), AVS = +(Q.get('avs') || 0.407);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(PW, PH); r.setPixelRatio(1);
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+const s = new THREE.Scene(); s.background = new THREE.Color(0xb9c6d6);
+// the engine's daylight rig (web/scene.js): hemisphere fill + one shadowed key, no env map (so metal reads as it does in the video)
+const hemi = new THREE.HemisphereLight(0xffffff, 0x445544, 1); s.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.035; s.add(sun, sun.target);
+const L = new GLTFLoader();
+const model = (await L.loadAsync('../' + Q.get('glb'))).scene; s.add(model);
+// &look=1 (model_qa.js --look): what the video shows: the engine day look + PMREM environment + the runtime material normaliser
+const LOOK = !!Q.get('look'); let NORM = [];
+if (LOOK) {
+  const LKS = await import('./lib/looks.js'); const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+  const D = LKS.lookData('day'); hemi.color.set(D.hemi[0]); hemi.groundColor.set(D.hemi[1]); hemi.intensity = D.hemi[2];
+  sun.color.set(D.sun[0]); sun.intensity = D.sun[1]; r.toneMappingExposure = D.exp;
+  const pm = new THREE.PMREMGenerator(r); s.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = D.env;
+  NORM = LKS.normalizeMaterials(model, THREE, { name: Q.get('name'), log: false });
+}
+model.traverse(n => { if (n.isMesh) { n.castShadow = !n.userData.noShadow; n.receiveShadow = true; } });
+// interiors: cut the ceiling and the front wall away (as the engine's cut-away walls do), so the room can be seen
+const CUT = []; model.traverse(n => { if (/^(Ceiling|WallFront|Roof)$/.test(n.name)) CUT.push(n); }); CUT.forEach(n => n.visible = false);
+const vis = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+const mb = new THREE.Box3().setFromObject(model), msz = mb.getSize(new THREE.Vector3()), mc = mb.getCenter(new THREE.Vector3());
+// stud-grid ground (1 stud = AVS units) at the model's floor
+const g = document.createElement('canvas'); g.width = g.height = 64; const gx = g.getContext('2d'); gx.fillStyle = '#8f9599'; gx.fillRect(0, 0, 64, 64); gx.fillStyle = '#868c90'; gx.fillRect(0, 0, 32, 32); gx.fillRect(32, 32, 32, 32);
+const gt = new THREE.CanvasTexture(g); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.colorSpace = THREE.SRGBColorSpace; gt.magFilter = THREE.NearestFilter;
+const GS = Math.max(40, msz.length() * 4); gt.repeat.set(GS / (2 * AVS), GS / (2 * AVS));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(GS, GS), new THREE.MeshStandardMaterial({ map: gt, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.position.set(mc.x, mb.min.y - 0.003, mc.z); ground.receiveShadow = true; s.add(ground);
+// the yardstick: an R6 avatar beside the model (faces +Z like the model's front)
+const av = (await L.loadAsync('../' + (Q.get('av') || 'assets/rbx/av2_daniel.glb'))).scene; av.scale.setScalar(AVS); av.rotation.y = Math.PI;
+av.traverse(n => { if (n.isMesh) { n.castShadow = n.receiveShadow = true; } });
+const avb0 = new THREE.Box3().setFromObject(av), AVH = avb0.max.y - avb0.min.y;
+const big = msz.x > 3 * AVH && msz.z > 3 * AVH;
+av.position.set(mb.max.x + 0.45 * AVH, mb.min.y - avb0.min.y, mc.z); s.add(av);
+// a second avatar inside big sets, standing on whatever is under the centre (close-up panel)
+let av2 = null;
+if (big) { av2 = av.clone(); const rc = new THREE.Raycaster(new THREE.Vector3(mc.x, mb.max.y + 1, mc.z + msz.z * 0.15), new THREE.Vector3(0, -1, 0));
+  const hit = rc.intersectObject(model, true).filter(h => vis(h.object))[0]; av2.position.set(mc.x, (hit ? hit.point.y : mb.min.y) - avb0.min.y, mc.z + msz.z * 0.15); s.add(av2); }
+// issue overlay (from the geometry QA json)
+const over = new THREE.Group(); over.visible = false; s.add(over);
+if (Q.get('qa')) { try { const qa = await (await fetch('../' + Q.get('qa'))).json();
+  if (qa.flag_tris && qa.flag_tris.length) { const p = new Float32Array(qa.flag_tris.flat(2)); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    over.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff1060, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.45 }))); }
+  for (const [a, b] of qa.flag_float || []) { const bx = new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b)); over.add(new THREE.Box3Helper(bx, 0xffd000)); }
+  window.QA = qa; } catch (e) { console.log('no qa json', e.message); } }
+const all = new THREE.Box3().setFromObject(model).expandByObject(av); const ac = all.getCenter(new THREE.Vector3()), R = all.getBoundingSphere(new THREE.Sphere()).radius;
+const cam = new THREE.PerspectiveCamera(40, PW / PH, 0.05, 2000);
+const fit = (rad, aspect) => rad / Math.sin(THREE.MathUtils.degToRad(Math.min(40, 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(20)) * aspect))) / 2)) * 1.05;
+const sheet = document.getElementById('sheet'); let COLS = 3, ROWS = 2; const ctx = sheet.getContext('2d');
+function view(az, el, target, dist) {
+  const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
+  cam.position.set(target.x + dist * Math.sin(a) * Math.cos(e), target.y + dist * Math.sin(e), target.z + dist * Math.cos(a) * Math.cos(e)); cam.lookAt(target);
+  cam.near = Math.max(0.02, dist / 400); cam.far = dist * 20 + R * 4; cam.updateProjectionMatrix();
+  const sr = Math.max(R, 4); sun.position.set(target.x + sr * 1.2, target.y + sr * 2.0, target.z + sr * 0.8); sun.target.position.copy(target);
+  Object.assign(sun.shadow.camera, { left: -sr * 1.3, right: sr * 1.3, top: sr * 1.3, bottom: -sr * 1.3, near: 0.1, far: sr * 6 }); sun.shadow.camera.updateProjectionMatrix();
+}
+const panels = [];
+const D = fit(R, PW / PH);
+panels.push(['front', () => view(0, 12, ac, D)]);
+panels.push(['3/4 right', () => view(45, 18, ac, D)]);
+panels.push(['side', () => view(90, 10, ac, D)]);
+panels.push(['back', () => view(180, 15, ac, D)]);
+// close-up: props -> tight on the model with the avatar's head height in frame; sets -> a person-height shot on the inner avatar
+if (big) { const t = av2.position.clone().add(new THREE.Vector3(0, AVH * 0.6, 0)); panels.push(['close-up (avatar in set)', () => view(35, 10, t, AVH * 2.4)]); }
+else { const cb = new THREE.Box3().setFromObject(model).expandByObject(av); const cs = cb.getBoundingSphere(new THREE.Sphere());
+  const t = mc.clone(); panels.push(['close-up', () => view(30, 8, t, Math.max(fit(msz.length() * 0.5, PW / PH) * 0.8, 0.5))]); }
+panels.push(['issues: red = z-fight, yellow = floating', () => { view(135, 35, ac, D); over.visible = true; }]);
+// single diagnostic view: &view=az,el,tx,ty,tz,dist (model space) replaces the sheet (model_qa.js --view ...)
+if (Q.get('view')) { const [az, el, tx, ty, tz, d] = Q.get('view').split(',').map(Number); panels.length = 0; panels.push([`view ${Q.get('view')}`, () => view(az, el, new THREE.Vector3(tx, ty, tz), d)]);
+  if (Q.get('overlay')) panels.push(['overlay', () => { view(az, el, new THREE.Vector3(tx, ty, tz), d); over.visible = true; }]); }
+COLS = Math.min(3, panels.length); ROWS = Math.ceil(panels.length / COLS); sheet.width = PW * COLS; sheet.height = PH * ROWS + 34;
+for (let k = 0; k < panels.length; k++) {
+  over.visible = false; panels[k][1](); r.render(s, cam);
+  const x = (k % COLS) * PW, y = 34 + Math.floor(k / COLS) * PH; ctx.drawImage(r.domElement, x, y);
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x, y, PW, 22); ctx.fillStyle = '#fff'; ctx.font = '14px sans-serif'; ctx.fillText(panels[k][0], x + 6, y + 16);
+}
+const v = window.QA ? window.QA.verdict : '?';
+ctx.fillStyle = v === 'FAIL' ? '#a01818' : v === 'PASS' ? '#187a2a' : '#444'; ctx.fillRect(0, 0, sheet.width, 34); ctx.fillStyle = '#fff'; ctx.font = 'bold 18px sans-serif';
+ctx.fillText(`${v}  ${CUT.length ? '[cut: ' + CUT.map(n => n.name).join(' ') + ']  ' : ''}${Q.get('name') || Q.get('glb').split('/').pop()}   ${msz.x.toFixed(2)} x ${msz.y.toFixed(2)} x ${msz.z.toFixed(2)} u = ${(msz.y / AVH).toFixed(2)} avatar-heights tall (H=${AVH.toFixed(2)}), grid = 1 stud${LOOK ? '  [look: day + env + normaliser' + (NORM.length ? ', ' + NORM.length + ' fixes' : '') + ']' : ''}`, 8, 23);
+window.SHEET = sheet.toDataURL('image/jpeg', 0.9).split(',')[1]; window.READY = true;
+</script></body></html>

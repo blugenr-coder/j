@@ -474,3 +474,142 @@ review-render rounds (about 1 h each).
 - **The camera must never enter geometry**: check every shot's first/last frame and crane paths (no solid-colour frames, no slab covering the frame).
 - **No 1-frame glitch shots**: minimum shot 0.3 s unless an intentional staccato count.
 - **Hands must touch what they hold / whom they hug**; no limbs through bodies.
+
+## 12. STYLE RULES for video builders (added after the golden_ticket review; see `FIX_PLAN.md`, `MODEL_DIAG.md`, `ANIM_DIAG.md`, `CAMERA_DIAG.md`)
+
+> **MANDATORY for every builder (cast, sets, props, acts, polish, QA):** also read and follow `docs/LOOK_CHARS.md` (§13, character/face look) and `docs/LOOK_WORLD.md` (§14, world/material/light look) as soon as they exist. The user's verdict on the last video: "animation not similar at all to the inspirations; do it like them: character appearances, faces, camera, models, everything".
+> **Cast agent TODO (from the look study):** register every new face PNG in `web/lib/faces.js` `FACE_FILES` (all names in `faces/` incl. `dn_*` = Daniel with glasses, `c_joy`, `c_stern`, `c_furious`, `c_bored`, `c_closed`, `c_dazed`, `c_squeeze*`, `c_terror_cry`), point Daniel at the `dn_*` faces, fix hair that hides eyes (Mia `av2_sophie` and the crowd avatars listed in LOOK_CHARS.md §5.2), and follow `docs/look_compare.jpg` remaining gaps.
+The user's verdict on golden_ticket_final.mp4: "the models were worse and glitchy, some were wrong; the animation is still
+weird; the camera seems weird". The numbers already matched the refs, so these rules are about **feel**. They override any
+earlier section that disagrees (for example "MED or closer" in §11 becomes "MS or knees-up, face 3/4 to front").
+A shot or model that breaks a MUST rule does not go into the render.
+
+### 12.1 Camera and framing (MUST)
+1. **Lens 70° vertical by default** (range 60-75). 50-55 only for the key emotional MCU or an insert, ≤ 1 in 8 shots. Never
+   zoom inside a shot (`zm 0`, no `fov1`): a push is a dolly.
+2. **Shot size:** the hero is knees-up or full body; the head is 8-11% of the frame height (median about 9-10%). An ECU (head > 20%)
+   only for the threat or the hero prop, ≤ 6% of shots. Default sub-shot: `{L: chest point, a, e: 4..10, r: 3.5..6, push: 0.06..0.10}`.
+3. **Head at 0.34-0.40 of the frame from the top** (`head: 0.37`, the default). Never in the caption band (0.62-0.72), never cut
+   by the frame edge, never with the top of the hair or the glasses cropped.
+4. **One idea per shot.** Creep (push 0.05-0.10, linear, ≈ 45-55% of shots), narrative push (0.10-0.16), big dolly or pull on
+   beats only (6-8 per video), an `arc` (pan 6-12° + roll 4-12° + push 0.05-0.11 on one linear curve, ≤ 20%, sign alternating,
+   MS or wider), follow/lead/truck at the walker's speed, overheads ≤ 8% at ≤ 10 °/s with readable figures (head ≥ 4% H).
+   **No roll outside an arc.** Combined axes outside arc/follow ≤ 15%.
+5. **Linear moves, already moving on frame 1, still moving at the cut.** No ease-in/ease-out pairs; one `fly` (Sine InOut) per video
+   at most; shake on 1-3 peril shots only.
+6. **Camera height:** chest to just above head height of the subject (e +3..+12° on a MS). Low angles (e < -5°) only for the threat
+   or a `scale` shot.
+7. **Where the camera may stand:** where a Roblox player's free-cam could be. Never under furniture or vehicles, inside props,
+   blankets, trucks or crowds, and never within 1.2 u of any character part.
+8. **Nothing between the lens and the speaker's or reactor's face**, except the threat or a deliberate crowd immersion
+   (`fg:'threat'|'crowd'`). A foreground object may pass at the frame edge only. No random adult arm across a hero's face.
+9. **Stage the verb:** in a shot with a body verb (walk, run, kneel, fall, hug, push, jump) the doer is unobstructed, whole
+   body in frame, ≥ 25% of the frame height, 3/4 and 10-25° high, the verb in the middle of the frame. A gesture shot: MS, ≥ 15%.
+10. **The wider lens shows more set.** Every set must extend past what a 70° lens sees from each camera position, with a backdrop,
+    sky or wall behind: no black void and no visible set edge (the `lint_cam.js` void check fails > 3%).
+11. **Inserts** frame the whole prop with an 8-12% margin; text never runs past the frame.
+12. Run `node src/lint_cam.js` (shot size, head y, occluders, through-geometry, void, combinations) on every act. It must be green.
+
+### 12.2 Animation (MUST)
+1. **Roblox speeds.** Walk 4.6 u/s (11 studs/s), jog 6.5, run 9.0 (`MV.ROBLOX_SPEED`). One walk cycle ≤ 0.95 s (12-13 frames at
+   15 fps), one run cycle ≤ 0.55 s. If a shot needs a short travel, **cut the path short or start the walk off frame. Never slow the
+   speed.** Feet may skate; nobody minds.
+2. **The run is the R6 walk clip played fast** with arms pumping at chest height and a small lean, not big floating bounds.
+3. **Heads move with the torso.** The head yaw is at most ±0.45 rad from the torso. To look further, the whole body turns
+   (0.25-0.4 s linear; 180° = 0.4 s). Never look behind the torso plane. No idle glances unless the shot asks (`glance`).
+4. **Pose to pose: snap, then hold dead still.** A transition takes 2-9 frames at 30 fps (0.07-0.3 s), linear or Quad/Sine Out,
+   with no overshoot, no anticipation dip and no springy settle. Then the pose holds exactly until the next key or the cut.
+   Clip cross-fades take 0.1 s.
+5. **One acting layer at a time.** Talking = mouth flaps at 4-5 Hz (or face cycling at 3-4 Hz) with ONE held arm pose per line.
+   No per-word nods and no gesture every few words. Breathing is half amplitude, and off in MCU. Blinks are fine.
+6. **When a character stops, the legs come together** (idle). Nobody glides with a frozen stride. Root motion always plays a walk
+   or idle on the legs.
+7. **Props are welded to the hand** at the `Grip` on every frame. A prop never floats beside a hand. Head props sit on head
+   attachments (stethoscope ear span ≥ 0.55 u, never through the face).
+8. **Contact touches; it does not pass through.** Hugs: arms straight forward at shoulder height, a 0.25 s approach, then a
+   ~1.1 s dead hold, shot 3/4 from high. Push: 0.13 s contact, then a 0.27 s linear flight with T arms, then a hard cut. No
+   forearm through a head, no hand inside a chest. A kneel must actually kneel.
+9. **Rest poses read in silhouette.** Sitting or slumped: arms down and in the lap, never held out. Walking: arms hang flush.
+10. **Faces swap in 1 frame on the beat word**, and every character in frame has the right emotion (listeners included).
+11. Crowd cheers pump with a 0.5 s period. Crowd walks use the Roblox speeds.
+12. Run `node src/lint_anim.js` on every act (cadence, head-torso yaw, overshoot, sliding, prop distance, interpenetration). It must
+    be green. Then check the action moments by eye on 15 fps strips at 540x960 against `anim_diag/ref`.
+
+### 12.3 Models and look (MUST)
+1. **Build with `src/models/kit_v3.py` only.** Roblox parts: blocks, wedges, cylinders (≥ 24 segments), tubes (≥ 16 sides, capped)
+   and spheres, flat-shaded with sharp edges; bevel 0 or 1-2 flat segments. No blobs, icospheres, noise displacement or Bezier
+   "organic" sweeps. Many small rectangular parts in the right places (balusters, railings, trims), like a Studio build.
+2. **SmoothPlastic:** opaque, rough 0.3-0.6, **metal 0 always**. Gold = `#FFC93C`, silver = `#C8CDD3`. A small saturated palette
+   per set. Glass is opaque dark tint (`#2E3A48`, rough 0.1). No alpha blending except one `Card*` (depthWrite on, no inner faces).
+3. **Big surfaces get crisp Roblox materials** from the kit library (WoodPlanks, Brick, Cobblestone, Concrete, Asphalt, Slate,
+   DiamondPlate, Fabric, Grass, Sand) at ≥ 64 px/stud, box-UV at stud multiples. Props stay flat colour. **No procedural grunge,
+   no patchwork, no blotchy rust.**
+4. **Never flush-coplanar.** Decals and inlays +2 mm proud, abutting parts overlap ≥ 2 mm, ground-resting parts lifted 1 mm.
+   Backface culling on; double-sided only for `Card*`/`Leaf*`/`Cloth*`. Cloth and clothesline garments are thin boxes, not planes.
+5. **Every part attaches to something** (no floating parts unless named `Float*`). Beams and glows go in `Beam*`/`Glow*` nodes
+   (no shadow, not counted in size).
+6. **Size against the R6:** H = 2.28 u with hair, head ≈ 0.5 u wide, 1 stud = 0.407 u. Hand props have a `Grip` empty. Put every
+   new model in the EXPECT table.
+7. **The right object, at a glance.** Use the standard silhouette (a limo is a long box car, a stethoscope is a black Y-tube with
+   a silver disc, a padlock is a chunky box with a shackle). The model must read as the thing in under 1 s from all 4 angles at
+   270x480 on its QA sheet. If it does not, it is rebuilt or cut from the shot.
+8. **Signs and letters:** the text fits inside its frame with a margin, and is spelled right (read it on the sheet).
+9. **Placement:** nothing intersects heads or bodies (trees, beds, rails). Bed rails and IV poles stay outside the blanket; actors
+   stay out of furniture footprints.
+10. **Gate:** `node src/model_qa.js --gate --look assets/<name>.glb` must print PASS, and a person (or agent) must look at the
+    sheet before the model is used. Polycount < 250k per set, < 20k per hand prop.
+11. **Lighting is one Future-style preset per location** and is not animated within a scene: low sun (15-35°), soft crisp shadows,
+    hemisphere fill 0.35-0.5, a low environment sheen, haze from the sky colour, saturated grade. Night = navy ambient with warm lamp
+    pools. Beams and emissive parts never cast shadows.
+
+---
+
+## 14. World look rules (added after the world-look study of the 5 inspirations; detail, numbers and pictures in `LOOK_WORLD.md` and `docs/look_world/`)
+
+Measured on every 0.5 s frame of v1-v4, the 115 stills of #5 and golden_ticket (GT). [M] measured, [O] observed, [I] inferred.
+
+**What the study found [M]:** GT blacks are grey (darkest 1%: GT day 17-24, references 0-4). GT has few vivid pixels (S > 0.5 and
+V > 120: GT 3-9%, references 14-34% in day, gold and interior scenes) at the same mean saturation, so the palette is the problem,
+not the grade. GT day edge energy is half the references' (4.2-4.4 vs 8-9). GT poor-side day median luma is 56 (reference days
+105-152); GT rich side has 21% of pixels above 215 (references 2-10%). GT night is 85% one blue with a grey-blue sky (70,78,97);
+v2's night is navy (6,14,26) with 22% yellow from windows and lamps.
+
+1. **True black.** Darkest 1% of the frame <= 6 in clear scenes, <= 12 in fog. `lift` = `[0,0,0]` in every look.
+2. **Two hue families per scene** (one warm, one cool), each >= 15% of the hue weight.
+3. **Vivid accents come from part colours**: 10-30% by day and indoors, 1-8% at night. Roofs, hulls, bunting, doors, clothes.
+4. **Day median luma 105-150.** A day set with p50 under 95 gets lighter base colours, not more exposure.
+5. **Whites reach 215-240 on <= 10% of the frame.** The sky is never white.
+6. **Big surfaces: one crisp kit material at stud scale. Everything else flat colour.** No studs, grunge, stains, puddles, noise.
+7. **Sky is flat and graphic:** a plain colour or 2-stop gradient, blocky clouds or none, flat cut-out hills, a hard white moon
+   disc, hard star dots. No airbrushed clouds, no bokeh.
+8. **No lens vignette by day** (reference corners / centre 0.93-1.08). Night darkness comes from light falloff; `vig.a` <= 0.15.
+9. **No whole-frame wash:** soft-light `tone` <= 0.06 alpha; never tint the frame for an alarm or a mood. Use a visible lamp.
+10. **Bloom only on emitters** (lamp glass, torch, moon, a glowing doorway). White clothes and sky do not glow.
+11. **Fog only when the story has fog**, one flat colour equal to the sky, starting close. Clear scenes are sharp to the back row.
+12. **Crisp dark sun shadows**, sun 35-55 degrees up by day, low only at sunset; strong ambient so shaded parts keep their colour.
+13. **Sets are small and closed:** one ground material, 3-8 big props in frame, a back row of house fronts or flat hills.
+    Doors 1.3-1.5 character heights, toy houses 2 (wall) / 3 (ridge), lamp posts 2-2.5, hand props oversized 1.5-2x. [O]
+14. **Effects are parts:** a beam is a hard translucent cone plus a ground ellipse; a lamp is a yellow emissive box; a creature
+    is a dark smooth shape with one bright feature (cream claws or teeth, white eyes), shown at low contrast first.
+15. **Water is not in any reference [I]:** use one flat plane in one colour (grey day `#2E4A5C`, night `#0A1522`), a few thin
+    white box strips as foam, no wave mesh, no reflections.
+16. **Acceptance:** each scene's frames land inside its target row in `LOOK_WORLD.md` section 5.3; suggested (not yet rendered)
+    `looks.js` values per scene are in section 5.4.
+
+## 13. Character look rules (added after the character and face review; detail and pictures in `LOOK_CHARS.md`, `look_chars/`)
+
+1. **Bodies**: plain R6 blocks and the classic round head for everyone. Clothes are flat drawn textures, 2 colours and at
+   most one pattern. No layered 3D pieces wider than the arm.
+2. **Hero**: the most saturated, highest-contrast figure in every frame, in one colour nobody else wears (Daniel: blue hoodie,
+   black trousers, round wire glasses from the `dn_*` faces). He never changes clothes.
+3. **Eyes always visible**: hair sits above the eye line like a cap. An avatar whose hair covers the eyes is not cast
+   (`look_chars/heads_all_avatars.jpg`).
+4. **One face style**: black marker on skin. Solid oval eyes 0.09 W x 0.16 H at 0.39 down the head, one-stroke mouth at 0.70
+   down, stroke 0.04 W. Only red (open mouth), white (scared eyes, scream) and cyan (tears) are added. No teeth, no googly
+   eyes, no gradients. Use `faces/*.png` as redrawn by `src/faces/gen_faces_ref.py`; never `*_old.png`.
+5. **Expression = a whole-face swap in one frame on the word**, 3 to 6 faces per character per video (table in
+   `LOOK_CHARS.md` 4.1). Fear is white eyes plus the tall white mouth. Crying is fat cyan streaks.
+6. **Age = uniform scale**: adults 1.0, hero 0.80, little kid 0.70.
+7. **Skin**: light cream `#f1dcc0` for the family, flat. A few tan and brown extras.
+8. **Crowd**: at least 70% tan, brown, olive, grey or navy; natural hair colours; never the hero's colour.
+9. **Villains are creatures or things, not grinning people.** A bad adult is stern (`c_stern`), angry or smug.

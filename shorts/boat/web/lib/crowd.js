@@ -17,6 +17,10 @@ const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
 const wrapA = a => { a = (a + PI) % TAU; if (a < 0) a += TAU; return a - PI; };
 const spr = (x, f = 6, z = 0.45) => x <= 0 ? 0 : 1 - Math.exp(-z * f * x) * Math.cos(f * Math.sqrt(1 - z * z) * x) - z / Math.sqrt(1 - z * z) * Math.exp(-z * f * x) * Math.sin(f * Math.sqrt(1 - z * z) * x);
 const JK = ['Torso', 'Head', 'ArmL', 'ArmR', 'LegL', 'LegR'];
+// FIX_PLAN B1/B10: Roblox speeds (scene units / s; = moves.js ROBLOX_SPEED) and cadence (the R6 walk clip at WalkSpeed / 14.5,
+// the feet skate when slower); the cheer pumps with a 0.5 s period; every change is a tween (no springs), heads stay with torsos
+const RSPD = { walk: 4.6, run: 8.0, flee: 9.0 }, RATE_DIV = 14.5;
+const tw = (t, t0, d, q = true) => t <= t0 ? 0 : t >= t0 + d ? 1 : (q ? 1 - (1 - (t - t0) / d) ** 2 : (t - t0) / d);
 const PARTS = { Torso: 1, Left_Arm: 2, Right_Arm: 3, Left_Leg: 4, Right_Leg: 5 }; // three's GLTFLoader turns the spaces in node names into _
 
 // ---------------------------------------------------------------- roles / outfits
@@ -216,7 +220,7 @@ const DT = 1 / 60;
 // timeline: [[t0, state, opts], ...] sorted, shot-local seconds. Options common to every state:
 //   react: max per-person delay (s, default 0.35)   from: [x, z] the state spreads outward from here at `wave` units/s (default 10)
 //   face: a face name or a list (one per person)   at: [x, z] or [x, y, z] (look / turn target)
-// walk/run: dir (heading, rad; 0 = +Z) or to: [x, z]; speed; wrap: length (the stream loops, centred on the layout)
+// walk/run: dir (heading, rad; 0 = +Z) or to: [x, z]; speed (default 4.6 walk / 8 run); wrap: length (the stream loops)
 // flee: from (point to run away from), speed   part: a, b ([x, z] ends of the path), width (half width)
 // empty: exits: [[x, z], ...] or dir; run: bool; gone: distance to exit at which a person is removed
 export const STATE_FACE = { stand: 'normal', walk: 'normal', run: 'normal', flee: 'scared', freeze: 'shock', cheer: 'grin', kneel: 'normal', bow: 'normal', look: 'worried', part: 'worried', empty: 'worried' };
@@ -248,12 +252,12 @@ function simulate(C, t, TL) {
       const tgt = { loco: 0, run: 0, freeze: 0, cheer: 0, kneel: 0, bow: 0, look: 0 };
       if (st === 'walk' || st === 'run') {
         let a = O.dir ?? h; if (O.to) { const q = V2(O.to); a = Math.atan2(q.x - x, q.z - z); }
-        const sp = (O.speed ?? (st === 'run' ? 3.6 : 1.35)) * p.spd; tvx = Math.sin(a) * sp; tvz = Math.cos(a) * sp; th = a;
-      } else if (st === 'flee') { const sp = (O.speed ?? 4.2) * (0.9 + 0.2 * p.spd); tvx = fdx * sp; tvz = fdz * sp; th = Math.atan2(fdx, fdz); kv = 4; kh = 10; }
+        const sp = (O.speed ?? (st === 'run' ? RSPD.run : RSPD.walk)) * p.spd; tvx = Math.sin(a) * sp; tvz = Math.cos(a) * sp; th = a;
+      } else if (st === 'flee') { const sp = (O.speed ?? RSPD.flee) * (0.9 + 0.2 * p.spd); tvx = fdx * sp; tvz = fdz * sp; th = Math.atan2(fdx, fdz); kv = 8; kh = 12; }
       else if (st === 'part') { const dx = ptx - x, dz = ptz - z, l = Math.hypot(dx, dz), sp = Math.min(2.4, l * 4); if (l > 0.02) { tvx = dx / l * sp; tvz = dz / l * sp; }
         const a = V2(O.a), b = V2(O.b), ex = b.x - a.x, ez = b.z - a.z, L = Math.hypot(ex, ez) || 1, d = (x - a.x) * -ez / L + (z - a.z) * ex / L;
         th = Math.atan2(ez / L * Math.sign(d || 1), -ex / L * Math.sign(d || 1)); } // face the path
-      else if (st === 'empty') { const dx = exit.x - x, dz = exit.z - z, l = Math.hypot(dx, dz), sp = (O.speed ?? (O.run ? 3.8 : 1.6)) * p.spd;
+      else if (st === 'empty') { const dx = exit.x - x, dz = exit.z - z, l = Math.hypot(dx, dz), sp = (O.speed ?? (O.run ? RSPD.run : RSPD.walk)) * p.spd;
         if (l < (O.gone ?? 0.8)) gone = true; if (l > 0.01) { tvx = dx / l * sp; tvz = dz / l * sp; th = Math.atan2(dx, dz); } }
       else if (st === 'freeze') { kv = 22; }
       if (O.at && st !== 'walk' && st !== 'run' && st !== 'flee' && st !== 'empty' && st !== 'part') { const q = V2(O.at); th = Math.atan2(q.x - x, q.z - z) + (hash(p.hs, 51) - 0.5) * 0.3; kh = st === 'look' ? 3.2 : st === 'freeze' ? 0 : 5; }
@@ -266,14 +270,16 @@ function simulate(C, t, TL) {
         const s1 = ((s0 + Lw / 2) % Lw + Lw) % Lw - Lw / 2; if (s1 !== s0) { x += (s1 - s0) * ux; z += (s1 - s0) * uz; } }
       const fwd = vx * Math.sin(h) + vz * Math.cos(h), spd = Math.hypot(vx, vz); dist += (Math.abs(fwd) > 0.3 * spd ? fwd : spd) * DT;
       // pose weights
-      tgt.loco = clamp(spd / 0.5); tgt.run = clamp((spd - 2.2) / 1.0);
+      tgt.loco = clamp(spd / 0.5); tgt.run = (st === 'run' || st === 'flee' || (st === 'empty' && O.run)) ? 1 : clamp((spd - 6) / 1.5);
+      const vN = st === 'run' || st === 'flee' || (st === 'empty' && O.run) ? RSPD.run : RSPD.walk, vA = (O.speed ?? vN) * p.spd;
+      // Roblox cadence: never slower than the gait's Roblox rate once moving (the feet skate when slower), ramped in below 0.5 u/s
+      cyc = (cyc ?? 0) + Math.max(spd * Math.max(1, vN / Math.max(vA, 0.3)), vN * p.sc / 0.407 * clamp(spd / 0.5)) * DT;
       if (st === 'freeze') { tgt.freeze = 1; tgt.loco = frozeCyc !== null && W.loco > 0.3 ? 0.9 : 0; }
       if (st === 'cheer') tgt.cheer = 1; if (st === 'kneel') tgt.kneel = 1; if (st === 'bow') tgt.bow = 1; if (st === 'look') tgt.look = 1;
       const aw = 1 - Math.exp(-DT * (st === 'freeze' ? 30 : 7));
       for (const q in W) W[q] += (tgt[q] - W[q]) * aw;
-      if (st !== 'freeze') cyc = null;
     }
-    p.s = { x, z, h, spd: Math.hypot(vx, vz), dist, W, st: k >= 0 ? segs[k].st : 'stand', o: k >= 0 ? segs[k].o : {}, k, ts: t - enterT, gone, frozeCyc };
+    p.s = { x, z, h, spd: Math.hypot(vx, vz), dist, cdist: cyc, W, st: k >= 0 ? segs[k].st : 'stand', o: k >= 0 ? segs[k].o : {}, k, ts: t - enterT, gone, frozeCyc };
   }
 }
 
@@ -283,30 +289,29 @@ function posePerson(C, p, t, H) {
   for (const k of JK) { B[k].q.identity(); B[k].p.set(0, 0, 0); }
   let lift = 0;
   // base: idle, then locomotion on top (stride locked to the ground covered)
-  clip(B, 'idle', tt * 0.6);
-  const br = Math.sin(tt * 2.1), sh = Math.sin(tt * 0.55 + p.ph * 4);
-  rot(B, 'Torso', 0.018 * br, 0, 0.025 * sh); rot(B, 'ArmL', 0.05 * Math.sin(tt * 0.9), 0, -0.05); rot(B, 'ArmR', 0.05 * Math.sin(tt * 0.9 + 1.7), 0, 0.05);
+  clip(B, 'idle', t + p.ph * 7); // the R6 idle (nearly a statue); still stances below, no sway layers
   if (p.style === 1) { rot(B, 'ArmL', 0.42, 0, 0.12); rot(B, 'ArmR', 0.42, 0, -0.12); }
   if (p.style === 2) { rot(B, 'Torso', 0.05, 0.12); rot(B, 'Head', 0, 0, 0.14); }
   if (p.style === 5) { rot(B, 'Torso', -0.06); rot(B, 'Head', -0.1); }
   const wc = CLIPS.walk, rc = CLIPS.run;
   if (W.loco > 0.01 && wc) {
     const frozen = S.st === 'freeze' && S.frozeCyc !== null;
-    const cw = S.dist / ((wc.stride || 4) * p.sc) + p.ph, cr = S.dist / ((rc ? rc.stride : 6) * 0.85 * p.sc) + p.ph;
+    const cw = (S.cdist ?? S.dist) / (RATE_DIV * wc.len * p.sc) + p.ph; // cycles at the Roblox cadence
     clip(B, 'walk', cw * wc.len, W.loco * (1 - W.run), 1);
-    if (rc && W.run > 0.01) clip(B, 'run', cr * rc.len, W.loco * W.run, 0.9);
-    rot(B, 'Head', 0, 0.06 * Math.sin(cw * TAU), 0);
-    lift += Math.abs(Math.cos((W.run > 0.5 ? cr : cw) * TAU)) * (W.run > 0.5 ? 0.05 : 0.025) * W.loco;
-    void frozen;
+    if (W.run > 0.01) { // the run is the walk clip played fast (ref v3 91.5 s): arms pumping at chest height, a small lean
+      clip(B, 'walk', cw * wc.len, W.loco * W.run, 0.8, ['LegL', 'LegR', 'Torso', 'Head']); clip(B, 'walk', cw * wc.len, W.loco * W.run, 1.0, ['ArmL', 'ArmR']);
+      rot(B, 'ArmL', 0.15 * W.run * W.loco); rot(B, 'ArmR', 0.15 * W.run * W.loco); rot(B, 'Torso', -0.15 * W.run * W.loco);
+      lift += Math.abs(Math.cos(cw * TAU)) * 0.04 * W.loco * W.run; }
+    void frozen; void rc;
   }
-  // freeze: caught mid-step (the stride is held), a jolt: arms jerk out, torso pulls back, head up (a spring, with overshoot)
-  if (W.freeze > 0.01) { const f = S.st === 'freeze' ? Math.min(1.15, spr(S.ts, 11, 0.35)) : W.freeze, j = Math.sin(t * 41 + p.ph * 9) * 0.012 * f;
-    aim(B, 'ArmL', 0.55, 0, -0.7, f * 0.9); aim(B, 'ArmR', 0.55, 0, 0.7, f * 0.9); rot(B, 'Torso', 0.16 * f + j); rot(B, 'Head', 0.14 * f); }
-  // cheer: four kinds, per person: the R6 jump-for-joy emote; both arms up in a Y; alternating fist pumps up-forward;
-  // both fists punched up together. Arms pump at 2.2-2.9 Hz with a hop on every pump (v2 #117-118, v3 22.5 s)
-  if (W.cheer > 0.01) { const c = W.cheer, ts = S.ts + p.ph * 2, v = p.hs % 4;
-    if (v === 0 && CLIPS.cheer) { const cy = 0.95 + 0.3 * p.ph; clip(B, 'cheer', ts % cy, c); lift += Math.max(0, Math.sin(ts / cy * TAU)) * 0.12 * c; }
-    else { const f = 2.2 + 0.7 * p.ph, u = Math.sin(ts * f * TAU), pump = 0.5 + 0.5 * u;
+  // freeze: caught mid-step (the stride is held), a jolt: arms out, torso back, head up (a 3-frame tween, then held still)
+  if (W.freeze > 0.01) { const f = S.st === 'freeze' ? tw(S.ts, 0, 0.1) : W.freeze;
+    aim(B, 'ArmL', 0.55, 0, -0.7, f * 0.9); aim(B, 'ArmR', 0.55, 0, 0.7, f * 0.9); rot(B, 'Torso', 0.16 * f); rot(B, 'Head', 0.14 * f); }
+  // cheer: four kinds, per person: the up-pump of the R6 cheer clip; both arms up in a Y; alternating fist pumps up-forward;
+  // both fists punched up together. All pump with a 0.5 s period, the phase loosely shared (+-0.1 s) (ref v2 131.2-134 s)
+  if (W.cheer > 0.01) { const c = W.cheer, ts = S.ts + (p.ph - 0.5) * 0.2, v = p.hs % 4;
+    if (v === 0 && CLIPS.cheer) { const u = ((ts / 0.5) % 1 + 1) % 1, tri = 1 - Math.abs(2 * u - 1); clip(B, 'cheer', 0.5 + 0.16 * tri, c); lift += tri * 0.1 * c; }
+    else { const f = 2.0, u = Math.sin(ts * f * TAU), pump = 0.5 + 0.5 * u;
       if (v === 1) { aim(B, 'ArmL', -0.1, 0, -(2.2 + 0.45 * pump), c); aim(B, 'ArmR', -0.1, 0, 2.2 + 0.45 * pump, c); }
       else if (v === 2) { aim(B, 'ArmR', 2.2 + 0.7 * pump, 0, 0.2, c); aim(B, 'ArmL', 2.9 - 0.7 * pump, 0, -0.2, c); }
       else { aim(B, 'ArmR', 2.3 + 0.6 * pump, 0, 0.3, c); aim(B, 'ArmL', 2.3 + 0.6 * pump, 0, -0.3, c); }
@@ -326,12 +331,12 @@ function posePerson(C, p, t, H) {
   // look: the head leads the body round to the target, a little lean back
   if (W.look > 0.01 && S.o.at) { rot(B, 'Torso', 0.04 * W.look); }
   // head toward the target (look, freeze, cheer, kneel at...): head yaw covers what the body has not turned yet
-  if (S.o.at && !S.gone) { const q = V2(S.o.at), want = Math.atan2(q.x - S.x, q.z - S.z), dif = clamp(wrapA(want - S.h), -1.15, 1.15);
+  if (S.o.at && !S.gone) { const q = V2(S.o.at), want = Math.atan2(q.x - S.x, q.z - S.z), dif = clamp(wrapA(want - S.h), -0.45, 0.45); // the head stays with the torso: the body turns (kh)
     const y = S.o.at.length > 2 ? S.o.at[1] : null, w = Math.max(W.look, W.freeze, W.cheer * 0.6, W.kneel * 0.4, S.st === 'part' ? 1 : 0, S.st === 'stand' ? 1 : 0);
     rot(B, 'Head', y !== null ? clamp(Math.atan2(y - 1.7, Math.hypot(q.x - S.x, q.z - S.z)), -0.5, 0.6) * w : 0, dif * w, 0); }
   // flee: every few seconds a glance back over the shoulder; some run with their hands up
-  if (S.st === 'flee' && W.loco > 0.3) { const g = Math.max(0, Math.sin(S.ts * 1.3 + p.ph * 6)) ** 3; rot(B, 'Head', 0.1 * g, (p.hs % 2 ? 1 : -1) * 1.0 * g, 0);
-    if (p.hs % 4 === 0) { aim(B, 'ArmL', -0.2, 0, -2.6, 0.9); aim(B, 'ArmR', -0.2, 0, 2.6 + 0.2 * Math.sin(t * 13), 0.9); } }
+  if (S.st === 'flee' && W.loco > 0.3) { // some run with their hands up (no glances back: one acting layer at a time)
+    if (p.hs % 4 === 0) { aim(B, 'ArmL', -0.2, 0, -2.6, 0.9); aim(B, 'ArmR', -0.2, 0, 2.6, 0.9); } }
   if (S.st === 'part' && W.loco < 0.5) { aim(B, 'ArmL', 0.25, 0, 0.1, 0.5); aim(B, 'ArmR', 0.25, 0, -0.1, 0.5); }
   // write
   const P = p.P; for (const k of JK) { P[k].quaternion.copy(B[k].q); P[k].position.copy(p.base[k]).add(B[k].p); }

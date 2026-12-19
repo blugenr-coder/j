@@ -1,0 +1,86 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000">
+<canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"../../node_modules/three/build/three.module.js","three/addons/":"../../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// Look check stage (docs/LOOK_CHARS.md section 6): puts avatars on a plain plank floor under the engine's day rig and renders
+// one panel per call. No engine code is imported, so it keeps working while web/ is being edited; the renderer settings are
+// copied from web/scene.js + web/lib/looks.js `day` (ACES, exposure 1.1, hemi, sun, RoomEnvironment at 0.12).
+// window.panel(spec) -> PNG data URL. spec = { w, h, fov, cam:[x,y,z], look:[x,y,z], bg, floor, flat, chars:[{ av, x, z, rot, scale,
+//   face, skin, hide:[substr], flatten, hue:[from,to], pose:{ArmL:[x,y,z],...} }] }
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; r.outputColorSpace = THREE.SRGBColorSpace;
+const s = new THREE.Scene(); const pm = new THREE.PMREMGenerator(r); s.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.12;
+const hemi = new THREE.HemisphereLight(0xbcd6ff, 0x8a7a62, 1.7); s.add(hemi);
+const sun = new THREE.DirectionalLight(0xffd49c, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 2.5;
+Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 200 }); s.add(sun); s.add(sun.target);
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0xb07a48, roughness: 0.8 })); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; s.add(gnd);
+// a plank floor like v1's deck: wood colour + thin dark seams, crisp
+{ const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#b9763f'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 4; i++) { g.fillStyle = ['#b9763f', '#c08046', '#b06f3a', '#bd7b42'][i]; g.fillRect(0, i * 128, 512, 128); g.fillStyle = '#6e4322'; g.fillRect(0, i * 128, 512, 5); g.fillRect((i * 190) % 512, i * 128, 5, 128); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 60); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; gnd.material.map = t; gnd.userData.plank = t; }
+const j = async u => { try { const x = await fetch(u); return x.ok ? await x.json() : null; } catch (e) { return null; } };
+const META = Object.assign({}, ...(await Promise.all(['meta.json', 'meta_cast_v2.json', 'meta_crowd.json'].map(async (f, i) => { const m = await j('../../assets/rbx/' + f) || {}, o = {}; for (const k in m) o[(i === 1 ? 'av2_' : 'av_') + k] = m[k]; return o; }))));
+const L = new THREE.TextureLoader(), imgs = {}, glbs = {}, loader = new GLTFLoader(), SC = 0.407;
+const img = async p => { if (!(p in imgs)) { try { imgs[p] = (await L.loadAsync(p)).image; } catch (e) { imgs[p] = null; console.error('missing ' + p); } } return imgs[p]; };
+const hex = c => '#' + new THREE.Color().setRGB(...c, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace);
+function headTex(skin, im) { // the same as scene.js headTex: skin fill + the face PNG
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = skin; g.fillRect(0, 0, 256, 256); if (im) g.drawImage(im, 0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t;
+}
+// LOOK_CHARS 5.1 prototypes, done on a copy of the body texture at load (no asset is changed):
+//  skin: every pixel close to the avatar's own skin colour becomes `skin`;
+//  flatten: painted folds are levelled (each pixel's value pulled to its colour family's median) so the cloth reads as flat colour;
+//  earth: (crowd rule 5.5) saturated cloth is pulled to the nearest of brown / olive / navy / burgundy at reduced saturation;
+//  hue: pixels in the hue window [h0, h1] (degrees) are repainted `to` (hex), keeping a little of their shading.
+function bodyTex(src, o, oldSkin) {
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0);
+  const id = g.getImageData(0, 0, c.width, c.height), d = id.data, n = c.width * c.height;
+  const ns = o.skin ? new THREE.Color(o.skin).convertLinearToSRGB() : null, os = oldSkin;
+  const toHSV = (R, G, B) => { const mx = Math.max(R, G, B), mn = Math.min(R, G, B), dl = mx - mn; let h = 0; if (dl) { h = mx === R ? ((G - B) / dl) % 6 : mx === G ? (B - R) / dl + 2 : (R - G) / dl + 4; h *= 60; if (h < 0) h += 360; } return [h, mx ? dl / mx : 0, mx / 255]; };
+  const fromHSV = (h, S, V) => { const C = V * S, X = C * (1 - Math.abs((h / 60) % 2 - 1)), m = V - C; const [a, b, e] = h < 60 ? [C, X, 0] : h < 120 ? [X, C, 0] : h < 180 ? [0, C, X] : h < 240 ? [0, X, C] : h < 300 ? [X, 0, C] : [C, 0, X]; return [(a + m) * 255, (b + m) * 255, (e + m) * 255]; };
+  const fam = {}; const key = (h, S, V) => S < 0.18 ? (V < 0.3 ? 'k' : V < 0.7 ? 'g' : 'w') : 'h' + Math.round(h / 30);
+  const isSkin = i => os && Math.abs(d[i] - os[0]) + Math.abs(d[i + 1] - os[1]) + Math.abs(d[i + 2] - os[2]) < 40;
+  if (o.flatten) for (let p = 0; p < n; p += 7) { const i = p * 4; if (isSkin(i)) continue; const [h, S, V] = toHSV(d[i], d[i + 1], d[i + 2]); (fam[key(h, S, V)] ||= []).push(V); }
+  const med = {}; for (const k in fam) { fam[k].sort((a, b) => a - b); med[k] = fam[k][Math.floor(fam[k].length * 0.62)]; }
+  const hue = o.hue ? { h0: o.hue[0], h1: o.hue[1], to: toHSV(...new THREE.Color(o.hue[2]).convertLinearToSRGB().toArray().map(v => v * 255)) } : null;
+  for (let p = 0; p < n; p++) { const i = p * 4;
+    if (isSkin(i)) { if (ns) { d[i] = ns.r * 255; d[i + 1] = ns.g * 255; d[i + 2] = ns.b * 255; } continue; }
+    if (!o.flatten && !hue && !o.earth) continue;
+    let [h, S, V] = toHSV(d[i], d[i + 1], d[i + 2]);
+    if (o.flatten) { const m = med[key(h, S, V)]; if (m !== undefined) V = m + (V - m) * (1 - o.flatten); }
+    if (o.earth && S > 0.22) { const T = [[28, 0.5, 0.62], [78, 0.42, 0.5], [218, 0.5, 0.42], [350, 0.55, 0.5]]; let b = T[0], bd = 999; for (const t of T) { const dd = Math.min(Math.abs(h - t[0]), 360 - Math.abs(h - t[0])); if (dd < bd) { bd = dd; b = t; } } h = b[0]; S = Math.min(S, b[1]); V = Math.min(V, 0.25 + b[2]) * 0.9; }
+    if (hue && S > 0.18 && h >= hue.h0 && h <= hue.h1) { h = hue.to[0]; S = hue.to[1]; V = hue.to[2] * (0.75 + 0.25 * V / (med[key(h, S, V)] || V || 1)); V = Math.min(1, V); }
+    const [R, G, B] = fromHSV(h, S, V); d[i] = R; d[i + 1] = G; d[i + 2] = B; }
+  g.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; return t;
+}
+const live = new THREE.Group(); s.add(live);
+async function addChar(o) {
+  const name = o.av; glbs[name] ||= await loader.loadAsync('../../assets/rbx/' + name + '.glb');
+  const g = glbs[name].scene.clone(true), m = META[name] || { skin: [0.9, 0.75, 0.6], height: 1 };
+  g.scale.setScalar(SC * (o.scale ?? m.height ?? 1)); g.position.set(o.x || 0, 0, o.z || 0); g.rotation.y = (o.rot || 0) * Math.PI / 180;
+  const skin = o.skin || hex(m.skin), old = new THREE.Color().setRGB(...m.skin, THREE.SRGBColorSpace).convertLinearToSRGB().toArray().map(v => v * 255);
+  const faceIm = await img('../../' + (o.faceDir || 'faces') + '/' + (o.face || 'neutral') + '.png'); const bt = {};
+  g.traverse(n => { if (o.pose) for (const k in o.pose) if (n.name.endsWith('_' + k + '_joint')) n.rotation.set(...o.pose[k]);
+    if (!n.isMesh) return; n.castShadow = n.receiveShadow = true;
+    if ((o.hide || []).some(h => n.name.toLowerCase().includes(h.toLowerCase()))) { n.visible = false; return; }
+    if (n.name.endsWith('_Head')) { n.material = new THREE.MeshStandardMaterial({ map: headTex(skin, faceIm), roughness: 0.6, envMapIntensity: 0 }); return; }
+    n.material = n.material.clone();
+    const tint = (o.tint || []).find(t => n.name.toLowerCase().includes(t[0].toLowerCase())); if (tint) { n.material.color = new THREE.Color(tint[1]); if (tint[2]) n.material.map = null; }
+    if (/_(Torso|Left Arm|Right Arm|Left Leg|Right Leg)$/.test(n.name) && n.material.map && (o.skin || o.flatten || o.hue || o.earth)) { const src = n.material.map; n.material.map = bt[src.uuid] ||= bodyTex(src.image, o, old); }
+  });
+  live.add(g); return g;
+}
+window.META = META;
+window.panel = async spec => {
+  const W = spec.w || 900, H = spec.h || 1200; r.setSize(W, H, false); live.clear();
+  s.background = new THREE.Color(spec.bg || '#8ca5b7'); gnd.material.map = spec.flat ? null : gnd.userData.plank; gnd.material.color.set(spec.floor || (spec.flat ? '#9a9a92' : '#ffffff')); gnd.material.needsUpdate = true;
+  s.fog = spec.fog ? new THREE.Fog(spec.fog[0], spec.fog[1], spec.fog[2]) : null;
+  for (const c of spec.chars) await addChar(c);
+  const cam = new THREE.PerspectiveCamera(spec.fov || 70, W / H, 0.05, 500); cam.position.set(...spec.cam); cam.lookAt(...spec.look);
+  const f = new THREE.Vector3(...spec.look); sun.position.copy(f).add(new THREE.Vector3(...(spec.sun || [28, 22, -10])).setLength(80)); sun.target.position.copy(f);
+  r.render(s, cam); r.render(s, cam); return r.domElement.toDataURL('image/png');
+};
+window.READY = true;
+</script></body></html>

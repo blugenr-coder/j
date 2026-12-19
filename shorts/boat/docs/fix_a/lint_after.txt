@@ -1,0 +1,242 @@
+shot     t       tag       mv      fov   hero      head   y      issues
+L0.0     0.03    walk      push    70    dan       0.055  0.35   warn hero dan in profile (82 deg): the face may hide behind a partner
+L0.1     1.35    giant     scale   80.4  dan       0.037  0.67   FAIL hero dan faces away (172 deg off the camera line); FAIL head y 0.673 (0.12-0.55); FAIL head in the caption band; FAIL hero dan faces away (144 deg off the camera line); FAIL hero dan faces away (143 deg off the camera line); warn head y 0.72 (0.12-0.55); warn head y 0.636 (0.12-0.55)
+L0.2     2.01    top       orbit   70    -         -      -      
+L0.3     2.56    rich      truck   70    a1old     0.085  0.26   warn camera 0.58 u below the hero head on a MS; warn camera 0.62 u below the hero head on a MS; warn camera 0.52 u below the hero head on a MS
+L0.4     3.33    poor      push    70    mia       0.061  0.33   
+L1.0     4.07    line      push    70    -         -      -      
+L1.1     4.89    win       dolly   70    a1boy     0.093  0.45   warn head y 0.555 (0.12-0.55); warn a1boy 0.99 u from the lens
+L1.2     6.71    go        follow  70    a1boy     0.050  0.38   FAIL hero a1boy faces away (170 deg off the camera line); FAIL hero a1boy faces away (166 deg off the camera line)
+L2.0     7.86    jump      push    70    mia       0.072  0.36   
+L2.1     8.85    two       push    70    mia       0.101  0.43   
+L3.0     9.87    dan       push    70    dan       0.097  0.39   
+L3.1     10.96   hand      follow  70    mia       0.103  0.21   warn camera 0.91 u below the hero head on a MS; warn camera 0.88 u below the hero head on a MS
+L3.2     11.67   shut      push    70    mia       0.013  0.58   FAIL hero mia faces away (176 deg off the camera line); FAIL head y 0.577 (0.12-0.55); FAIL hero mia faces away (170 deg off the camera line); FAIL hero mia faces away (177 deg off the camera line); FAIL occluder Cube157 covers 26% in front of mia (face), 9/12 rays; warn head y 0.573 (0.12-0.55); warn head y 0.582 (0.12-0.55); warn occluder Cube157_1 covers 28% in front of mia, 3/12 rays
+L4.0     12.72   jog       truck   70    a1old     0.074  0.27   warn hero a1old in profile (89 deg): the face may hide behind a partner; warn camera 0.45 u below the hero head on a MS; warn camera 0.48 u below the hero head on a MS
+L4.1     15.01   sprint    panf    70    a1old2    0.044  0.42   warn low angle e -7.7 without low:true; warn low angle e -10.4 without low:true; warn low angle e -15.2 without low:true; warn camera 1.31 u below the hero head on a MS
+L5.0     16.23   hug       push    70    a1girl    0.064  0.40   FAIL hero a1girl faces away (152 deg off the camera line); FAIL occluder a1gmom covers 19% in front of a1girl (face), 3/12 rays; FAIL hero a1girl faces away (139 deg off the camera line); warn hero a1girl in profile (105 deg): the face may hide behind a partner
+L6.0     18.00   mail      pull    70    mom       0.082  0.31   FAIL hero mom faces away (141 deg off the camera line); warn hero mom in profile (83 deg): the face may hide behind a partner
+L7.0     19.37   scrub     push    70    mom       0.105  0.38   FAIL void: 16% of rays see nothing (set edge) on an interior look; FAIL void: 14% of rays see nothing (set edge) on an interior look; FAIL void: 12% of rays see nothing (set edge) on an interior look
+L7.1     20.16   ots       ots     50    mom       0.187  0.49   FAIL dan 1.18 u from the lens; warn hero mom in profile (90 deg): the face may hide behind a partner; warn low angle e -16.8 without low:true; warn camera 0.67 u below the hero head on a MS; warn camera 0.64 u below the hero head on a MS; warn camera 0.61 u below the hero head on a MS
+L8.0     21.75   top       orbit   70    doctor    0.016  0.23   FAIL overhead: hero head 0.015 < 0.04 H; FAIL overhead: hero head 0.016 < 0.04 H; FAIL overhead: hero head 0.017 < 0.04 H
+L8.1     23.05   walk      truck   70    dan       0.073  0.29   FAIL occluder mia covers 30% in front of dan (face), 4/12 rays; FAIL occluder mia covers 31% in front of dan (face), 4/12 rays; FAIL occluder mia covers 32% in front of dan (face), 7/12 rays
+L9.0     24.11   walk      truck   70    doctor    0.102  0.31   
+L9.1     25.51   kneel     push    70    a1kid     0.073  0.33   FAIL occluder doctor covers 58% in front of a1kid (face), 4/12 rays; FAIL hero a1kid faces away (173 deg off the camera line); warn hero a1kid in profile (86 deg): the face may hide behind a partner
+L10.0    26.91   sling     push    70    a1sling   0.067  0.33   FAIL occluder doctor covers 50% in front of a1sling (face), 2/12 rays; FAIL occluder doctor covers 57% in front of a1sling (face), 1/12 rays
+L10.1    28.16   dan       push    70    dan       0.112  0.40   
+L11.0    28.95   kneel     push    70    mia       0.116  0.35   FAIL hero mia faces away (134 deg off the camera line); warn occluder mia covers 36% in front of doctor, 2/12 rays; warn occluder mia covers 41% in front of doctor, 2/12 rays
+L11.1    30.38   cu        push    70    doctor    0.269  0.40   FAIL occluder Bell covers 28% in front of doctor (face), 1/12 rays; FAIL occluder mia covers 100% in front of doctor, 6/12 rays; FAIL mia 0.04 u from the lens; FAIL through-geometry: 18% of rays hit within 0.6 u; FAIL occluder Bell_1 covers 23% in front of doctor (face), 1/12 rays; FAIL occluder mia covers 100% in front of doctor, 4/12 rays; FAIL mia 0.01 u from the lens; FAIL through-geometry: 23% of rays hit within 0.6 u; FAIL occluder Bell_1 covers 29% in front of doctor (face), 1/12 rays; FAIL mia 0.00 u from the lens; FAIL through-geometry: 22% of rays hit within 0.6 u; warn ECU head 0.254; warn doctor 0.80 u from the lens; warn ECU head 0.269; warn doctor 0.70 u from the lens; warn ECU head 0.285; warn occluder mia covers 100% in front of doctor, 3/12 rays; warn doctor 0.61 u from the lens
+L12.0    31.52   perfect   push    70    mia       0.080  0.41   FAIL hero mia faces away (155 deg off the camera line); warn low angle e -6 without low:true; warn camera 0.35 u below the hero head on a MS; warn camera 0.31 u below the hero head on a MS
+L13.0    33.39   cheer     crane   70    mia       0.006  0.49   FAIL hero mia faces away (177 deg off the camera line); FAIL overhead: hero head 0.006 < 0.04 H; FAIL overhead: hero head 0.005 < 0.04 H; warn hero mia in profile (165 deg): the face may hide behind a partner; warn hero mia in profile (169 deg): the face may hide behind a partner
+L14.0    34.73   tilt      reveal  70    pale      0.012  -0.26  FAIL hero head off frame
+L14.1    35.72   girl      push    40    pale      0.092  0.24   warn low angle e -17 without low:true; warn camera 2.74 u below the hero head on a MS; warn occluder Cube_4 covers 100% in front of pale, 2/12 rays; warn occluder Cube_5 covers 100% in front of pale, 1/12 rays; warn camera 2.62 u below the hero head on a MS; warn occluder Cube_4 covers 100% in front of pale, 3/12 rays; warn camera 2.49 u below the hero head on a MS; warn occluder Cube_5 covers 100% in front of pale, 3/12 rays
+L14.2    37.03   mcu       push    70    pale      0.131  0.34   warn low angle e -6 without low:true; warn camera 0.48 u below the hero head on a MS; warn occluder Cube_5 covers 100% in front of pale, 1/12 rays; warn camera 0.47 u below the hero head on a MS; warn camera 0.45 u below the hero head on a MS
+L15.0    37.93   cu        push    70    pale      0.202  0.42   warn pale 1.17 u from the lens; warn ECU head 0.202; warn pale 1.01 u from the lens; warn ECU head 0.226; warn pale 0.89 u from the lens
+L16.0    39.44   point     push    70    pale      0.105  0.33   warn camera 0.42 u below the hero head on a MS; warn occluder Cube_5 covers 100% in front of pale, 1/12 rays; warn camera 0.4 u below the hero head on a MS; warn camera 0.39 u below the hero head on a MS
+L16.1    40.28   dolly     dolly   70    mia       0.037  0.40   
+L17.0    41.18   point     push    70    dan       0.103  0.44   
+L17.1    42.88   grab      push    70    dan       0.094  0.37   FAIL occluder dan covers 29% in front of mom (face), 3/12 rays; warn occluder dan covers 39% in front of mom, 2/12 rays
+L18.0    43.53   steer     push    70    mom       0.090  0.36   
+L18.1    44.90   ots       push    32    mia       0.021  0.48   FAIL overhead: hero head 0.02 < 0.04 H; FAIL overhead: hero head 0.021 < 0.04 H; FAIL overhead: hero head 0.022 < 0.04 H; warn hero mia in profile (174 deg): the face may hide behind a partner; warn hero mia in profile (177 deg): the face may hide behind a partner; warn hero mia in profile (178 deg): the face may hide behind a partner
+L19.0    45.60   night     push    55    mom       0.078  0.49   FAIL hero mom faces away (175 deg off the camera line); FAIL hero mom faces away (173 deg off the camera line); FAIL hero mom faces away (172 deg off the camera line); warn low angle e -8.8 without low:true; warn camera 0.47 u below the hero head on a MS; warn camera 0.39 u below the hero head on a MS
+L19.1    46.39   pack      push    70    mia       0.129  0.33   
+L20.0    47.81   mia       push    70    mia       0.125  0.35   FAIL void: 13% of rays see nothing (set edge) on an interior look; FAIL void: 12% of rays see nothing (set edge) on an interior look; FAIL dan 1.17 u from the lens; FAIL void: 11% of rays see nothing (set edge) on an interior look
+L20.1    49.08   hug       push    70    dan       0.110  0.40   FAIL void: 11% of rays see nothing (set edge) on an interior look; FAIL hero mia faces away (158 deg off the camera line); FAIL occluder dan covers 67% in front of mia (face), 4/12 rays; FAIL void: 10% of rays see nothing (set edge) on an interior look; FAIL hero mia faces away (136 deg off the camera line); FAIL occluder dan covers 79% in front of mia (face), 4/12 rays; FAIL void: 9% of rays see nothing (set edge) on an interior look
+L21.0    50.34   win       push    70    dan       0.112  0.34   
+L21.1    51.70   gate      push    34    dan       0.709  0.10   FAIL hero head off frame; warn dan 0.79 u from the lens; warn dan 0.03 u from the lens; warn dan 1.06 u from the lens
+L22.0    53.33   plan      dolly   70    dan       0.172  0.39   FAIL through-geometry: 15% of rays hit within 0.6 u; warn ECU head 0.203; warn dan 0.95 u from the lens
+L23.0    54.32   top       orbit   70    -         -      -      
+L23.1    55.70   climb     push    70    mia       0.051  0.24   FAIL hero mia faces away (120 deg off the camera line); FAIL occluder Body_2 covers 13% in front of mia (face), 2/12 rays; FAIL occluder Body_2 covers 15% in front of mia (face), 1/12 rays; warn hero mia in profile (99 deg): the face may hide behind a partner; warn hero mia in profile (102 deg): the face may hide behind a partner
+L24.0    57.19   mia       push    70    mia       0.108  0.30   FAIL occluder Body_2 covers 29% in front of mia (face), 12/12 rays; FAIL occluder Body_2 covers 31% in front of mia (face), 10/12 rays; FAIL occluder Body_2 covers 35% in front of mia (face), 1/12 rays
+L24.1    58.40   dan       push    70    dan       0.068  0.28   
+L25.0    59.07   guard     push    70    dan       0.144  0.35   FAIL hero head off frame; FAIL dan 1.00 u from the lens; warn low angle e -8 without low:true; warn camera 0.8 u below the hero head on a MS; warn camera 0.74 u below the hero head on a MS
+L25.1    60.22   shove     push    70    dan       0.092  0.30   
+L26.0    61.06   gate      push    70    -         -      -      
+L26.1    62.20   slide     push    70    dan       0.052  0.45   FAIL hero head off frame; FAIL occluder Cube covers 100% in front of dan, 4/12 rays; warn occluder Cube covers 100% in front of dan, 3/12 rays
+L27.0    63.65   under     truck   70    dan       0.116  0.41   FAIL occluder Body covers 100% in front of dan (face), 3/12 rays; FAIL occluder Cube_11 covers 100% in front of dan, 6/12 rays; FAIL occluder Panel002 covers 30% in front of dan (face), 3/12 rays; FAIL occluder Body covers 100% in front of dan (face), 1/12 rays; FAIL occluder Body_1 covers 100% in front of dan (face), 1/12 rays; FAIL occluder Panel002 covers 37% in front of dan (face), 3/12 rays; FAIL occluder Body covers 100% in front of dan (face), 2/12 rays
+L28.0    65.59   drag      truck   70    dan       0.099  0.40   FAIL occluder Body covers 42% in front of dan (face), 3/12 rays; FAIL occluder Cube_11 covers 100% in front of dan, 6/12 rays; FAIL occluder Body covers 50% in front of dan (face), 3/12 rays; FAIL occluder Body covers 58% in front of dan (face), 2/12 rays; FAIL occluder Body_3 covers 55% in front of dan (face), 1/12 rays
+L28.1    66.29   top       orbit   70    dan       0.015  0.47   FAIL head in the caption band; FAIL overhead: hero head 0.014 < 0.04 H; FAIL overhead: hero head 0.015 < 0.04 H; FAIL occluder Body covers 14% in front of dan (face), 12/12 rays; warn head y 0.645 (0.12-0.55); warn hero dan in profile (90 deg): the face may hide behind a partner; warn hero dan in profile (85 deg): the face may hide behind a partner; warn hero dan in profile (86 deg): the face may hide behind a partner
+L29.0    67.92   roofs     truck   70    dan       0.016  0.59   FAIL hero dan faces away (178 deg off the camera line); FAIL head y 0.594 (0.12-0.55); FAIL occluder GoldLamps_2 covers 31% in front of dan (face), 4/12 rays; FAIL hero dan faces away (158 deg off the camera line); warn head y 0.591 (0.12-0.55); warn hero dan in profile (99 deg): the face may hide behind a partner; warn head y 0.597 (0.12-0.55)
+L29.1    68.88   grass     push    70    dan       0.015  0.34   FAIL hero head off frame; FAIL head cut by the frame edge; FAIL occluder Ground_8 covers 100% in front of dan (face), 9/12 rays
+L30.0    69.82   park      crane   70    -         -      -      
+L30.1    70.74   peek      push    70    dan       0.188  0.37   FAIL occluder Ground_1 covers 100% in front of dan, 4/12 rays; warn occluder Ground_1 covers 100% in front of dan, 3/12 rays; warn ECU head 0.203
+L31.0    71.86   tyre      push    70    -         -      -      
+L31.1    72.79   scale     scale   74.9  mia       0.015  0.67   FAIL hero mia faces away (111 deg off the camera line); FAIL head y 0.668 (0.12-0.55); FAIL head in the caption band; FAIL hero mia faces away (144 deg off the camera line); FAIL hero mia faces away (162 deg off the camera line); warn head y 0.753 (0.12-0.55); warn head y 0.618 (0.12-0.55)
+L32.0    73.98   give      push    70    mia       0.061  0.31   
+L32.1    74.97   ins       push    70    mia       0.190  0.22   warn mia 1.01 u from the lens; warn mia 0.90 u from the lens; warn ECU head 0.204; warn mia 0.79 u from the lens
+L33.0    75.74   sips      push    70    mia       0.099  0.26   warn occluder Chairs_1 covers 33% in front of mia, 1/12 rays
+L34.0    77.31   sneak     truck   70    dan       0.060  0.37   FAIL void: 20% of rays see nothing (set edge) on an interior look; FAIL nurse 1.06 u from the lens; FAIL void: 21% of rays see nothing (set edge) on an interior look; FAIL nurse 1.15 u from the lens; FAIL void: 24% of rays see nothing (set edge) on an interior look
+L34.1    78.06   peek      push    70    dan       0.118  0.45   FAIL occluder DoorLeaf_1 covers 46% in front of dan (face), 9/12 rays
+L35.0    78.95   creep     orbit   70    pale      0.055  0.72   FAIL head in the caption band; FAIL void: 25% of rays see nothing (set edge) on an interior look; FAIL head y 0.716 (0.12-0.55); FAIL void: 23% of rays see nothing (set edge) on an interior look; warn head y 0.705 (0.12-0.55); warn hero pale in profile (88 deg): the face may hide behind a partner; warn hero pale in profile (95 deg): the face may hide behind a partner; warn head y 0.726 (0.12-0.55); warn hero pale in profile (98 deg): the face may hide behind a partner
+L35.1    80.15   girl      dolly   70    pale      0.181  0.41   FAIL occluder BedGirlFrame_4 covers 53% in front of pale (face), 1/12 rays; FAIL occluder BedGirlFrame_4 covers 62% in front of pale (face), 1/12 rays; FAIL occluder BedGirlFrame_4 covers 76% in front of pale (face), 1/12 rays; warn pale 0.98 u from the lens; warn ECU head 0.215; warn pale 0.76 u from the lens
+L35.2    81.04   flinch    push    70    dan       0.138  0.32   FAIL void: 4% of rays see nothing (set edge) on an interior look; FAIL occluder BedMiaFrame covers 54% in front of dan (face), 1/12 rays; warn occluder BedMiaFrame covers 46% in front of dan, 1/12 rays; warn occluder BedMiaFrame_2 covers 33% in front of dan, 3/12 rays; warn occluder BedMiaFrame covers 50% in front of dan, 1/12 rays; warn occluder BedMiaBlanket covers 25% in front of dan, 2/12 rays; warn occluder BedMiaFrame_2 covers 36% in front of dan, 1/12 rays; warn dan 1.16 u from the lens
+L36.0    81.56   mom       push    70    richmom   0.143  0.28   FAIL occluder pale covers 52% in front of richmom, 5/12 rays; FAIL mia 1.13 u from the lens; FAIL occluder pale covers 59% in front of richmom, 5/12 rays; FAIL pale 1.05 u from the lens; FAIL occluder pale covers 68% in front of richmom, 4/12 rays; FAIL pale 0.88 u from the lens
+L36.1    83.01   duck      push    70    dan       0.143  0.30   
+L37.0    84.09   crawl     push    70    dan       0.094  0.39   FAIL hero dan faces away (111 deg off the camera line); FAIL occluder Floor covers 100% in front of dan, 5/12 rays; FAIL hero mia faces away (124 deg off the camera line); FAIL occluder BedMiaFrame_2 covers 29% in front of mia (face), 9/12 rays; warn hero dan in profile (86 deg): the face may hide behind a partner; warn camera 0.63 u below the hero head on a MS
+L37.1    84.92   rise      push    70    dan       0.162  0.39   FAIL hero dan faces away (176 deg off the camera line); FAIL mia 1.19 u from the lens; warn dan 0.91 u from the lens; warn dan 1.04 u from the lens; warn dan 0.81 u from the lens
+L38.0    86.20   sign      dolly   70    pale      0.066  0.36   FAIL hero pale faces away (180 deg off the camera line); FAIL occluder BedSign covers 15% in front of pale (face), 12/12 rays
+L38.1    87.35   from      push    70    pale      0.076  0.34   FAIL occluder BedSign covers 18% in front of pale (face), 9/12 rays; FAIL occluder BedSign covers 21% in front of pale (face), 9/12 rays; FAIL occluder BedSign covers 26% in front of pale (face), 9/12 rays; warn occluder BedGirlFrame_2 covers 51% in front of pale, 3/12 rays; warn occluder SignHolder covers 31% in front of pale, 3/12 rays; warn occluder SignHolder covers 38% in front of pale, 3/12 rays
+L38.2    88.02   dan       push    70    dan       0.134  0.46   FAIL pale 0.56 u from the lens; FAIL pale 0.63 u from the lens; FAIL pale 0.70 u from the lens
+L39.0    89.17   top       orbit   70    mia       0.050  0.58   FAIL head y 0.576 (0.12-0.55); warn head y 0.585 (0.12-0.55); warn hero mia in profile (110 deg): the face may hide behind a partner; warn hero mia in profile (101 deg): the face may hide behind a partner; warn head y 0.564 (0.12-0.55); warn hero mia in profile (160 deg): the face may hide behind a partner
+L40.0    90.92   heart     push    70    mia       0.116  0.48   FAIL occluder BedMiaBlanket_1 covers 13% in front of mia (face), 4/12 rays; FAIL occluder BedMiaBlanket covers 52% in front of mia (face), 7/12 rays; FAIL occluder BedMiaBlanket_1 covers 13% in front of mia (face), 6/12 rays; FAIL occluder BedMiaBlanket covers 51% in front of mia, 5/12 rays; FAIL occluder BedMiaBlanket_1 covers 15% in front of mia (face), 4/12 rays; FAIL occluder BedMiaBlanket covers 52% in front of mia (face), 8/12 rays; FAIL dan 1.06 u from the lens; warn hero mia in profile (110 deg): the face may hide behind a partner; warn hero mia in profile (130 deg): the face may hide behind a partner; warn hero mia in profile (129 deg): the face may hide behind a partner
+L41.0    91.93   hall      truck   70    doctor    0.084  0.29   FAIL hero doctor faces away (179 deg off the camera line); FAIL occluder EndDoorLMesh_1 covers 18% in front of doctor (face), 8/12 rays; warn camera 0.39 u below the hero head on a MS; warn hero doctor in profile (87 deg): the face may hide behind a partner; warn camera 0.44 u below the hero head on a MS; warn hero doctor in profile (91 deg): the face may hide behind a partner; warn camera 0.52 u below the hero head on a MS
+L41.1    92.84   steth     push    70    mia       0.133  0.36   
+L42.0    93.75   mom       pull    70    mom       0.060  0.32   
+L42.1    94.87   tears     push    70    dan       0.217  0.52   FAIL pale 0.90 u from the lens; FAIL pale 0.96 u from the lens; FAIL pale 1.03 u from the lens; warn ECU head 0.207; warn dan 1.09 u from the lens; warn ECU head 0.217; warn dan 0.72 u from the lens; warn ECU head 0.238; warn dan 0.50 u from the lens
+L43.0    95.72   wide      push    70    dan       0.060  0.48   
+L44.0    96.95   grab      push    70    dan       0.118  0.33   FAIL hero dan faces away (169 deg off the camera line)
+L44.1    98.26   smash     dolly   70    dan       0.114  0.42   FAIL occluder DoorLeaf_1 covers 61% in front of dan, 6/12 rays; FAIL occluder DoorLeaf_1 covers 84% in front of dan, 6/12 rays; FAIL occluder DoorLeaf_1 covers 100% in front of dan, 6/12 rays
+L45.0    99.24   beacon    push    70    nurse     0.088  0.84   FAIL hero head off frame
+L45.1    99.89   hall      pull    70    nurse     0.032  0.34   
+L46.0    100.67  shake     push    70    mia       0.119  0.55   FAIL occluder BedMiaBlanket covers 58% in front of mia (face), 10/12 rays; FAIL occluder BedMiaBlanket_1 covers 25% in front of mia (face), 2/12 rays; FAIL occluder BedMiaBlanket_1 covers 29% in front of mia (face), 2/12 rays; FAIL occluder BedMiaBlanket_1 covers 34% in front of mia (face), 2/12 rays; warn head y 0.568 (0.12-0.55); warn mia 1.05 u from the lens
+L46.1    101.19  wake      push    70    dan       0.075  0.34   FAIL occluder BedMiaBlanket covers 32% in front of dan, 5/12 rays
+L46.2    101.82  run       panf    70    dan       0.067  0.34   FAIL hero dan faces away (115 deg off the camera line); warn occluder BedMiaFrame_2 covers 21% in front of dan, 3/12 rays; warn occluder BedMiaFrame covers 32% in front of dan, 1/12 rays; warn hero dan in profile (91 deg): the face may hide behind a partner
+L47.0    102.98  doc       push    70    doctor    0.142  0.41   FAIL occluder guard1 covers 96% in front of doctor (face), 9/12 rays; warn low angle e -16 without low:true; warn camera 0.95 u below the hero head on a MS; warn camera 0.83 u below the hero head on a MS; warn camera 0.75 u below the hero head on a MS
+L47.1    104.15  chase     pull    70    dan       0.031  0.36   
+L48.0    105.05  out       panf    70    mia       0.036  0.37   FAIL occluder dan covers 15% in front of mia (face), 12/12 rays
+L48.1    105.67  truck     truck   70    dan       0.049  0.36   warn hero dan in profile (96 deg): the face may hide behind a partner
+L49.0    107.49  jump      follow  70    mia       0.044  0.21   FAIL occluder dan covers 20% in front of mia (face), 2/12 rays
+L49.1    108.42  hide      push    70    mia       0.112  0.38   FAIL occluder Icosphere_1 covers 59% in front of mia, 4/12 rays; FAIL occluder Icosphere_1 covers 67% in front of mia (face), 9/12 rays; FAIL occluder Icosphere covers 73% in front of mia (face), 1/12 rays; FAIL occluder Icosphere_1 covers 74% in front of mia (face), 9/12 rays; FAIL occluder Icosphere covers 74% in front of mia (face), 1/12 rays; warn occluder Icosphere covers 73% in front of mia, 1/12 rays
+L50.0    109.43  guard     push    70    guard1    0.078  0.31   FAIL occluder Cube030 covers 100% in front of guard1 (face), 3/12 rays
+L50.1    110.47  top       orbit   70    dan       0.055  0.48   FAIL occluder Icosphere_2 covers 27% in front of dan (face), 1/12 rays; FAIL occluder Icosphere_2 covers 31% in front of dan (face), 1/12 rays; FAIL occluder Icosphere_2 covers 36% in front of dan (face), 1/12 rays; warn occluder Icosphere_1 covers 27% in front of dan, 1/12 rays; warn occluder Icosphere covers 38% in front of dan, 1/12 rays; warn occluder Icosphere covers 43% in front of dan, 2/12 rays; warn occluder Icosphere covers 48% in front of dan, 3/12 rays
+L51.0    111.09  dump      push    70    mia       0.031  0.30   FAIL hero head off frame; FAIL occluder Cube029_2 covers 13% in front of mia (face), 3/12 rays; FAIL occluder Cube029 covers 27% in front of mia (face), 8/12 rays; FAIL hero mia faces away (179 deg off the camera line); warn hero mia in profile (98 deg): the face may hide behind a partner; warn occluder Step0 covers 78% in front of mia, 3/12 rays
+L51.1    113.15  sit       push    70    dan       0.093  0.32   
+L52.0    114.34  hug       pull    70    mia       0.087  0.33   warn hero mia in profile (105 deg): the face may hide behind a partner; warn occluder mia covers 28% in front of dan, 2/12 rays
+L53.0    115.42  door      push    70    mia       0.081  0.41   FAIL hero mia faces away (126 deg off the camera line); FAIL hero mia faces away (136 deg off the camera line); FAIL hero mia faces away (135 deg off the camera line)
+L53.1    117.28  hug       push    70    mia       0.092  0.33   FAIL hero mia faces away (158 deg off the camera line); FAIL occluder mom covers 81% in front of mia (face), 3/12 rays; FAIL hero mia faces away (133 deg off the camera line); FAIL occluder mom covers 85% in front of mia (face), 4/12 rays; FAIL hero mia faces away (138 deg off the camera line); FAIL occluder mom covers 87% in front of mia (face), 6/12 rays
+L54.0    118.36  write     push    70    mia       0.107  0.30   
+L54.1    120.10  line      truck   70    mia       0.038  0.38   warn hero mia in profile (88 deg): the face may hide behind a partner; warn hero mia in profile (89 deg): the face may hide behind a partner; warn hero mia in profile (94 deg): the face may hide behind a partner
+L55.0    121.04  kids      push    70    -         -      -      
+L56.0    122.56  letter    dolly   70    mia       0.157  0.43   FAIL hero mia faces away (177 deg off the camera line); FAIL occluder letter covers 13% in front of mia (face), 6/12 rays; FAIL occluder letter covers 18% in front of mia (face), 6/12 rays; warn mia 0.98 u from the lens
+L57.0    123.82  jog       truck   70    -         -      -      
+L57.1    125.23  crane     crane   70    pale      0.007  0.22   warn head y 0.057 (0.12-0.55); warn occluder Cube_5 covers 16% in front of pale, 2/12 rays
+L58.0    126.57  now       push    70    dan       0.159  0.45   warn low angle e -6 without low:true
+L58.1    129.93  whip      whip    70    dan       0.172  0.55   warn head y 0.551 (0.12-0.55); warn low angle e -6 without low:true; warn dan 1.08 u from the lens
+
+summary {
+ "subshots": 113,
+ "withHero": 105,
+ "headMedian": 0.09,
+ "headQ25": 0.055,
+ "headQ75": 0.116,
+ "ecuShare": 0.038,
+ "over12": 0.219,
+ "headYMedian": 0.365,
+ "captionBand": 3,
+ "cut": 1,
+ "occluder": [
+  "L3.2@11.7",
+  "L5.0@16.2",
+  "L8.1@23.1",
+  "L9.1@25.5",
+  "L10.0@26.9",
+  "L11.1@30.4",
+  "L17.1@42.9",
+  "L20.1@49.1",
+  "L23.1@55.7",
+  "L24.0@57.2",
+  "L26.1@62.2",
+  "L27.0@63.6",
+  "L28.0@65.6",
+  "L28.1@66.3",
+  "L29.0@67.9",
+  "L29.1@68.9",
+  "L30.1@70.7",
+  "L34.1@78.1",
+  "L35.1@80.1",
+  "L35.2@81.0",
+  "L36.0@81.6",
+  "L37.0@84.1",
+  "L38.0@86.2",
+  "L38.1@87.4",
+  "L40.0@90.9",
+  "L41.0@91.9",
+  "L44.1@98.3",
+  "L46.0@100.7",
+  "L46.1@101.2",
+  "L47.0@103.0",
+  "L48.0@105.1",
+  "L49.0@107.5",
+  "L49.1@108.4",
+  "L50.0@109.4",
+  "L50.1@110.5",
+  "L51.0@111.1",
+  "L53.1@117.3",
+  "L56.0@122.6"
+ ],
+ "lens": [
+  "L7.1@20.2",
+  "L11.1@30.4",
+  "L20.0@47.8",
+  "L25.0@59.1",
+  "L34.0@77.3",
+  "L36.0@81.6",
+  "L37.1@84.9",
+  "L38.2@88.0",
+  "L40.0@90.9",
+  "L42.1@94.9"
+ ],
+ "through": [
+  "L11.1@30.4",
+  "L22.0@53.3"
+ ],
+ "void": [
+  "L7.0@19.4",
+  "L20.0@47.8",
+  "L20.1@49.1",
+  "L34.0@77.3",
+  "L35.0@79.0",
+  "L35.2@81.0"
+ ],
+ "offFrame": [
+  "L14.0@34.7",
+  "L21.1@51.7",
+  "L25.0@59.1",
+  "L26.1@62.2",
+  "L29.1@68.9",
+  "L45.0@99.2",
+  "L51.0@111.1"
+ ]
+}
+
+shot grammar {"n":113,"staticShare":0,"pullShare":0.08849557522123894,"creepRate":6.504065040650385,"fastPushMax":0.47058823529411764,"comboMax":0.30973451327433627,"arcMax":0,"rotShare":0.35398230088495575,"overheadMax":0.07079646017699115,"narrowMax":0.035398230088495575,"bigMoves":8,"bigPulls":5,"easedMax":5,"shakeShotsMax":3}
+  FAIL fastPushMax 0.471 (target 0.2)
+  FAIL comboMax 0.31 (target 0.15)
+  FAIL rotShare 0.354 (target [0.15,0.35])
+  FAIL bigPulls 5 (target [2,3])
+  FAIL easedMax 5 (target 2)
+  ERROR L0.1 (1.34 s) giant: roll outside an arc (use mv:'arc')
+  ERROR L1.0 (4.05 s) line: roll outside an arc (use mv:'arc')
+  ERROR L2.0 (7.84 s) jump: roll outside an arc (use mv:'arc')
+  ERROR L3.2 (11.65 s) shut: roll outside an arc (use mv:'arc')
+  ERROR L8.1 (23.03 s) walk: roll outside an arc (use mv:'arc')
+  ERROR L10.0 (26.89 s) sling: roll outside an arc (use mv:'arc')
+  ERROR L11.1 (30.36 s) cu: roll outside an arc (use mv:'arc')
+  ERROR L14.1 (35.69 s) girl: roll outside an arc (use mv:'arc')
+  ERROR L16.0 (39.42 s) point: roll outside an arc (use mv:'arc')
+  ERROR L17.1 (42.87 s) grab: roll outside an arc (use mv:'arc')
+  ERROR L19.0 (45.58 s) night: roll outside an arc (use mv:'arc')
+  ERROR L20.1 (49.05 s) hug: roll outside an arc (use mv:'arc')
+  ERROR L22.0 (53.31 s) plan: roll outside an arc (use mv:'arc')
+  ERROR L24.1 (58.39 s) dan: roll outside an arc (use mv:'arc')
+  ERROR L26.0 (61.04 s) gate: roll outside an arc (use mv:'arc')
+  ERROR L28.0 (65.58 s) drag: roll outside an arc (use mv:'arc')
+  ERROR L30.1 (70.72 s) peek: roll outside an arc (use mv:'arc')
+  ERROR L32.0 (73.96 s) give: roll outside an arc (use mv:'arc')
+  ERROR L36.0 (81.53 s) mom: roll outside an arc (use mv:'arc')
+  ERROR L37.1 (84.89 s) rise: roll outside an arc (use mv:'arc')
+  ERROR L38.2 (88.00 s) dan: roll outside an arc (use mv:'arc')
+  ERROR L40.0 (90.90 s) heart: roll outside an arc (use mv:'arc')
+  ERROR L41.0 (91.91 s) hall: roll outside an arc (use mv:'arc')
+  ERROR L44.0 (96.92 s) grab: roll outside an arc (use mv:'arc')
+  ERROR L45.1 (99.87 s) hall: roll outside an arc (use mv:'arc')
+  ERROR L46.2 (101.80 s) run: roll outside an arc (use mv:'arc')
+  ERROR L48.0 (105.04 s) out: roll outside an arc (use mv:'arc')
+  ERROR L49.1 (108.40 s) hide: roll outside an arc (use mv:'arc')
+  ERROR L51.0 (111.05 s) dump: roll outside an arc (use mv:'arc')
+  ERROR L52.0 (114.32 s) hug: roll outside an arc (use mv:'arc')
+  ERROR L54.0 (118.33 s) write: roll outside an arc (use mv:'arc')
+  ERROR L57.0 (123.79 s) jog: roll outside an arc (use mv:'arc')
+  (47 warnings, --v to list)
+
+193 framing FAILs on 65/113 sub-shots, 5 gate FAILs, 32 grammar errors

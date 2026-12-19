@@ -27,7 +27,8 @@ function spr(x, f = 6, z = 0.45) {
   return 1 - Math.exp(-z * w * x) * (Math.cos(wd * x) + z * w / wd * Math.sin(wd * x));
 }
 const CUR = { i: 0, lt: 0, d: 1 };
-const snap = (u, a, f, z) => spr((u - a) * CUR.d, f, z);
+// FIX_PLAN B4: snap() is a TWEEN now (quadOut over 0.9 / f s: f 6 = 0.15 s), no overshoot; spr() / pop() stay for props and FX
+const snap = (u, a, f = 6) => MV.tw((u - a) * CUR.d, 0, 0.9 / f, 'quadOut');
 function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
 // ---------- renderer ----------
@@ -40,7 +41,12 @@ const out = document.getElementById('out'); out.width = W; out.height = H;
 const ctx = out.getContext('2d');
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, W / H, 0.1, 900);
+// Future/Realistic look (FIX_PLAN C2): a PMREM room environment gives plastic sheen and soft corner fill. Its level is set per
+// look (looks.js env, applyRig -> scene.environmentIntensity, 0.04-0.32). Metal stays 0 (looks.js normalizeMaterials).
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const ENV_MAP = (() => { const pm = new THREE.PMREMGenerator(renderer); const t = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); return t; })();
+scene.environment = Q.get('noenv') ? null : ENV_MAP; scene.environmentIntensity = LKS.ENV_DEFAULT; // ?noenv=1 / ?nonorm=1: A/B switches for QA
+const camera = new THREE.PerspectiveCamera(CAMV2.FOV, W / H, 0.1, 900); // the Roblox lens, 70 deg vertical (FIX_PLAN A1)
 
 // ---------- lights ----------
 // Roblox 'Future'-style rig: one warm key (sun / moon) with soft shadows, a cool sky fill (hemisphere),
@@ -187,6 +193,8 @@ let curLook = null, curLookName = 'day';
 function look(name, focus = v3(0, 0, 0)) {
   name = (CUR.sub && CUR.sub.s.look) || name; // a sub-shot { look: 'suspense' } overrides the shot's look
   const L = LOOKS[name]; curLook = L; curLookName = name;
+  // the face lives in the head texture: keep the environment's sheen off it (the decal stays ink-black and crisp)
+  for (const ch of allChars) { const m = ch.P && ch.P.HeadMesh && ch.P.HeadMesh.material; if (m && m.envMap !== ENV_MAP) { m.envMap = ENV_MAP; m.envMapIntensity = 0; m.needsUpdate = true; } }
   LKS.applyRig(L, { scene, THREE, hemi, sun, renderer, skyMat, SKIES, stars, moon, focus });
   waterLook(L.wl, L);
   setWindows(L.windows);
@@ -257,13 +265,22 @@ function assetH(name) {
 // place a model. Materials are shared between copies unless the copy is recoloured (o.clone / recolor) or has
 // house windows (each house keeps its own 'Window' so the lights can go out one house at a time).
 // o: { rx, rz, sx, parent, clone, shadow (cast), tint }
+// every loaded GLB goes through the material normaliser once (looks.js normalizeMaterials, FIX_PLAN C1): metal 0, bright
+// plastic gold / silver, opaque glass, backface culling, no shadows from Beam* / Glow*. The first place() does all of G, so props
+// cloned elsewhere (gt_cast dress-up, crowd props) share the fixed materials too.
+let NORM_ALL = false;
+function normAsset(name) {
+  if (!NORM_ALL) { NORM_ALL = true; for (const k in G) normAsset(k); }
+  const a = G[name]; if (!a || a.__norm || Q.get('nonorm')) return; a.__norm = true; LKS.normalizeMaterials(a.scene, THREE, { name });
+}
 function place(name, pos, ry = 0, s = 1, recolor = null, o = {}) {
+  normAsset(name);
   const ob = (G[name] || RBX[name]).scene.clone(true);
   if (name === 'm_pine') ob.traverse(n => { if (n.isMesh) { const c = n.material.color; if (c.r > 0.75 && c.g > 0.75 && c.b > 0.75) { n.material = n.material.clone(); n.material.color.setHex(0x3f7a3a); } } });
   ob.position.copy(pos); ob.rotation.set(o.rx || 0, ry, o.rz || 0); ob.scale.setScalar(s); if (o.sx) ob.scale.x *= o.sx;
   const cast = o.shadow ?? (assetH(name) * s > 1.1);
   ob.traverse(n => {
-    if (!n.isMesh) return; n.castShadow = cast; n.receiveShadow = true;
+    if (!n.isMesh) return; n.castShadow = cast && !n.userData.noShadow; n.receiveShadow = !n.userData.noShadow;
     const nm = n.material.name;
     if (o.clone || nm === 'Window' || (recolor && recolor[nm]) || o.tint) n.material = n.material.clone();
     if (recolor && recolor[nm]) n.material.color.set(recolor[nm]);
@@ -271,7 +288,31 @@ function place(name, pos, ry = 0, s = 1, recolor = null, o = {}) {
     if (nm === 'Window') n.material.userData.hx = pos.x + pos.z * 0.01;
     if (GLOWS(n.material) || /_glass|_neon/.test(n.name)) { if (!windowMats.includes(n.material)) windowMats.push(n.material); }
   });
-  (o.parent || world).add(ob); if (LAMP_FX[name]) LAMPS.push({ ob, name, parent: o.parent || world }); return ob;
+  (o.parent || world).add(ob); if (LAMP_FX[name]) LAMPS.push({ ob, name, parent: o.parent || world });
+  if (o.clear && Q.get('lab')) clearReg(name, ob, o.clear);
+  return ob;
+}
+// ---------- placement sanity (FIX_PLAN C6, lab only, never at render time) ----------
+// place(..., { clear: true | metres }) registers the asset; it warns at once when its box overlaps an earlier clear-checked
+// asset by more than 5 cm on every axis, and clearCheck(t) (window.CLEARCHECK in the lab) warns for every visible character
+// whose body box (feet to head, 0.25 u round the root) sinks > 5 cm into a registered asset at the current frame.
+const CLEAR = [];
+function overlapDepth(a, b) { return Math.min(a.max.x - b.min.x, b.max.x - a.min.x, a.max.y - b.min.y, b.max.y - a.min.y, a.max.z - b.min.z, b.max.z - a.min.z); }
+function clearReg(name, ob, pad) {
+  ob.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(ob), tol = typeof pad === 'number' ? pad : 0.05;
+  for (const c of CLEAR) { const d = overlapDepth(box, c.box); if (d > tol) console.warn(`[clear] ${name} overlaps ${c.name} by ${(d * 100).toFixed(0)} cm`, box.getCenter(v3(0, 0, 0)).toArray().map(v => +v.toFixed(2))); }
+  CLEAR.push({ name, ob, box, tol });
+  if (!window.CLEARCHECK) window.CLEARCHECK = clearCheck;
+}
+function clearCheck(t = null) {
+  const out = [], cb = new THREE.Box3(), c = v3(0, 0, 0);
+  for (const ch of allChars) {
+    if (!ch.g.visible) continue; ch.g.getWorldPosition(c);
+    cb.min.set(c.x - 0.25, c.y + 0.1, c.z - 0.25); cb.max.set(c.x + 0.25, c.y + 2.28 * (ch.sc / AV_SCALE), c.z + 0.25);
+    for (const a of CLEAR) { if (!a.ob.visible) continue; const d = overlapDepth(cb, a.box); if (d > a.tol) out.push({ t, char: ch.id, asset: a.name, cm: Math.round(d * 100) }); }
+  }
+  for (const w of out) console.warn(`[clear] t=${w.t ?? '?'} ${w.char} inside ${w.asset} by ${w.cm} cm`);
+  return out;
 }
 // ---------- practical glow: halos round lamp glass, warm pools on the ground under street lamps and torches ----------
 // (cheap fakes: additive sprites and decals, switched on with the night looks; the real lights are 'warm' and 'prac')
@@ -312,13 +353,14 @@ const setGround = f => { GY = f; };
 function P(name, x, z, ry = 0, s = 1, o = {}) { return place(name, v3(x, o.y ?? gy(x, z), z), ry, s, o.rc || null, o); }
 // many copies of a small prop as instanced meshes (still hand-placed: every entry is typed in): [x, z, ry, s, y?]
 function inst(name, list, o = {}) {
+  normAsset(name);
   const src = G[name].scene; src.updateMatrixWorld(true);
   const M = new THREE.Matrix4(), Mp = new THREE.Matrix4(), Qt = new THREE.Quaternion(), g = new THREE.Group();
   src.traverse(n => {
     if (!n.isMesh) return;
     const im = new THREE.InstancedMesh(n.geometry, n.material, list.length);
     list.forEach((e, i) => { Qt.setFromEuler(new THREE.Euler(e[5] || 0, e[2] || 0, e[6] || 0)); Mp.compose(v3(e[0], e[4] ?? gy(e[0], e[1]), e[1]), Qt, v3(e[3] || 1, e[3] || 1, e[3] || 1)); im.setMatrixAt(i, M.multiplyMatrices(Mp, n.matrixWorld)); });
-    im.castShadow = !!o.shadow; im.receiveShadow = true; g.add(im);
+    im.castShadow = !!o.shadow && !n.userData.noShadow; im.receiveShadow = true; g.add(im);
     if (GLOWS(n.material) && !windowMats.includes(n.material)) windowMats.push(n.material);
   });
   (o.parent || world).add(g); return g;
@@ -627,9 +669,9 @@ function clipTime(c, x, o, ch) {
   return x;
 }
 // the acting timeline: list of [t0, clip | null, o] in shot-local seconds (sorted). Each segment cross-fades in over
-// 0.2 s from whatever was playing (null = back to the base idle / walk). o: { w, s (amplitude), rate, off (clip time at t0),
+// XFADE (0.1 s, Roblox's Animate fadeTime) from whatever was playing (null = back to the base idle / walk). o: { w, s (amplitude), rate, off (clip time at t0),
 // upper (arms + head only: layered over the walk), only: [joints], loop, hold, sync }
-const XFADE = 0.2;
+const XFADE = 0.1;
 function actLayer(B, ch, list, t) {
   let k = -1; for (let i = 0; i < list.length; i++) if (list[i][0] <= t) k = i;
   if (k < 0) return;
@@ -638,7 +680,7 @@ function actLayer(B, ch, list, t) {
     const x = clipTime(c, (t - t0) * (o.rate || 1) + (o.off || 0), o, ch);
     clip(B, name, x, w * (o.w ?? 1), o.s ?? 1, o.upper ? (o.upper === 'T' ? UPPER_T : UPPER) : (o.only || null));
   };
-  const f = ease(clamp((t - list[k][0]) / XFADE));
+  const f = clamp((t - list[k][0]) / XFADE); // linear cross-fade, like AnimationTrack:Play(fadeTime)
   if (!list[k][1]) { if (k > 0) run(k - 1, 1 - f); return; }
   if (f < 1 && k > 0) run(k - 1, 1);
   run(k, f);
@@ -666,7 +708,7 @@ function clip(B, name, time, w = 1, s = 1, only = null) {
 }
 // add a rotation on top (in the joint's parent frame)
 function rot(B, k, x, y = 0, z = 0) { if (x || y || z) { _q.setFromEuler(_e.set(x, y, z)); B[k].q.premultiply(_q); } }
-// pose-to-pose: blend a joint toward an absolute rotation (w can come from spr()/snap(), so it may overshoot a bit)
+// pose-to-pose: blend a joint toward an absolute rotation (w is a tween weight, MV.tw(); clamped to 1: no overshoot)
 function aim(B, k, x, y, z, w = 1) {
   if (w <= 0) return; const ww = Math.min(w, 1);
   _q.setFromEuler(_e.set(x, y, z)); B[k].q.slerp(_q, ww); B[k].p.multiplyScalar(1 - ww);
@@ -714,90 +756,85 @@ function face2(from, to) { return Math.atan2(to.x - from.x, to.z - from.z); } //
 //   t (local seconds)  walk (phase, radians)  amp  run  sad  talk  hold  reach  point  waveR  waveL  armsUp  ring  knock
 //   scared / cower  fall  climb  cheer  clap  sit  lie  float  look (look around)  lookAt ('cam' | 'near' | Vector3)
 //   headX (> 0 looks down)  headY  face  noRefl  calm (less idle motion)
+//   FIX_PLAN B: v (the authored ground speed with walk / dist, u/s: sets the skate factor), moving (0..1: < 0.05 = stood still,
+//   the legs go to idle), glance (opt-in idle head glances, 0 by default)
+// Sets ch.verb ('walk' | 'run' | 'kneel' | 'fall' | 'hug' | 'push' | 'gesture' | 'jump' | null, read by the camera lint) and
+// ch._posed (a clip, move, interaction or arm pose is held: the life layer leaves the body alone).
 function pose(ch, p) {
   const P = ch.P, B = ch.B, t = p.t || 0, tt = t * ch.rate + ch.ph * 17, g = ch.g;
   for (const k of JK) { B[k].q.identity(); B[k].p.set(0, 0, 0); }
-  const crowd = /^[cpr]\d/.test(ch.id), live = p.calm ? 0.4 : 1;
-  ch._walk = p.walk !== undefined && !p.sit && !p.lie; ch._lie = !!p.lie;
+  const crowd = /^[cpr]\d/.test(ch.id);
+  ch._walk = p.walk !== undefined && !p.sit && !p.lie; ch._lie = !!p.lie; ch.verb = null; ch._cyc = undefined;
   const busyR = p.hold || p.reach || p.point || p.waveR || p.armsUp || p.ring || p.knock || p.scared || p.cower || p.fall || p.climb || p.cheer || p.clap;
   const busyL = p.reach || p.waveL || p.armsUp || p.scared || p.cower || p.fall || p.climb || p.cheer || p.clap || (p.hold && !p.talk);
-  let glance = 1;
+  let glance = p.glance || 0; // B3: no idle head glances unless a shot asks for them
+  ch._posed = !!(busyR || busyL || p.act || p.emote || p.mv || p.ix || p.sit || p.lie || p.talk);
   // --- base layer: locomotion or idle ---
   if (p.lie) {
-    const br = Math.sin(tt * 1.6);
-    rot(B, 'Torso', 0.02 * br); aim(B, 'ArmL', 0.05, 0, -0.08); aim(B, 'ArmR', 0.05, 0, 0.08);
-    rot(B, 'LegL', 0, 0, -0.04); rot(B, 'LegR', 0, 0, 0.05); glance = 0.5;
+    aim(B, 'ArmL', 0.05, 0, -0.08); aim(B, 'ArmR', 0.05, 0, 0.08);
+    rot(B, 'LegL', 0, 0, -0.04); rot(B, 'LegR', 0, 0, 0.05);
   } else if (p.sit) {
     clip(B, 'sit', tt);
   } else if (p.climb) {
     clip(B, 'climb', tt * 0.8); glance = 0;
-  } else if (p.walk !== undefined) {
-    // real R6 locomotion clips. With p.dist (ground covered, scene units, set by walk()) the cadence is locked to the
-    // ground: one clip cycle per stride, so the planted foot does not slide. Without it, p.walk is a phase in radians.
-    const run = p.run || p.amp > 1, s = (p.amp ?? 0.75) / 0.75;
-    const name = run && CLIPS.run ? 'run' : p.sneak && CLIPS.sneak ? 'sneak' : 'walk', c = CLIPS[name];
-    let cyc; // cycles completed
-    if (p.dist !== undefined && c && c.stride) cyc = p.dist / (c.stride * Math.max(0.35, Math.min(s, 1.3)) * (run ? 0.85 : 1) * ch.sc) + ch.ph;
+  } else if (p.walk !== undefined && (p.moving ?? 1) >= 0.05 && !(p.dist !== undefined && p.dist <= 0 && !p.walk)) {
+    // real R6 locomotion clips at the Roblox cadence (MV.cadence: clip rate = max(v, ROBLOX_SPEED) / (sc * 14.5); the feet
+    // skate when a shot moves slower than Roblox). With p.dist (ground covered) the phase follows the ground; p.v is the
+    // authored speed (default 1.6 u/s, the old stories' typical speed). Without dist, p.walk is a phase in radians.
+    const run = p.run || p.amp > 1, s = (p.amp ?? 0.75) / 0.75, c = CLIPS[p.sneak && CLIPS.sneak ? 'sneak' : 'walk'];
+    let cyc;
+    if (p.dist !== undefined) cyc = MV.cadence({ dist: p.dist, v: p.v ?? clamp(p.dist / Math.max(t, 0.5), 1.1, 9), sc: ch.sc, len: CLIPS.walk ? CLIPS.walk.len : 0.667, gait: run ? 'run' : 'walk', ph: ch.ph });
     else cyc = p.walk * ch.rate / (2 * PI);
-    if (c) clip(B, name, cyc * c.len, 1, run ? 0.85 * Math.min(s, 1.15) : s);
-    else { const a = 0.75 * s, w = Math.sin(cyc * 2 * PI); rot(B, 'LegL', -w * a); rot(B, 'LegR', w * a); rot(B, 'ArmL', w * a); rot(B, 'ArmR', -w * a); }
+    const mw = clamp(p.moving ?? 1);
+    if (mw < 1) clip(B, 'idle', t);
+    if (c && !run) clip(B, c === CLIPS.sneak ? 'sneak' : 'walk', cyc * c.len, mw, s);
+    else if (c) { clip(B, 'walk', cyc * c.len, mw, 0.8, ['LegL', 'LegR', 'Torso', 'Head']); clip(B, 'walk', cyc * c.len, mw, 1.0, ['ArmL', 'ArmR']); rot(B, 'ArmL', 0.15 * mw); rot(B, 'ArmR', 0.15 * mw); rot(B, 'Torso', -0.15 * mw); }
+    else { const a = 0.75 * s * mw, w = Math.sin(cyc * 2 * PI); rot(B, 'LegL', -w * a); rot(B, 'LegR', w * a); rot(B, 'ArmL', w * a); rot(B, 'ArmR', -w * a); }
     if (p.sad) { clip(B, 'sadwalk', t * 0.9 + ch.ph * 4, 0.85, 1, UPPER_T); rot(B, 'Head', 0.12); } // slumped arms + head over the walking legs
-    rot(B, 'Head', 0, 0.06 * Math.sin(cyc * 2 * PI), 0); // head counter-sways with the stride
-    g.position.y += Math.abs(Math.cos(cyc * 2 * PI)) * (run ? 0.05 : p.sneak ? 0.01 : 0.03);
-    glance = run ? 0 : 0.35;
+    if (run) g.position.y += Math.abs(Math.cos(cyc * 2 * PI)) * 0.04 * mw;
+    ch.verb = run ? 'run' : 'walk'; ch._posed = true; ch._cyc = cyc;
   } else {
-    clip(B, 'idle', tt * 0.6);
-    // breathing, arm sway and slow weight shifts; crowd members get one of a few stances so nobody is a copy
-    const br = Math.sin(tt * 2.1), sh = Math.sin(tt * 0.55 + ch.ph * 4);
-    rot(B, 'Torso', 0.018 * br * live, 0, 0.025 * sh * live);
-    rot(B, 'LegL', 0, 0, -0.025 * sh * live); rot(B, 'LegR', 0, 0, -0.025 * sh * live);
-    rot(B, 'ArmL', 0.05 * Math.sin(tt * 0.9) * live, 0, -(0.05 + 0.03 * br) * live);
-    rot(B, 'ArmR', 0.05 * Math.sin(tt * 0.9 + 1.7) * live, 0, (0.05 + 0.03 * br) * live);
-    rot(B, 'Head', 0.025 * br * live);
-    if (crowd) {
+    clip(B, 'idle', t + ch.ph * 7); // the R6 idle clip is the only idle (it is nearly a statue); breathing comes from the life layer
+    if (crowd) { // crowd members get one of a few still stances so nobody is a copy
       const st = ch.style;
       if (st === 1) { rot(B, 'ArmL', 0.42, 0, 0.12); rot(B, 'ArmR', 0.42, 0, -0.12); } // hands together in front
       if (st === 2) { rot(B, 'Torso', 0.05, 0.12); rot(B, 'Head', 0, 0, 0.14); } // leaning back, head tilted
-      if (st === 3) glance = 2.2; // looks around a lot
-      if (st === 4) { rot(B, 'ArmR', 0.25 + 0.15 * Math.sin(tt * 1.7), 0, 0.15); rot(B, 'LegR', -0.12, 0, 0.06); } // fidgety, one foot out
+      if (st === 4) { rot(B, 'ArmR', 0.3, 0, 0.15); rot(B, 'LegR', -0.12, 0, 0.06); } // one foot out
       if (st === 5) { rot(B, 'Torso', -0.06); rot(B, 'Head', -0.1); } // slouched
     }
   }
   // --- acting layer: real R6 clips on a per-character timeline (cross-faded), then emote shorthands ---
   if (p.act) actLayer(B, ch, p.act, t);
   if (p.emote) actLayer(B, ch, [[p.et || 0, p.emote, p.eo || {}]], t);
-  if (p.act || p.emote) glance *= 0.3;
-  // --- idle glances: every few seconds the head turns somewhere else and settles there (pose to pose) ---
+  // --- idle glances (opt in with p.glance): every few seconds the head SNAPS (1 frame) to a new small angle and holds ---
   if (glance > 0) {
-    const per = 2.4 + 2.2 * ch.ph, x = t * ch.rate + ch.ph * per * 3, n = Math.floor(x / per), dt = (x - n * per);
-    const tgt = m => (hash(m, ch.hs) > 0.42 ? (hash(m + 0.5, ch.hs) - 0.5) * 1.1 : 0);
-    const y = lerp(tgt(n - 1), tgt(n), spr(dt, 2.2, 0.55)) * glance * (p.headY !== undefined ? 0.3 : 1);
-    rot(B, 'Head', 0, Math.max(-1.1, Math.min(1.1, y)), 0);
+    const per = 2.4 + 2.2 * ch.ph, x = t * ch.rate + ch.ph * per * 3, n = Math.floor(x / per);
+    const y = (hash(n, ch.hs) > 0.42 ? (hash(n + 0.5, ch.hs) - 0.5) * 0.8 : 0) * glance;
+    rot(B, 'Head', 0, clamp(y, -0.4, 0.4), 0);
   }
-  if (p.look) { // nervous look-around: head sweeps side to side, the body follows a little
-    const l = p.look === true ? 1 : p.look, a = Math.sin(t * 1.5 + (p.lookPh ?? ch.ph) * 6) * 0.85 * l * (p.lookSgn || 1);
-    rot(B, 'Head', 0.05 * l, a, 0); rot(B, 'Torso', 0, a * 0.25, 0);
+  if (p.look) { // nervous look-around: the head snaps to a new side every 0.35-0.8 s (v4: 1 frame), the chest follows a little
+    const l = p.look === true ? 1 : p.look, m = MV.lookAround(t, { seed: ch.hs + (p.lookPh ? 7 : 0), amp: l * (p.lookSgn || 1), body: 0.25 });
+    for (const [k, x, y, z] of m.rot) rot(B, k, x, y, z);
   }
-  // --- talking: a nod on every word, mouth flaps, and arm gestures that spring in on stressed words ---
+  // --- talking (legacy p.talk): mouth flaps on the quoted words and ONE gesture per quoted stretch, tweened in over 0.2 s
+  //     and held for the stretch (no per-word nods: B6) ---
   if (p.talk) {
     const tk = p.talk === true ? 1 : p.talk, W = lineWords(), T = curT, QW = quoteWords(CUR.i);
     let mouth = false; ch._talked = true;
     for (let j = 0; j < W.length; j++) {
       if (!QW[j]) continue; // in a line with quotes only the quoted words are spoken (not "Mom said")
       const w = W[j], e = Math.max(w.e, w.s + 0.12);
-      if (T >= w.s && T < e + 0.04) { const x = clamp((T - w.s) / (e - w.s)); rot(B, 'Head', -Math.sin(PI * x) * (0.05 + 0.07 * hash(j, ch.hs)) * tk); mouth = x < 0.7; }
-      // gestures: about every third word, alternating arms / shapes; each eases into the next (pose to pose)
-      if (hash(j, ch.hs + 9) > 0.62 || j === 0) {
-        const dt = T - w.s, hold = 0.45 + 0.5 * hash(j, 3); if (dt < -0.15 || dt > hold + 0.8) continue;
-        const gw = pop(dt, 5, 0.42) * (1 - spr(dt - hold, 3.2, 0.6)) * tk * (p.calm ? 0 : 1), kind = Math.floor(hash(j, ch.hs + 4) * 4);
-        if (kind === 0 && !busyR) aim(B, 'ArmR', 1.05, 0, 0.22, gw);
-        else if (kind === 1 && !busyL) aim(B, 'ArmL', 0.95, 0, -0.25, gw);
-        else if (kind === 2 && !busyL && !busyR) { aim(B, 'ArmL', 0.8, 0, -0.25, gw); aim(B, 'ArmR', 0.8, 0, 0.25, gw); }
-        else if (!busyR) aim(B, 'ArmR', 1.5, 0, 0.12, gw);
-        rot(B, 'Torso', -0.04 * gw, 0.08 * gw * (kind === 1 ? -1 : 1));
-      }
+      if (T >= w.s && T < e + 0.04) mouth = ((T - w.s) * 4.5) % 1 < 0.55; // 4.5 Hz flaps (v4)
+      if (j > 0 && QW[j - 1]) continue; // the gesture: once, on the first word of each quoted stretch
+      let j1 = j; while (j1 + 1 < W.length && QW[j1 + 1]) j1++;
+      const gw = MV.twIO(T, w.s - 0.1, W[j1].e + 0.25, 0.2, 0.2) * tk * (p.calm ? 0 : 1), kind = Math.floor(hash(j, ch.hs + 4) * 4);
+      if (gw <= 0) continue;
+      if (kind === 0 && !busyR) aim(B, 'ArmR', 1.05, 0, 0.22, gw);
+      else if (kind === 1 && !busyL) aim(B, 'ArmL', 0.95, 0, -0.25, gw);
+      else if (kind === 2 && !busyL && !busyR) { aim(B, 'ArmL', 0.8, 0, -0.25, gw); aim(B, 'ArmR', 0.8, 0, 0.25, gw); }
+      else if (!busyR) aim(B, 'ArmR', 1.5, 0, 0.12, gw);
     }
-    ch._mouth = mouth;
+    ch._mouth = mouth; if (!ch.verb) ch.verb = 'gesture';
     if (mouth && (ch.face === 'normal' || ch.face === 'talk')) ch.setFace('talk');
     else if (ch.face === 'talk') ch.setFace(p.face || ch.o.face || 'normal');
   }
@@ -808,11 +845,13 @@ function pose(ch, p) {
   // waves: the real R6 'wave' emote, its waving middle (0.3-1.17 s) cycled; the weight (often a spring) raises the arm
   if (p.waveR) { const w = Math.min(p.waveR, 1.15), c = CLIPS.wave; if (c) clip(B, 'wave', clipTime(c, 0.3 + t * 1.15 + ch.ph * 3, { loop: [0.3, 1.17] }), Math.min(w, 1), 1, UPPER_T); else aim(B, 'ArmR', -0.22, 0, 2.55 * w, w * 3); if (w > 1) rot(B, 'ArmR', 0, 0, (w - 1) * 0.6); }
   if (p.waveL) { const w = p.waveL; aim(B, 'ArmL', -0.22, 0, -2.55 * w - Math.sin(t * 10 + ch.ph * 6) * 0.32 * w, w * 3); rot(B, 'Torso', 0, 0, -0.05 * w); rot(B, 'Head', 0, 0, 0.08 * w); }
-  if (p.armsUp) { const w = p.armsUp, j = Math.sin(t * 7 + ch.ph * 5) * 0.06 * Math.min(w, 1); aim(B, 'ArmL', -0.15, 0, -2.5 * w - j, w * 3); aim(B, 'ArmR', -0.15, 0, 2.5 * w + j, w * 3); rot(B, 'Torso', 0.08 * w); rot(B, 'Head', 0.22 * w); }
+  if (p.armsUp) { const w = Math.min(p.armsUp, 1); aim(B, 'ArmL', -0.15, 0, -2.5 * w, w * 3); aim(B, 'ArmR', -0.15, 0, 2.5 * w, w * 3); rot(B, 'Torso', 0.05 * w); rot(B, 'Head', 0.15 * w); }
   if (p.ring) { aim(B, 'ArmR', RING_AX + Math.sin(t * 22) * 0.28, 0, 0.16); rot(B, 'Torso', -0.04, 0.05 * Math.sin(t * 22), 0.03 * Math.sin(t * 22)); rot(B, 'Head', -0.12); } // shaken out in front of him, at chest height
   if (p.knock) { aim(B, 'ArmR', 1.75 - Math.max(0, Math.sin(t * 9)) * 0.5, 0, 0.1); }
-  if (p.cheer) { // jump-for-joy emote on a per-person cycle
-    const c = typeof p.cheer === 'number' ? p.cheer : 1, cy = 1.25 + 0.5 * ch.ph; clip(B, 'cheer', (tt % cy), c);
+  if (p.cheer) { // the up-pump of the R6 cheer clip looped with a 0.5 s period (ref v2 131 s), the phase loosely shared (+-0.1 s)
+    const c = typeof p.cheer === 'number' ? p.cheer : 1, u = (((t + 0.2 * ch.ph) / 0.5) % 1 + 1) % 1, tri = 1 - Math.abs(2 * u - 1);
+    clip(B, 'cheer', lerp(CHEER_PUMP[0], CHEER_PUMP[1], tri), c);
+    ch.verb = 'gesture';
   }
   if (p.clap) clip(B, 'clap', tt * 1.4, typeof p.clap === 'number' ? p.clap : 1);
   // --- fear: hands up in front of the face, leaning away, trembling ---
@@ -820,10 +859,9 @@ function pose(ch, p) {
   if (sc) {
     aim(B, 'ArmL', 1.95, 0, 0.42, sc * 2); aim(B, 'ArmR', 2.05, 0, -0.42, sc * 2);
     rot(B, 'Torso', 0.1 * sc); rot(B, 'Head', -0.12 * sc);
-    rot(B, 'LegL', 0, 0, -0.07 * sc); rot(B, 'LegR', 0, 0, 0.07 * sc);
-    const sh = Math.sin(t * 43 + ch.ph * 9) * sc; rot(B, 'Torso', 0, 0, 0.025 * sh); rot(B, 'Head', 0.03 * sh, 0.04 * Math.sin(t * 37));
+    rot(B, 'LegL', 0, 0, -0.07 * sc); rot(B, 'LegR', 0, 0, 0.07 * sc); // a held cower (no tremble layer: B6)
   }
-  if (p.fall) { const f = p.fall; clip(B, 'fall', tt, Math.min(1, f * 2)); rot(B, 'Torso', -0.5 * f); rot(B, 'Head', 0.3 * f); }
+  if (p.fall) { const f = p.fall; clip(B, 'fall', tt, Math.min(1, f * 2)); rot(B, 'Torso', -0.5 * f); rot(B, 'Head', 0.3 * f); ch.verb = 'fall'; }
   if (p.float) { // dangling feet, arms a little out, head tilted
     const s = Math.sin(t * 1.7 + ch.ph * 3);
     rot(B, 'LegL', 0.12 * s, 0, -0.04); rot(B, 'LegR', -0.12 * s, 0, 0.04); rot(B, 'ArmL', 0.05, 0, -0.22); rot(B, 'ArmR', 0.05, 0, 0.22);
@@ -856,10 +894,13 @@ function pose(ch, p) {
   // --- big body moves (lib/moves.js): p.mv = one move descriptor or an array (applied in order, each with its own m.w) ---
   if (p.mv) for (const m of [].concat(p.mv)) if (m) {
     MV.applyMove(B, g, m, MVH, m.w ?? 1);
+    if (m.verb && (m.w ?? 1) > 0.05 && ch.verb !== 'run') ch.verb = m.verb;
+    if (m.cyc !== undefined && m.verb) ch._cyc = m.cyc;
     if (m.face && !p.face && !ch._fs) ch.setFace(FC.faceKey(m.face)); // the move's face snaps on its beat; an authored face / faces timeline wins
     if (m.mouth) ch.faceVar('m');                                       // mouth-open flap (no-op when the face has no variant)
   }
-  if (p.ix) applyIX(ch, B, p.ix); // two-person interactions (lib/interact.js): the plan overrides only the joints it names
+  if (p.ix) { applyIX(ch, B, p.ix); if (p.ix.verb) ch.verb = p.ix.verb; } // two-person interactions (lib/interact.js): the plan overrides only the joints it names
+  if (!ch.verb && (p.point || p.reach || p.waveR || p.waveL || p.armsUp || p.knock || p.clap)) ch.verb = 'gesture';
   // --- authored head direction on top ---
   if (p.headX || p.headY) rot(B, 'Head', -(p.headX || 0), p.headY || 0, 0);
   // --- write the pose ---
@@ -868,8 +909,15 @@ function pose(ch, p) {
   // blink now and then (normal faces only)
   if (p.lookAt) ch._lk = { to: p.lookAt, w: p.lookW ?? 1 };
 }
-// heads that look at the camera or at the nearest person: resolved after the shot has placed the camera
+// the up-pump of the R6 cheer clip (clip seconds) that p.cheer loops with a 0.5 s period
+const CHEER_PUMP = [0.5, 0.66]; // crouched with the arms low (0.50) -> both arms straight up (0.66)
+// heads that look at the camera or at the nearest person: resolved after the shot has placed the camera.
+// FIX_PLAN B3: the head stays locked to the torso. Yaw is clamped to +-0.45 rad (L.max), pitch to +-0.3; the rest of the turn
+// goes to the WHOLE BODY (the root yaw, weighted by lookW, so a lookW tween is a body-turn tween) unless the character is
+// walking / running (it keeps its heading). A target behind the torso plane (|yaw| > 90 degrees) is never looked at.
+// Then the prop weld (B7): every prop registered with MV.weld() this frame is put on its hand, after all poses.
 const _v = v3(0, 0, 0), _v2 = v3(0, 0, 0);
+const LOOK_YAW = 0.45, LOOK_PITCH = 0.3;
 function lookPass() {
   for (const ch of allChars) {
     const L = ch._lk; if (!L || !ch.g.userData.active) continue;
@@ -881,11 +929,52 @@ function lookPass() {
       for (const o of allChars) { if (o === ch || !o.g.userData.active || !o.g.visible) continue; const d = o.g.position.distanceToSquared(ch.g.position); if (d < bd) { bd = d; best = o; } }
       if (!best) continue; to = _v2.copy(best.g.position).add(v3(0, 1.6, 0));
     }
+    if (!to || !to.isVector3) continue;
     ch.g.updateMatrixWorld(true); ch.P.Head.getWorldPosition(_v);
-    const d = _v.subVectors(to, _v).applyQuaternion(_q.copy(ch.g.quaternion).invert());
-    const yaw = clamp(Math.atan2(-d.x, -d.z), -1.15, 1.15), pit = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), -0.5, 0.5);
-    ch.P.Head.quaternion.slerp(_q.setFromEuler(_e.set(pit, yaw * 0.8, 0)), clamp(L.w));
-    ch.P.Torso.quaternion.premultiply(_q.setFromEuler(_e.set(0, yaw * 0.2 * clamp(L.w), 0)));
+    // the direction in the TORSO's frame (the head turns relative to the torso, not the root)
+    const tq = ch.P.Torso.getWorldQuaternion(_q), d = _v.subVectors(to, _v).applyQuaternion(tq.invert());
+    const yaw = Math.atan2(-d.x, -d.z), w = clamp(L.w);
+    if (Math.abs(yaw) > PI / 2 || w <= 0) continue; // behind the torso plane: never
+    const mx = L.max ?? LOOK_YAW, hy = clamp(yaw, -mx, mx), pit = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), -LOOK_PITCH, LOOK_PITCH);
+    const moving = ch.verb === 'walk' || ch.verb === 'run' || L.noBody;
+    if (!moving && !ch._lie && Math.abs(yaw) > mx + 0.02) { ch.g.rotation.y += (yaw - hy) * w; ch.g.updateMatrixWorld(true); } // turn the body
+    ch.P.Head.quaternion.slerp(_q.setFromEuler(_e.set(pit, hy, 0)), w);
+  }
+  weldPass();
+  if (Q.get('lab') && !window.ANIMLAB) window.ANIMLAB = { CH, allChars, CLIPS, MV, camera, THREE, CUR, CROWDS, welds: LAST_WELDS, // src/lint_anim.js
+    poseAt: t => { stage(t); lifePass(); lookPass(); return curT; } };
+}
+// the R6 arm centre in its joint node's local space (studs), measured from the rig (the grip is 1 stud below it)
+const ARM_C = { R: [0.5, -0.5, 0], L: [-0.5, -0.5, 0] }; // the arm block spans x 0..1 (R), y -1.5..0.5 in joint space
+// the prop weld (interface 1): MV.weld(ob, id, side, o) from the story this frame -> the prop's `Grip` empty (else its bbox
+// centre) on the R6 grip of that arm, (0, -1, 0) studs from the arm centre in arm space, the prop's +Y up the forearm.
+// o: { flip (the prop points away from the arm: a raised ticket), ry (a twist about the forearm), s (scale), off: [x, y, z]
+// (arm-space studs added to the grip) }. A held prop is NEVER placed in world space.
+const _wq = new THREE.Quaternion(), _wq2 = new THREE.Quaternion(), _wv = v3(0, 0, 0), _wflip = new THREE.Quaternion().setFromAxisAngle(v3(1, 0, 0), PI);
+function gripPos(id, side = 'R', out = v3(0, 0, 0), off = null) {
+  const ch = CH[id], J = ch.P['Arm' + side]; ch.g.updateMatrixWorld(true);
+  const c = ARM_C[side]; return J.localToWorld(out.set(c[0] + (off ? off[0] : 0), c[1] - 1 + (off ? off[1] : 0), c[2] + (off ? off[2] : 0)));
+}
+const LAST_WELDS = []; // the last frame's welds with their errors (lab / lint): { id, side, name, pre (u: where the story had put it), post }
+function weldPass() {
+  const L = MV.weldList(); LAST_WELDS.length = 0; if (!L.length) return;
+  for (const w of L) {
+    const ch = CH[w.id], ob = w.ob; if (!ch || !ob || !ch.g.userData.active) continue;
+    ob.visible = true; ch.g.updateMatrixWorld(true); ob.updateMatrixWorld(true);
+    const g0 = ob.getObjectByName('Grip'), pre = (g0 ? g0.getWorldPosition(v3(0, 0, 0)) : _db.setFromObject(ob).getCenter(v3(0, 0, 0))).distanceTo(gripPos(w.id, w.side, v3(0, 0, 0), w.o.off));
+    ch.P['Arm' + w.side].getWorldQuaternion(_wq); if (w.o.flip) _wq.multiply(_wflip); if (w.o.ry) _wq.multiply(_wq2.setFromAxisAngle(v3(0, 1, 0), w.o.ry));
+    if (ob.parent && ob.parent !== scene) { ob.parent.getWorldQuaternion(_wq2).invert(); _wq.premultiply(_wq2); }
+    ob.quaternion.copy(_wq); if (w.o.s) ob.scale.setScalar(w.o.s);
+    const gp = gripPos(w.id, w.side, v3(0, 0, 0), w.o.off); if (ob.parent) ob.parent.worldToLocal(gp);
+    ob.position.copy(gp); ob.updateMatrixWorld(true);
+    // put the Grip empty (or the bbox centre) on the grip point
+    const g = ob.getObjectByName('Grip'); let at;
+    if (g) at = g.getWorldPosition(_wv); else { _db.setFromObject(ob); at = _db.getCenter(_wv); }
+    const want = gripPos(w.id, w.side, v3(0, 0, 0), w.o.off); const dlt = want.sub(at);
+    if (ob.parent) { const p0 = ob.parent.worldToLocal(at.clone()), p1 = ob.parent.worldToLocal(at.clone().add(dlt)); ob.position.add(p1.sub(p0)); } else ob.position.add(dlt);
+    ob.updateMatrixWorld(true);
+    const post = (g ? g.getWorldPosition(v3(0, 0, 0)) : _db.setFromObject(ob).getCenter(v3(0, 0, 0))).distanceTo(gripPos(w.id, w.side, v3(0, 0, 0), w.o.off));
+    LAST_WELDS.push({ id: w.id, side: w.side, name: ob.name || '', pre: +pre.toFixed(3), post: +post.toFixed(3) });
   }
 }
 // ---------- the life layer (ANIMATOR 2): runs after the shot has posed everyone, before lookPass ----------
@@ -920,18 +1009,19 @@ function lifePass() {
   for (const ch of allChars) {
     if (!ch.g.userData.active || !ch.g.visible || ch.g.scale.x < 0.5) continue;
     const P = ch.P, hol = ch.id === 'hollow', ph = ch.ph, h = ch.hs;
-    // breathing (chest up, shoulders out, head counters) and a slow weight shift: on top of clips and held arms
-    if (!ch._walk && !ch._lie) {
-      const bp = hol ? 5.4 : 3.2 + 1.3 * ph, br = Math.sin(2 * PI * T / bp + ph * 6.3), A = hol ? 0.6 : 1;
-      const ws = Math.sin(2 * PI * T / (6.5 + 3 * hash(h, 11)) + ph * 4);
-      addRot(P.Torso, 0.014 * br * A, 0, 0.016 * ws * A);
-      addRot(P.ArmL, 0, 0, -0.022 * (br + 1) * A); addRot(P.ArmR, 0, 0, 0.022 * (br + 1) * A);
-      addRot(P.Head, -0.01 * br * A, 0, -0.012 * ws * A);
+    // breathing (B6): half amplitude, only on a free-standing idle body (no clip, move, pose or interaction held), and off in
+    // an MCU or closer (the camera < 2 u from the head). No weight shift. The arms are never touched (they hang flush).
+    if (!ch._walk && !ch._lie && !ch._posed) {
+      ch.P.Head.getWorldPosition(_vl);
+      if (_vl.distanceTo(camera.position) > 2) {
+        const bp = hol ? 5.4 : 3.2 + 1.3 * ph, br = Math.sin(2 * PI * T / bp + ph * 6.3), A = (hol ? 0.6 : 1) * 0.5;
+        addRot(P.Torso, 0.014 * br * A, 0, 0); addRot(P.Head, -0.01 * br * A, 0, 0);
+      }
     }
     // faces (lib/faces.js): the shot's word-keyed face timeline, mouth flaps / face cycling on this character's quoted words
     // with one gesture per line, and blinks every 3-5 s. A shot that used the old `talk` pose option keeps its own mouth.
     if (!(ch._talked && !ch._fs) && !(ch.face && ch.face.includes('#'))) {
-      const fs = ch._fs || { say: sp === ch ? { nods: true } : false, blink: !hol }, W = lineWords();
+      const fs = ch._fs || { say: sp === ch ? {} : false, blink: !hol }, W = lineWords();
       const spans = fs.say ? FC.spansFor(ch.id, W, fs.who !== undefined ? fs.who : SPK[CUR.i]) : [];
       const busy = { R: P.ArmR.quaternion.w < 0.95, L: P.ArmL.quaternion.w < 0.95 }; // an arm already raised over ~36 degrees
       const r = FC.faceFrame(T, { words: W, s0: shotStart(CUR.i), seed: h, base: ch.face, spans, busy }, fs);
@@ -939,15 +1029,14 @@ function lifePass() {
       if (r.v) ch.faceVar(r.v);
       for (const [j, x, y, z] of r.rots) addRot(P[j], x, y, z);
     } else if (ch._mouth && ch.face !== 'talk' && ch.face !== 'normal') ch.faceVar('m');
-    // listeners turn their heads to whoever is speaking (staggered, springy), then drift back after the quote
+    // listeners (B3): the head SNAPS (1 frame, <= 0.4 rad, the body never turns for it) to whoever is speaking, a staggered
+    // beat after the quote starts, and snaps back after it
     if (ch._listen && SP.length) {
-      const L = ch._lk; let to = L && L.to && L.to.isVector3 ? L.to.clone() : null, w = L ? L.w : 0;
       for (const q of SP) {
         if (q.ch === ch) continue;
-        const d0 = 0.08 + 0.32 * hash(h, 13), turn = Math.min(1, clamp(spr(T - q.s - d0, 2.2, 0.6), 0, 1.1)) * (1 - ease(clamp((T - q.e - 0.45 - d0) / 0.5)));
-        if (turn <= 0.01) continue; to = to ? to.lerp(q.head, turn) : q.head.clone(); w = Math.max(w * (1 - turn), 0.75 * turn, w);
+        const d0 = 0.08 + 0.32 * hash(h, 13);
+        if (T >= q.s + d0 && T < q.e + 0.45 + d0) { ch._lk = { to: q.head.clone(), w: 1, max: 0.4, noBody: true }; break; }
       }
-      if (to) ch._lk = { to, w };
     }
   }
   // lamps: every street-lamp halo shimmers a little, gas torches flicker more
@@ -962,27 +1051,24 @@ const tick = t => { const d = ((t % 0.5) + 0.5) % 0.5; return -0.06 * Math.exp(-
 function business(id, k, near, o = {}) {
   const ch = CH[id]; if (!ch || !ch.g.visible) return; const h = ch.hs, per = 4.6 + 2.4 * hash(h, 21), T = curT + hash(h, 22) * per;
   const n = Math.floor(T / per), x = T - n * per, kind = Math.floor(hash(h, n + 31) * (near ? 4 : 3)), len = 1.5 + 0.6 * hash(h, n + 32);
-  const w = clamp(spr(x, 3, 0.55), 0, 1.15) * (1 - ease(clamp((x - len) / 0.35))); if (w <= 0.01) return;
+  const w = MV.twIO(x, 0, len, 0.25, 0.25); if (w <= 0.01) return; // tween in, hold, tween out (B4)
   const P = ch.P;
   if (kind === 0) { // a look at the watch: the wrist comes up, the head goes down to it
     if (o.noWrist) return; wristUp(id, w * 0.9); ch._lk = { to: watchPos(id), w: 0.85 * Math.min(1, w) };
   } else if (kind === 1) { // weight onto one leg, a hip out
     const s = hash(h, n + 33) > 0.5 ? 1 : -1; addRot(P.Torso, 0, 0.06 * s * w, 0.05 * s * w); addRot(P.LegL, 0, 0, -0.05 * s * w); addRot(P.LegR, 0, 0, -0.05 * s * w);
   } else if (kind === 2) { // rubs the hands together in front (nervous, cold)
-    ch.g.updateMatrixWorld(true); const r = Math.sin(curT * 9 + h) * 0.05;
+    ch.g.updateMatrixWorld(true); const r = 0;
     armTo(id, 'L', ch.g.localToWorld(v3(0.05 + r, 1.15, -0.5)), 0.85 * Math.min(1, w)); armTo(id, 'R', ch.g.localToWorld(v3(-0.05 - r, 1.15, -0.5)), 0.85 * Math.min(1, w));
   } else { // a glance at the neighbour (a murmur: two small nods)
-    ch._lk = { to: near, w: 0.85 * Math.min(1, w) }; addRot(P.Head, -0.05 * Math.max(0, Math.sin(x * 9)) * w, 0, 0);
+    ch._lk = { to: near, w: x < len ? 1 : 0, max: 0.4, noBody: true }; // a 1-frame head snap to the neighbour
   }
 }
-// anticipation and follow-through on a move from local t0 to t1: a lean back before it starts, into it while moving,
-// then the body carries past upright on the stop and settles (a = strength)
+// a lean into a move from local t0 to t1 (B4: no anticipation, no follow-through settle): tweens forward over 0.15 s at the
+// start, back upright over 0.15 s at the stop, then holds (a = strength)
 function moveLean(id, t0, t1, a = 1) {
-  const t = CUR.lt; let x;
-  if (t < t0) x = 0.08 * ease(clamp((t - t0 + 0.3) / 0.3));
-  else if (t < t1) x = 0.08 - 0.21 * ease(clamp((t - t0) / 0.22));
-  else x = -0.13 * Math.cos((t - t1) * 11) * Math.exp(-(t - t1) * 5);
-  addRot(CH[id].P.Torso, x * a, 0, 0); addRot(CH[id].P.Head, -0.4 * x * a, 0, 0);
+  const x = -0.12 * MV.twIO(CUR.lt, t0, t1, 0.15, 0.15);
+  addRot(CH[id].P.Torso, x * a, 0, 0);
 }
 // steam: soft puffs rising, swelling and fading on a loop (a hot cup, fresh bread)
 function steam(pos, t, o = {}) {
@@ -995,10 +1081,12 @@ function steam(pos, t, o = {}) {
 }
 // ---- engine v2 helpers (docs/ENGINE_V2.md) ----
 // walk (or o.run: sprint) along a polyline [[x,z],...], the stride locked, the corners rounded; o.mv adds moves on top
+// The legs play the R6 clips at the Roblox cadence (MV.cadence) and go to idle when the path is done (B5).
 function walkPath(id, pts, t, o = {}) {
-  const ch = CH[id], q = MV.pathWalk(pts, t, o);
-  const loco = o.run ? MV.sprint({ dist: q.dist, sc: ch.sc, ph: ch.ph, amp: o.amp ?? 1, w: q.moving })
-                     : MV.walkCycle({ dist: q.dist, sc: ch.sc, ph: ch.ph, clips: CLIPS, t, w: q.moving, sad: o.sad, amp: o.amp });
+  const ch = CH[id], q = MV.pathWalk(pts, t, o), ts = o.t0 || 0;
+  const w = t <= ts ? 0 : q.done ? 1 - clamp((t - q.T) / 0.1) : clamp((t - ts) / 0.1); // Animate: 0.1 s idle <-> walk fades
+  const loco = o.run ? MV.sprint({ dist: q.dist, v: q.v, sc: ch.sc, ph: ch.ph, amp: o.amp ?? 1, w, clips: CLIPS, t })
+                     : MV.walkCycle({ dist: q.dist, v: q.v, sc: ch.sc, ph: ch.ph, clips: CLIPS, t, w, sad: o.sad, amp: o.amp });
   const { run, amp, sad, speed, t0, round, accel, y, ...rest } = o;
   S(id, v3(q.x, y ?? gy(q.x, q.z), q.z), q.ry, { t, ...rest, mv: [loco, ...[].concat(o.mv || [])] }); return q;
 }
@@ -1011,9 +1099,10 @@ const crowdDeps = () => ({ THREE, RBX, AVMETA, headTex, faceVar, parent: world, 
 function crowd(name, TL, lt = CUR.lt) { const C = CROWDS[name]; if (!C) return null; C.stats = crowdFrame(C, lt, TL, camera, CH_H); return C; }
 // particles / crust / stone (lib/fx.js): created in boot (FXS), CRUST is the town's Grey crust group
 let FXS = null, CRUST = null;
-function walk(id, a, b, u, t, o = {}) { // walk from a to b, facing the way it goes; the stride is locked to the ground covered
-  const pos = a.clone().lerp(b, u), dist = Math.hypot(b.x - a.x, b.z - a.z) * u;
-  return S(id, pos, face2(a, b) + PI, { walk: t * (o.speed || 9), dist, amp: o.amp ?? ((o.speed || 9) >= 13 ? 1 : 0.75), t, run: (o.speed || 9) >= 13, ...o });
+function walk(id, a, b, u, t, o = {}) { // walk from a to b, facing the way it goes, at the Roblox cadence (o.v: the ground speed, u/s;
+  // default dist / t, i.e. u grows linearly from t = 0). o.run (or the old o.speed >= 13): run.
+  const pos = a.clone().lerp(b, u), dist = Math.hypot(b.x - a.x, b.z - a.z) * u, run = o.run || (o.speed || 9) >= 13;
+  return S(id, pos, face2(a, b) + PI, { walk: t * (o.speed || 9), dist, v: o.v ?? dist / Math.max(t, 0.3), amp: o.amp ?? (run ? 1 : 0.75), t, run, moving: u > 0 && u < 1 ? 1 : 0, ...o });
 }
 
 function hash(a, b) { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); }
@@ -1065,7 +1154,7 @@ function cutWalls(list = []) { for (const k in WALLS) for (const n of WALLS[k]) 
 const FRAMES = {};
 const frameOf = f => (f && FRAMES[f]) || null;
 let CAM_V2 = !!Q.get('camv2');
-function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
+function cam(p0, p1, l0, l1, u, fov = CAMV2.FOV, shake = 0, t = 0) {
   const o = CUR.sub; cutWalls(o && o.s.cut); let roll = 0, f = fov, zoom = 1, wUpOn = false;
   camera.up.set(0, 1, 0);
   if (!o) { // fallback for a line without an authored list: the shot's own move, linear, nothing added
@@ -1074,8 +1163,9 @@ function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
     const s = o.s, O = frameOf(s.fr), A = a => a && (O ? [a[0] + O.x, a[1] + O.y, a[2] + O.z] : a);
     const spec = { ...s, L: A(s.L), L1: A(s.L1), P: A(s.P), P1: A(s.P1), fg: A(s.fg), kid: A(s.kid), top: A(s.top) };
     if (s.trk) { const ch = CH[s.trk[0]], of = s.trk[1] || [0, 1.5, 0], w = s.trk[2] ?? 1, p = ch.g.position; spec.L = (spec.L || [p.x, p.y, p.z]).map((x, j) => lerp(x, [p.x, p.y, p.z][j] + of[j], w)); }
-    const c = CAMV2.shotCam(spec, CUR.st, Math.max(0.01, o.t1 - o.t0), { t: curT, i: CUR.i * 7 + CUR.k, pos: id => { const p = CH[id].g.position; return [p.x, p.y, p.z]; } });
-    CAMV2.applyCam(camera, c); _c0.set(c.target[0], c.target[1], c.target[2]);
+    if (spec.mv === 'insert' && !spec.box && s.prop) spec.box = propBox(s.prop); // insert: frame the prop's world box
+    const c = CAMV2.shotCam(spec, CUR.st, Math.max(0.01, o.t1 - o.t0), { t: curT, i: CUR.i * 7 + CUR.k, aspect: W / H, ground: gy, pos: id => { const p = CH[id].g.position; return [p.x, p.y, p.z]; } });
+    CAMV2.applyCam(camera, c); _c0.set(c.look[0], c.look[1], c.look[2]); // _c0 = the subject point (the aim sits below it: head 0.37)
     if (!s.keepNear) clearLens(s.clearR || 0.7);
     return;
   } else {
@@ -1099,7 +1189,7 @@ function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
       _c0.copy(o0).addScaledVector(up, -r * (s.wl ?? 0)); camera.position.copy(o0).addScaledVector(n, r).addScaledVector(up, -r * (s.wt ?? 0.3)).addScaledVector(side, r * (s.ws ?? 0.15)); _wUp.copy(up); wUpOn = true;
     }
     if (s.roll) roll = lerp(s.roll[0], s.roll[1], su) * PI / 180;
-    f = s.fov1 !== undefined ? lerp(s.fov || fov, s.fov1, su) : (s.fov || fov);
+    f = s.fov1 !== undefined ? lerp(s.fov || CAMV2.FOV, s.fov1, su) : (s.fov || CAMV2.FOV); // legacy specs get the 70 deg lens too
     if (s.crash) zoom = 1 + s.crash * ease(clamp((CUR.lt - o.tc) / 0.22));
     shake = s.shake ?? shake;
   }
@@ -1112,12 +1202,115 @@ function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
   camera.fov = 2 * Math.atan(Math.tan(f * PI / 360) / zoom) * 180 / PI; camera.updateProjectionMatrix();
   if (!(o && o.s.keepNear)) clearLens(o && o.s.clearR || 0.7);
 }
-// hide extras whose body would sit right on the lens (a big blurred block of colour); the hero stays
+// ---- camera lint probe (FIX_PLAN A6-A12): window.CAMLINT(t, o) poses frame t (no render) and checks the framing ----
+// shot size (head % of H), head y, head cut by the frame, occluders between the lens and the hero, characters within
+// 1.2 u of the lens, through-geometry (near pixels / corner rays), void (rays that see nothing indoors), overhead
+// readability, insert box, camera height. window.CAMLINT.shots() lints the whole SUB list (CAMV2.lintShots).
+// Driven by src/lint_cam.js. o: { grid: [nx, ny] (through-geometry rays, default [12, 21]) }.
+const _rc = new THREE.Raycaster(), _lb = new THREE.Box3(), _lp = v3(0, 0, 0), _lq = v3(0, 0, 0);
+function camLint(t, o = {}) {
+  stage(t); lightEvents(); lifePass(); lookPass();
+  sky.position.copy(camera.position); scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+  const s = CUR.sub ? CUR.sub.s : {}, fails = [], warns = [];
+  const fwd = camera.getWorldDirection(v3(0, 0, 0)), cup = v3(0, 1, 0).applyQuaternion(camera.quaternion), crt = v3(1, 0, 0).applyQuaternion(camera.quaternion);
+  const res = { t: +t.toFixed(3), line: CUR.i, k: CUR.k, tag: CUR.tag, su: +CUR.su.toFixed(2), mv: s.mv || 'push', fov: +camera.fov.toFixed(1), fails, warns };
+  const P2 = p => { _lq.copy(p).project(camera); return [_lq.x, _lq.y, _lq.z]; }; // NDC (z > 1 = behind)
+  const ancestorCH = obj => { for (let n = obj; n; n = n.parent) for (const id in CH) if (CH[id].g === n) return id; return null; };
+  // what the lens can see: visible, opaque-ish meshes, the sky and reflection-only doubles excluded
+  const meshes = []; scene.traverseVisible(n => {
+    if (!(n.isMesh) || n === sky) return; const m = Array.isArray(n.material) ? n.material[0] : n.material;
+    if (!m || m.visible === false || m.colorWrite === false || (m.transparent && m.opacity < 0.05) || m.blending === THREE.AdditiveBlending) return;
+    if (/^(Beam|Glow)/.test(n.name)) return;
+    for (let q = n; q; q = q.parent) { if (q === sky || (q.userData && q.userData.reflOnly)) return; }
+    meshes.push(n);
+  });
+  const cast = (org, dir, far) => { _rc.set(org, dir); _rc.near = 0.02; _rc.far = far; const h = _rc.intersectObjects(meshes, false); return h[0] || null; };
+  const cover = obj => { _lb.setFromObject(obj); if (_lb.isEmpty()) return 0; if (_lb.distanceToPoint(camera.position) < 0.3) return 1;
+    let x0 = 1, x1 = -1, y0 = 1, y1 = -1, behind = 0; for (let m = 0; m < 8; m++) { _lp.set(m & 1 ? _lb.max.x : _lb.min.x, m & 2 ? _lb.max.y : _lb.min.y, m & 4 ? _lb.max.z : _lb.min.z); const q = P2(_lp); if (q[2] > 1) { behind++; continue; } x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    if (behind) return behind === 8 ? 0 : 1; return Math.max(0, Math.min(1, x1) - Math.max(-1, x0)) * Math.max(0, Math.min(1, y1) - Math.max(-1, y0)) / 4; };
+  // the hero: spec.who / spec.hero, else the visible character whose head is nearest the subject point _c0
+  const vis = Object.keys(CH).filter(id => CH[id].g.visible && !CH[id].g.userData.reflOnly);
+  const headOf = id => CH[id].P.HeadMesh.getWorldPosition(v3(0, 0, 0));
+  let hero = s.who || s.hero; if (!hero || !vis.includes(hero)) { const fr = vis.filter(id => { const q = P2(headOf(id)); return q[2] < 1 && Math.abs(q[0]) < 1.1 && Math.abs(q[1]) < 1.1; }); hero = (fr.length ? fr : vis).sort((a, b) => headOf(a).distanceTo(_c0) - headOf(b).distanceTo(_c0))[0] || null; } // in frame first
+  res.hero = hero;
+  if (hero) {
+    const ch = CH[hero], sf = ch.g.scale.y * ch.sc / AV_SCALE, hc = headOf(hero), hh = (CAMV2.HEAD_H || 0.49) * sf, q = P2(hc);
+    const qa = P2(hc.clone().addScaledVector(cup, hh / 2)), qb = P2(hc.clone().addScaledVector(cup, -hh / 2));
+    const dist = hc.clone().sub(camera.position).dot(fwd);
+    res.head = { size: +(Math.abs(qa[1] - qb[1]) / 2).toFixed(3), y: +((1 - q[1]) / 2).toFixed(3), x: +((1 + q[0]) / 2).toFixed(3), d: +dist.toFixed(2),
+      camDy: +(camera.position.y - hc.y).toFixed(2), e: +(Math.asin(clamp((camera.position.y - _c0.y) / Math.max(1e-3, camera.position.distanceTo(_c0)), -1, 1)) * 180 / PI).toFixed(1) };
+    const inFront = q[2] < 1 && dist > 0;
+    const cut = [-1, 1].some(sx => [-1, 1].some(sy => { const c = P2(hc.clone().addScaledVector(crt, sx * 0.55 * hh).addScaledVector(cup, sy * hh / 2)); return Math.abs(c[0]) > 1 || Math.abs(c[1]) > 1 || c[2] > 1; }));
+    if (!inFront || Math.abs(q[0]) > 1 || Math.abs(q[1]) > 1) fails.push('hero head off frame');
+    else {
+      if (cut && !s.ecu) fails.push('head cut by the frame edge');
+      if (res.head.y < 0.12 || res.head.y > 0.55) (CUR.su > 0.05 && CUR.su < 0.95 ? fails : warns).push(`head y ${res.head.y} (0.12-0.55)`);
+      if (res.head.y > 0.62 && res.head.y < 0.72) fails.push('head in the caption band');
+      if (res.head.size > 0.20 && !s.ecu) warns.push(`ECU head ${res.head.size}`);
+      // which way the hero's face points (R6: rotY 0 faces -Z): a back view hides the face and the verb (allowed with back:true)
+      const hf = v3(0, 0, -1).transformDirection(ch.P.HeadMesh.matrixWorld), tc = camera.position.clone().sub(hc); hf.y = 0; tc.y = 0;
+      res.head.face = hf.lengthSq() > 1e-6 && tc.lengthSq() > 1e-6 ? +(hf.angleTo(tc) * 180 / PI).toFixed(0) : 0;
+      if (res.head.face > 110 && !s.back && !(fwd.y < -Math.sin(60 * PI / 180))) fails.push(`hero ${hero} faces away (${res.head.face} deg off the camera line)`);
+      else if (res.head.face > 80 && !s.back) warns.push(`hero ${hero} in profile (${res.head.face} deg): the face may hide behind a partner`);
+      const over = fwd.y < -Math.sin(60 * PI / 180);
+      res.overhead = over;
+      if (over && res.head.size < 0.04) fails.push(`overhead: hero head ${res.head.size} < 0.04 H`);
+      if (!over && res.head.e < -5 && !s.low && s.mv !== 'scale') warns.push(`low angle e ${res.head.e} without low:true`);
+      if (!over && res.head.camDy < -0.3 && res.head.size > 0.06 && s.mv !== 'scale' && !s.low) warns.push(`camera ${-res.head.camDy} u below the hero head on a MS`);
+            // 12 rays: a 3x4 grid on the head (2 rows), the upper and the mid torso. An occluder FAILs when it blocks a face ray or >= 4 rays and covers > 12% of the frame;
+      // a hug partner or a prop over the torso alone is a warning. OTS: the listener (fg) is the deliberate edge occluder.
+      if (!(s.fg === 'threat' || s.fg === 'crowd')) {
+        const otsFg = s.mv === 'ots' && Array.isArray(s.fg) ? vis.filter(id => id !== hero).sort((a, b) => headOf(a).distanceToSquared(v3(...s.fg)) - headOf(b).distanceToSquared(v3(...s.fg)))[0] : null;
+        const hits = {};
+        [0.05, -0.2, -0.5, -0.85].forEach((ry, row) => { for (const rx2 of [-0.18, 0, 0.18]) {
+          const p = hc.clone().addScaledVector(crt, rx2 * sf).addScaledVector(cup, ry * sf), dir = p.clone().sub(camera.position), D = dir.length();
+          const h = cast(camera.position, dir.normalize(), D - 0.04); if (!h) continue;
+          const who = ancestorCH(h.object); if (who === hero || (who && who === otsFg)) continue;
+          const key = who || h.object.name || h.object.uuid, H = hits[key] = hits[key] || { n: 0, face: false, obj: who ? CH[who].g : h.object };
+          H.n++; if (row < 2) H.face = true;
+        } });
+        for (const [key, H] of Object.entries(hits)) { const cv = cover(H.obj); if (cv <= 0.12) continue;
+          ((H.face || H.n >= 4) ? fails : warns).push(`occluder ${key} covers ${(cv * 100).toFixed(0)}% in front of ${hero}${H.face ? ' (face)' : ''}, ${H.n}/12 rays`); }
+      }
+    }
+  }
+  // characters too close to the lens (any part within 1.2 u)
+  for (const id of vis) { let dmin = 1e9; CH[id].g.traverse(n => { if (n.isMesh && n.visible) { _lb.setFromObject(n); dmin = Math.min(dmin, _lb.distanceToPoint(camera.position)); } });
+    if (dmin < 1.2) (id === hero ? warns : fails).push(`${id} ${dmin.toFixed(2)} u from the lens`); }
+  // through-geometry and void: a grid of pixel rays and the 4 frustum corners
+  const [nx, ny] = o.grid || [12, 21]; let near = 0, miss = 0, N = 0; const nd = new THREE.Vector2();
+  for (let j = 0; j < ny; j++) for (let i2 = 0; i2 < nx; i2++) { nd.set(-1 + (2 * i2 + 1) / nx, 1 - (2 * j + 1) / ny); _rc.setFromCamera(nd, camera); _rc.near = 0.02; _rc.far = 900;
+    const h = _rc.intersectObjects(meshes, false)[0]; N++; if (!h) miss++; else if (h.distance < 0.6) near++; }
+  res.near = +(near / N).toFixed(3); res.sky = +(miss / N).toFixed(3);
+  if (res.near > 0.08) fails.push(`through-geometry: ${(res.near * 100).toFixed(0)}% of rays hit within 0.6 u`);
+  let corner = 0; for (const [cx, cy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { nd.set(cx, cy); _rc.setFromCamera(nd, camera); _rc.near = 0.02; _rc.far = 0.4; if (_rc.intersectObjects(meshes, false).length) corner++; }
+  if (corner) fails.push(`through-geometry: ${corner} frustum corner ray(s) hit within 0.4 u`);
+  const indoor = !!(curLook && curLook.indoor) || !sky.visible;
+  res.indoor = indoor;
+  if (indoor && res.sky > 0.03) fails.push(`void: ${(res.sky * 100).toFixed(0)}% of rays see nothing (set edge) on an interior look`);
+  // inserts: the whole prop inside the frame at the end
+  if (s.mv === 'insert' && CUR.su > 0.9) { const bx = s.box || (s.prop && propBox(s.prop)); if (bx) { let out = 0; for (let m = 0; m < 8; m++) { const q = P2(v3(bx[m & 1][0], bx[(m >> 1) & 1][1], bx[(m >> 2) & 1][2])); if (Math.abs(q[0]) > 1 || Math.abs(q[1]) > 1 || q[2] > 1) out++; } if (out) fails.push(`insert: ${out} prop box corner(s) outside the frame`); } }
+  return res;
+}
+// every authored sub-shot as { s, d, i, line, k, tag, T0 } (i = the default-move index cam() uses)
+function camShots() { const out = []; for (const [line, L] of Object.entries(SUBS)) L.forEach((o, k) => out.push({ s: o.s, d: Math.max(0.01, o.t1 - o.t0), i: +line * 7 + k, line: +line, k, tag: o.s.tag || '', T0: shotStart(+line) + o.t0, T1: shotStart(+line) + o.t1 })); return out; }
+window.CAMLINT = camLint; window.CAMSHOTS = camShots;
+camLint.shots = () => { const L = camShots(); const r = CAMV2.lintShots(L); r.errors = (r.errors || []).map(e => e.replace(/^#(\d+)/, (m, j) => `L${L[+j].line}.${L[+j].k} (${L[+j].T0.toFixed(2)} s)`)); r.warns = (r.warns || []).map(e => e.replace(/^#(\d+)/, (m, j) => `L${L[+j].line}.${L[+j].k} (${L[+j].T0.toFixed(2)} s)`)); return r; };
+// LAST RESORT: hide extras whose body would sit right on the lens (a big blurred block of colour); the hero stays.
+// A per-frame hide is a pop risk, so every hide is logged once per sub-shot (window.CAMHIDES, console.info) and the
+// staging should be fixed instead (window.CAMLINT / src/lint_cam.js flag characters within 1.2 u of the lens).
+const CAMHIDES = window.CAMHIDES = [], _hid = new Set();
 function clearLens(R) {
   const c = camera.position;
   for (const id in CH) { const g = CH[id].g; if (!g.visible || id === 'dan' || (CUR.keep && CUR.keep.includes(id))) continue;
     const y = clamp(c.y, g.position.y, g.position.y + 3 * g.scale.y), d = Math.hypot(c.x - g.position.x, c.y - y, c.z - g.position.z);
-    if (d < R) { g.visible = false; g.userData.active = false; } }
+    if (d < R) { g.visible = false; g.userData.active = false;
+      const key = `${CUR.i}.${CUR.k}:${id}`; if (!_hid.has(key)) { _hid.add(key); CAMHIDES.push({ line: CUR.i, k: CUR.k, tag: CUR.tag, id, t: +curT.toFixed(2), d: +d.toFixed(2) }); console.info('clearLens hid', key, 't', curT.toFixed(2)); } } }
+}
+// an insert's prop: an Object3D, a function returning one, or a box [[x0,y0,z0],[x1,y1,z1]] -> its world AABB
+function propBox(pr) {
+  const o = typeof pr === 'function' ? pr() : pr; if (Array.isArray(o)) return o;
+  o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); return [[b.min.x, b.min.y, b.min.z], [b.max.x, b.max.y, b.max.z]];
 }
 
 
@@ -1143,7 +1336,7 @@ function fitReach(id, side, target, max = 0.6) {
   ch.g.position.x += dx * k; ch.g.position.z += dz * k; ch.g.updateMatrixWorld(true);
 }
 // world position of a hand (end of the arm) and of the watch face
-function handPos(id, side = 'R') { const ch = CH[id]; ch.g.updateMatrixWorld(true); return ch.P['Arm' + side].localToWorld(v3(0, -1.9, 0)); }
+function handPos(id, side = 'R') { return gripPos(id, side); } // the R6 grip: (0, -1, 0) studs from the arm centre (was 0.5 stud inside, 0.4 below)
 function watchPos(id) { const ch = CH[id]; ch.g.updateMatrixWorld(true); return ch.watch ? ch.watch.localToWorld(v3(0, 0, 0.37)) : handPos(id, 'L'); }
 const sitY = id => -0.6 * CH[id].sc / AV_SCALE;
 const faceTo = (from, to) => face2(from, to) + PI; // heading that makes a character face `to`
@@ -1152,7 +1345,7 @@ const RY_E = -PI / 2, RY_W = PI / 2, RY_N = PI, RY_S = 0; // facing +X / -X / +Z
 // a reaction face swap on word time tw: face a, then b, with a blink across the switch (a cartoon double-take)
 function rx(t, tw, a, b) { return t < tw ? a : t < tw + 0.09 && faceVar(b, 'b') ? b + '#b' : b; }
 function fw(t, f0, list) { let f = f0; for (const [w, ff] of list) if (t >= (typeof w === 'number' ? w : wd(w, 0, 0.5))) f = ff; return f; }
-function camAt(p, l, fov = 45, roll = 0) { camera.up.set(0, 1, 0); camera.position.copy(p); camera.lookAt(l); camera.rotateZ(roll * PI / 180); camera.fov = fov; camera.updateProjectionMatrix(); }
+function camAt(p, l, fov = CAMV2.FOV, roll = 0) { camera.up.set(0, 1, 0); camera.position.copy(p); camera.lookAt(l); camera.rotateZ(roll * PI / 180); camera.fov = fov; camera.updateProjectionMatrix(); }
 // a raised wrist: the left forearm comes up in front of the chest so its owner (and we) read the watch
 function wristUp(id, w = 1, o = {}) {
   if (w <= 0) return; const ch = CH[id]; ch.g.updateMatrixWorld(true);

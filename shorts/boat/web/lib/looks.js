@@ -69,13 +69,13 @@ export function skyPaints(v3) {
 //   vig     { a, r0, r1, col, cy } radial vignette: alpha at the corner, inner/outer radius as a fraction of H
 const LK = {
   day: {
-    sky: 'day2', fog: [0xc4d4e2, 70, 330], hemi: [0xbcd6ff, 0x8a7a62, 1.7], sun: [0xffd49c, 3.5, [15, 60, -25]], exp: 1.1,
+    sky: 'day2', fog: [0xc4d4e2, 70, 330], hemi: [0xbcd6ff, 0x8a7a62, 1.7], sun: [0xffd49c, 3.5, [28, 22, -10]], exp: 1.1, // sun ~37 deg up from +x (Future look: low sun, crisp long shadows; from the side so the tall walls do not shade a whole street)
     night: false, stars: false, windows: 0, lamps: false, prac: 0, fill: [0xffffff, 0], water: 0x9fb0b4, wl: 'day',
     css: 'saturate(1.04) contrast(1.06)', bloom: [0.66, 3.2, 0.4],
     tone: ['rgba(255,220,170,0.26)', 'rgba(160,170,200,0.08)'], lift: [12, 13, 16], vig: { a: 0.12, r0: 0.34, r1: 0.74, col: [10, 14, 24], cy: 0.47 } },
   // hope / home / the lure: golden low sun, the warmest look (R-B >= +45)
   hope: {
-    sky: 'day', fog: [0xeccaa0, 60, 290], hemi: [0xffe6c8, 0x8a6a48, 1.85], sun: [0xffc88e, 4.0, [15, 45, -25]], exp: 1.06,
+    sky: 'day', fog: [0xeccaa0, 60, 290], hemi: [0xffe6c8, 0x8a6a48, 1.85], sun: [0xffc88e, 4.0, [28, 20, -10]], exp: 1.06, // ~34 deg
     night: false, stars: false, windows: 0.3, lamps: false, prac: 0, fill: [0xffffff, 0], water: 0x9fb0b4, wl: 'day',
     css: 'saturate(0.85) contrast(1.06)', bloom: [0.62, 3.2, 0.55],
     tone: ['rgba(255,196,120,0.2)', 'rgba(255,170,100,0.08)'], lift: [14, 9, 3], vig: { a: 0.14, r0: 0.34, r1: 0.74, col: [30, 14, 0], cy: 0.47 } },
@@ -116,6 +116,11 @@ const LK = {
     css: 'saturate(1.02) contrast(1.08)', bloom: [0.62, 3.2, 0.45],
     tone: ['rgba(255,214,160,0.16)', 'rgba(110,120,150,0.12)'], lift: [0, 0, 0], vig: { a: 0.28, r0: 0.3, r1: 0.72, col: [12, 8, 4], cy: 0.47 } },
 };
+// env: scene.environmentIntensity (the PMREM RoomEnvironment: plastic sheen + soft corner fill of Roblox Future lighting).
+// The room is neutral white, so night looks keep it low (it would grey the navy) and the lamp pools do the work.
+export const ENV_DEFAULT = 0.12;
+const ENV_LEVEL = { day: 0.12, hope: 0.1, cold: 0.12, dusk: 0.08, night: 0.03, suspense: 0.02, interior: 0.05, interiorDay: 0.1 };
+for (const [k, v] of Object.entries(ENV_LEVEL)) if (LK[k]) LK[k].env = v;
 LK.morning = { ...LK.hope, sky: 'dawn', sun: [0xffae62, 4.3, [-46, 17, -40]], fog: [0xf4c494, 55, 260] };
 // old scene.js names -> new looks (so existing shots keep working)
 export const ALIAS = { indoor: 'interior', office: 'interiorDay', fog: 'cold' };
@@ -150,7 +155,7 @@ export function mixLooks(a, b, k) {
     exp: lerp(A.exp, B.exp, k), windows: lerp(A.windows, B.windows, k), prac: lerp(A.prac, B.prac, k),
     fill: [lerpHex(A.fill[0], B.fill[0], k), lerp(A.fill[1], B.fill[1], k)],
     bloom: lerpArr(A.bloom, B.bloom, k), tone: [lerpRgba(A.tone[0], B.tone[0], k), lerpRgba(A.tone[1], B.tone[1], k)],
-    lift: lerpArr(A.lift, B.lift, k),
+    lift: lerpArr(A.lift, B.lift, k), env: lerp(A.env ?? ENV_DEFAULT, B.env ?? ENV_DEFAULT, k),
     vig: { a: lerp(A.vig.a, B.vig.a, k), r0: lerp(A.vig.r0, B.vig.r0, k), r1: lerp(A.vig.r1, B.vig.r1, k), col: lerpArr(A.vig.col, B.vig.col, k), cy: lerp(A.vig.cy, B.vig.cy, k) },
     css: mixCss(A.css, B.css, k),
   };
@@ -166,6 +171,8 @@ function mixCss(a, b, k) { // 'saturate(x) contrast(y) brightness(z)' blended pe
 //    R = { scene, THREE, hemi, sun, renderer, skyMat, SKIES, stars, moon, focus } ; returns the look object.
 export function applyRig(L, R) {
   const { THREE } = R;
+  // Future/Realistic plastic sheen: the PMREM room environment (scene.environment, built once in scene.js) at the look's level
+  if (R.scene.environment) R.scene.environmentIntensity = L.env ?? ENV_DEFAULT;
   if (R.skyMat.map !== R.SKIES[L.sky]) { R.skyMat.map = R.SKIES[L.sky]; R.skyMat.needsUpdate = true; }
   if (!R.scene.fog) R.scene.fog = new THREE.Fog(L.fog[0], L.fog[1], L.fog[2]);
   else { R.scene.fog.color.set(L.fog[0]); R.scene.fog.near = L.fog[1]; R.scene.fog.far = L.fog[2]; }
@@ -262,4 +269,66 @@ export function frameStats(ctx, W, H, step = 4) {
 export function checkLook(st, name) {
   const T = TARGETS[ALIAS[name] || name]; if (!T) return [];
   return ['luma', 'dark', 'warm', 'rb', 'sat'].filter(k => st[k] < T[k][0] || st[k] > T[k][1]).map(k => `${k} ${st[k].toFixed(2)} not in [${T[k]}]`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 9. Material normaliser (FIX_PLAN C1, MODEL_DIAG root causes 1-3, 8): every loaded GLB goes through this once, so the
+//    old assets follow the SmoothPlastic rules without a re-export. Mutates the materials in place (they are shared by
+//    every clone). normalizeMaterials(root, THREE, { name, log }) -> list of changes (also logged once per asset).
+//    - metalness -> 0. Metal (>= 0.25) that is gold-ish becomes bright plastic gold #FFC93C (rough 0.35; a dark gold
+//      #D99A1E keeps a two-tone part readable); light silver-ish metal becomes #C8CDD3; dark iron keeps its colour.
+//    - transparent / BLEND -> opaque, except Glow* / Beam* / Card* (node or material). Glass, tint and panes become
+//      opaque dark blue-grey #2E3A48 rough 0.1; lamp glass and windows keep their colour (they glow at night).
+//    - side -> FrontSide unless Card* / Leaf* / Cloth* / Flag* or the mesh is a flat sheet (a single plane needs both sides).
+//    - Beam* / Glow*, additive and transparent meshes are tagged userData.noShadow (scene.js place() keeps castShadow off).
+//    - texture anisotropy <= 4, mipmaps on.
+export const GOLD = 0xeda617, GOLD_DARK = 0xbf7f0e, SILVER = 0xc8cdd3, GLASS = 0x2e3a48;
+const FX_RE = /beam|glow/i, CARD_RE = /^card(?!board)/i, TWO_RE = /^(card(?!board)|leaf|cloth|flag|banner|bunting)/i;
+const GLASS_RE = /glass|tint|pane|windscreen|windshield/i, KEEP_COL_RE = /^(window|lampglass|glow)|neon/i;
+export function normalizeMaterials(root, THREE, o = {}) {
+  const changes = [], seen = new Set(), flat = new Map();
+  const isFlat = g => { if (!flat.has(g)) { g.computeBoundingBox(); const s = g.boundingBox.getSize(new THREE.Vector3()); const a = [s.x, s.y, s.z].sort((x, y) => x - y); flat.set(g, a[0] < Math.max(0.002, a[2] * 0.004)); } return flat.get(g); };
+  const chain = n => { const ns = []; for (let p = n; p && p !== root.parent; p = p.parent) if (p.name) ns.push(p.name); return ns; };
+  root.traverse(n => {
+    if (!n.isMesh) return;
+    const names = chain(n), mats = Array.isArray(n.material) ? n.material : [n.material];
+    for (const m of mats) {
+      if (!m) continue;
+      const all = [...names, m.name || ''], fx = all.some(x => FX_RE.test(x)), card = all.some(x => CARD_RE.test(x)), two = all.some(x => TWO_RE.test(x));
+      if (fx || m.blending === THREE.AdditiveBlending || (m.transparent && (fx || card))) n.userData.noShadow = true;
+      if (!two && m.side !== THREE.FrontSide && !isFlat(n.geometry)) {
+        // a mesh shares the material with sheets elsewhere? only cull when every user is solid (checked per material below)
+        m.userData.__solidUse = (m.userData.__solidUse ?? true);
+      } else if (m.side !== THREE.FrontSide) m.userData.__solidUse = false;
+      if (seen.has(m) || m.userData.__norm) continue; seen.add(m); m.userData.__norm = 1;
+      const ch = [];
+      if (m.metalness !== undefined && m.metalness > 0) {
+        if (m.metalness >= 0.25 && m.color && !m.map) {
+          const { h, s, l } = m.color.getHSL({}, THREE.SRGBColorSpace);
+          if (h > 0.06 && h < 0.18 && s > 0.35) { m.color.setHex(l < 0.5 ? GOLD_DARK : GOLD); m.roughness = 0.35; ch.push('gold'); }
+          else if (s < 0.25 && l > 0.55) { m.color.setHex(SILVER); m.roughness = Math.min(m.roughness, 0.35); ch.push('silver'); }
+        }
+        ch.push(`metal ${m.metalness.toFixed(2)}->0`); m.metalness = 0;
+      }
+      if ((m.transparent || m.opacity < 1) && !fx && !card && m.blending !== THREE.AdditiveBlending) {
+        const nm = m.name || '';
+        if (GLASS_RE.test(nm) && !KEEP_COL_RE.test(nm)) { m.color.setHex(GLASS); m.roughness = 0.1; ch.push('glass->opaque tint'); }
+        else ch.push('blend->opaque');
+        m.transparent = false; m.opacity = 1; m.depthWrite = true;
+      }
+      if (fx && m.transparent) { m.depthWrite = false; }
+      for (const k of ['map', 'emissiveMap', 'roughnessMap', 'normalMap']) {
+        const t = m[k]; if (!t) continue; if (t.anisotropy > 4) t.anisotropy = 4; t.generateMipmaps = true;
+        if (t.minFilter === THREE.LinearFilter) { t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; }
+      }
+      if (ch.length) changes.push(`${m.name || '?'}: ${ch.join(', ')}`);
+      m.needsUpdate = true;
+    }
+  });
+  // backface culling: a material goes single-sided only when no mesh using it is a sheet or a card
+  const cull = new Set();
+  root.traverse(n => { if (!n.isMesh) return; for (const m of [].concat(n.material)) if (m && m.side !== THREE.FrontSide && m.userData.__solidUse) cull.add(m); });
+  for (const m of cull) { m.side = THREE.FrontSide; m.needsUpdate = true; m.userData.__solidUse = undefined; changes.push(`${m.name || '?'}: double->front`); }
+  if (o.log !== false && changes.length) console.info(`[normalize] ${o.name || root.name || 'asset'}: ${changes.join('; ')}`);
+  return changes;
 }
