@@ -1,106 +1,123 @@
-# VOICE_SCRIPT.md: video #4 "The Rock", for reading aloud
+# THE GOLDEN TICKET - voice script
 
-Plain narration, one line per numbered row, in order (row N = `lines.json[N-1]`). Narrator: Daniel (12). Read at about 4.4 words a
-second (brisk, like telling a friend a story), with a short breath (about 0.18 s) between lines. Start line 1 with no breath: the
-hook ("a Rock picks your job") has to land inside 2 seconds. Pause marks match `../pauses.json`:
-`/` = a 0.3 s beat, `//` = a 0.5 s pause, `///` = a 0.6 s pause. Quoted words are the other characters, acted in your own voice.
-"Crick" is a sound word: short and dry, like ice cracking.
+Plain lines in order (= lines.json), one breath between lines. `[pause X s]` under a line = extra silence after it (pauses.json).
 
-725 words, 96 lines, about 167 s at 4.4 words a second (about 162 s at 1.03x).
-
-1. In this town, a Rock picks your job.
-2. At twelve, you pull a tool out of it. That's your job, forever.
-3. When I pulled, nothing came out.
-4. And that's why the Grey came for my little sister Mia.
-5. The Grey crawled down the mountain every night.
-6. Whatever it touched turned to stone. Grass. Birds. People.
-7. Four tools stuck out of a big crack in the Rock.
-8. A hammer, a lantern, a pickaxe, a needle.
-9. When a kid pulled one, a new one grew back.
-10. Hammers built the wall. Lanterns kept watch.
-11. Pickaxes knocked the Grey back. Needles fixed the hurt.
-12. The Grey only climbed you if you stood still.
-13. So even hello was two stomps, then your name and your tool.
-14. Old Gus, a Lantern, sat down on his tower once.
-15. "Just for a second," he said.
-16. Crick. /
-17. That's the sound of a person turning to stone.
-18. Our other stone people stood in the square.
-19. We gave them scarves, in case they woke up cold.
-20. My mom was in the third row.
-21. She was a Needle.
-22. Her hand was still reaching out. For me.
-23. On my birthday, the whole town watched.
-24. I grabbed the needle. I wanted to be like Mom.
-25. I pulled. It didn't budge.
-26. The hammer. The lantern. The pickaxe. Nothing.
-27. "Pull harder, Danny!" Mia yelled.
-28. I put my feet on the Rock and pulled till my glasses flew off.
-29. Somebody laughed. Then everybody did.
-30. When I let go, the crack had closed over the tools.
-31. "He broke it!" the Rock's Keeper yelled.
-32. After me, no kid ever got a tool again.
-33. No new Hammers. No new Lanterns.
-34. So when I said hello, it was "Daniel, nothing."
-35. Everybody called me the Breaker.
-36. Everybody except Mia.
-37. She's seven. Her missing tooth makes her whistle.
-38. Every night, she fell asleep holding my hand.
-39. "Don't let go till I'm asleep," she'd say.
-40. "Promise," I'd say.
-41. Every morning, I held Mom's stone hand.
-42. One morning, her fingers had closed around mine.
-43. "She's holding back!" Mia whispered.
-44. "Stone doesn't move," I said.
-45. With no tool, I mixed cement for the Hammers.
-46. My fingertips were always grey.
-47. I sat with a sick kid once. Next day, I threw up.
-48. "Germ magnet," the Needles said, and kicked me out.
-49. A year later came the longest night.
-50. The Grey didn't crawl. It ran.
-51. Our wall was too short. Our towers were half empty.
-52. Because of me. /
-53. "It's over the wall!" a Lantern screamed.
-54. It ran up the Pickaxes' handles.
-55. Crick. Crick. Crick. /
-56. No Needle could fix stone.
-57. I ran home to hold Mia's hand. Her bed was empty.
-58. She was in the square, hugging Mom's stone legs.
-59. "Danny, my feet are cold," she said.
-60. Her boots were grey. Then her knees.
-61. "Stomp!" I yelled. "Stomp it off!"
-62. "I can't move!" she cried.
-63. So I grabbed her hand.
-64. "Don't let go," she whispered.
-65. "I won't. Promise," I said.
-66. It climbed to her chest. Her whistle went quiet. ///
-67. And then it stopped.
-68. It slid back down. Off her chest. Off her knees.
-69. Into my hand.
-70. My fingers went grey. Then my wrist.
-71. I knew that feeling.
-72. Everyone always said I broke the Rock.
-73. Nobody ever asked why its crack was gone.
-74. I didn't break it. I healed it shut, like a cut.
-75. I was a Needle, like Mom. Just much stronger.
-76. I don't need a needle. I pull the hurt into me.
-77. So I put both hands on the ground, and pulled.
-78. And this time, everything came out.
-79. The Grey poured off the whole town, into my arms.
-80. All over the square, statues cracked.
-81. Up on his tower, Old Gus sneezed.
-82. In the third row, Mom's scarf slid off.
-83. That's why my fingertips were grey. It was never cement.
-84. That's why the sick kid got better, and I didn't.
-85. That's why Mom's hand closed. I was fixing her, one morning at a time.
-86. Mom woke up still reaching. For me.
-87. Her warm hand closed around my grey one.
-88. "Danny?" Mom said.
-89. But I was grey to my chin. Then I was stone.
-90. The Grey never came back. It's all in me. //
-91. Now I stand in the third row, where Mom stood.
-92. People stomp twice and say, "Daniel, Needle."
-93. Mom says stone people can wake up. She would know.
-94. Every night, Mia falls asleep holding my stone hand.
-95. She whispers, ///
-96. "I'm not letting go till you wake up."
+1. In this town, a giant wall splits the rich side from the poor side.
+2. Once a year, one poor kid wins a golden ticket to live over there forever.
+3. This year, the winner was my little sister, Mia.
+4. And this is how I found out what that ticket is really for.
+   [pause 0.4 s]
+5. On the rich side, nobody ever gets sick.
+6. Nobody ever dies.
+7. Every night, their trash truck comes through the gate,
+8. and dumps their garbage on our side.
+9. Every ticket winner promises to write home.
+10. Not one of them ever has.
+11. "They're too happy to remember us," Mom said.
+12. On ticket day, every kid lined up at the gate.
+13. Mia wore her best dress.
+14. She'd practiced her handwriting all week,
+15. for all the letters she was going to send me.
+16. Then the gold car rolled through,
+17. and a doctor got out with a gold stethoscope.
+18. He walked down the line, listening to every kid's heart.
+19. Just the heart.
+20. Nothing else.
+21. Then he got to Mia.
+22. He listened for a really long time.
+23. "This one is perfect," he said.
+24. The whole town cheered.
+25. Mom was crying and smiling.
+26. "My baby's going to live like a princess," she said.
+27. On top of the wall, the rich families were watching.
+28. One of them was a girl about Mia's age,
+29. wrapped up in a big blanket.
+30. Her face was white as paper.
+31. And she pointed right at Mia.
+   [pause 0.4 s]
+32. "I thought nobody over there gets sick," I said.
+33. "She's just cold, honey," Mom said.
+34. That night, Mia packed one little bag.
+35. "I'll write you every single day," she said.
+36. "Promise?" I said.
+37. "Promise," she said.
+38. But I couldn't sleep.
+39. Out my window, the trash truck rumbled through the gate.
+40. That's when I made a plan.
+41. I'd sneak over there under the gold car,
+42. and come back home in the trash truck.
+   [pause 0.3 s]
+43. In the morning, Mia climbed into the gold car.
+44. She grabbed my hoodie.
+45. "Come with me, Danny," she whispered.
+46. "Ticket kids only," the guard said,
+47. and he shut the door.
+48. The giant gate started to open.
+49. So I dropped down into the mud,
+50. crawled under the gold car,
+51. and grabbed on with both hands.
+52. The car took off,
+53. and dragged me right through the gate.
+54. My glasses almost flew off.
+55. But I didn't let go.
+56. The rich side had gold roofs and green grass.
+57. But not one kid playing anywhere.
+58. The car didn't stop at a house.
+59. It stopped at a giant white hospital.
+60. I let go, and rolled out from under it.
+61. A nurse gave Mia a juice box.
+62. Two sips later, she was asleep.
+63. And they carried her inside.
+64. I snuck in the back door,
+65. and I found her room.
+66. Through the little window in the door,
+67. I saw Mia asleep in a bed.
+68. And in the bed right next to her
+69. was the pale girl from the wall.
+70. Her mom was stroking her hair.
+71. "Tomorrow you'll feel brand new," she said.
+72. Then the doctor put his gold stethoscope on Mia's chest,
+73. and he nodded.
+   [pause 0.6 s]
+74. That's when I saw the sign taped to the girl's bed.
+75. New heart: tomorrow.
+76. From: Mia.
+   [pause 0.7 s]
+77. The golden ticket was never for Mia.
+78. It was for her heart.
+79. That's why the doctor only listened to hearts.
+80. And that's why nobody ever writes home.
+81. They can't.
+   [pause 0.6 s]
+82. The doctor walked out and locked the door.
+83. So I grabbed a fire extinguisher,
+84. and I smashed that little window.
+85. Alarms started screaming.
+86. I reached in and unlocked the door.
+87. "Mia, wake up!" I yelled.
+88. "Danny?" she said.
+89. "Run!" I said.
+90. We ran down the hall and out the back door.
+91. "Stop those kids!" the doctor yelled.
+92. And right there was the trash truck,
+93. rolling toward the gate.
+94. We jumped into the garbage,
+95. and held our breath.
+96. The guards ran right past us.
+97. Nobody ever checks the garbage.
+98. The gate opened.
+99. And the truck dumped us out on our side,
+100. covered in banana peels.
+101. And alive.
+   [pause 0.4 s]
+102. Mia hugged me so hard my glasses fell off.
+103. "I didn't write home," she said.
+104. "I came home."
+105. Now Mia sits at the kitchen table, writing letters.
+106. Not to me.
+107. To every kid in next year's line.
+108. Every letter says the same thing.
+109. Don't take the ticket.
+   [pause 0.6 s]
+110. Because on the rich side, nobody ever dies.
+111. Now I know why.
