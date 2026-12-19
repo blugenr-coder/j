@@ -1,11 +1,1 @@
-{
- "_doc": "Silence AFTER line i (seconds), 0-based index into lines.json. Unlisted lines get the default. Beats: end of hook (3), the pale girl points (30), the plan is said (41), the doctor's nod before the sign (72), the sign (75), 'They can't.' (80), 'And alive.' (100), before the last line (108).",
- "3": 0.4,
- "30": 0.4,
- "41": 0.3,
- "72": 0.6,
- "75": 0.7,
- "80": 0.6,
- "100": 0.4,
- "108": 0.6
-}
+{"3": 0.35, "16": 0.35, "38": 0.6, "43": 0.6, "52": 0.35, "58": 0.6}

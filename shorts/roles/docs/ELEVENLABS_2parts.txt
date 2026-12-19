@@ -1,0 +1,241 @@
+THE GOLDEN TICKET - ElevenLabs v3 script
+=========================================
+
+RECOMMENDED SETTINGS
+- Model: Eleven v3 (alpha). Audio tags in [square brackets] only work on v3; they are acted, not read aloud.
+- Voice: a young boy / teen narrator (about 12), warm and clear, American English. Use the SAME voice for both parts.
+- Stability: Natural (about 0.5). Creative makes the tags stronger but can drift; Robust ignores most tags.
+- Speed: 1.0 (target pace is about 4.3 words per second, so the whole story lands at about 2:45).
+- Style exaggeration / speaker boost: leave at default.
+- Output: MP3 44.1 kHz, 192 kbps (or WAV if your plan allows).
+- One paragraph = one caption line, in the same order as lines.json (111 lines). Do not merge paragraphs.
+- Paste PART 1, generate, then PART 2 with the same voice and settings. Join the two files with about 0.3 s of silence.
+  If a line comes out wrong, regenerate only that part; do not edit the words.
+- Dialogue is read by the narrator (Daniel) with a light change of tone; no second voice is needed.
+- Numbers are spelled out. Part 1 = 57 lines (2231 characters), Part 2 = 54 lines (1866 characters).
+
+=== PART 1 ===
+
+In this town, a giant wall splits the rich side from the poor side.
+
+Once a year, one poor kid wins a golden ticket to live over there forever.
+
+This year, the winner was my little sister, Mia.
+
+[softly] And this is how I found out what that ticket is really for. [short pause]
+
+On the rich side, nobody ever gets sick.
+
+[short pause] Nobody ever dies.
+
+Every night, their trash truck comes through the gate,
+
+and dumps their garbage on our side.
+
+Every ticket winner promises to write home.
+
+Not one of them ever has.
+
+"They're too happy to remember us," Mom said.
+
+On ticket day, every kid lined up at the gate.
+
+Mia wore her best dress.
+
+She'd practiced her handwriting all week,
+
+for all the letters she was going to send me.
+
+Then the gold car rolled through,
+
+and a doctor got out with a gold stethoscope.
+
+He walked down the line, listening to every kid's heart.
+
+Just the heart.
+
+Nothing else.
+
+Then he got to Mia.
+
+He listened for a really long time.
+
+"This one is perfect," he said.
+
+The whole town cheered.
+
+Mom was crying and smiling.
+
+"My baby's going to live like a princess," she said.
+
+On top of the wall, the rich families were watching.
+
+One of them was a girl about Mia's age,
+
+wrapped up in a big blanket.
+
+Her face was white as paper.
+
+[scared] And she pointed right at Mia. [short pause]
+
+"I thought nobody over there gets sick," I said.
+
+"She's just cold, honey," Mom said.
+
+That night, Mia packed one little bag.
+
+"I'll write you every single day," she said.
+
+"Promise?" I said.
+
+"Promise," she said.
+
+But I couldn't sleep.
+
+Out my window, the trash truck rumbled through the gate.
+
+That's when I made a plan.
+
+I'd sneak over there under the gold car,
+
+and come back home in the trash truck. [short pause]
+
+In the morning, Mia climbed into the gold car.
+
+She grabbed my hoodie.
+
+[whispers] "Come with me, Danny," she whispered.
+
+"Ticket kids only," the guard said,
+
+and he shut the door.
+
+The giant gate started to open.
+
+So I dropped down into the mud,
+
+crawled under the gold car,
+
+and grabbed on with both hands.
+
+The car took off,
+
+and dragged me right through the gate.
+
+My glasses almost flew off.
+
+But I didn't let go.
+
+The rich side had gold roofs and green grass.
+
+But not one kid playing anywhere.
+
+=== PART 2 ===
+
+The car didn't stop at a house.
+
+It stopped at a giant white hospital.
+
+I let go, and rolled out from under it.
+
+A nurse gave Mia a juice box.
+
+Two sips later, she was asleep.
+
+And they carried her inside.
+
+I snuck in the back door,
+
+and I found her room.
+
+Through the little window in the door,
+
+I saw Mia asleep in a bed.
+
+And in the bed right next to her
+
+was the pale girl from the wall.
+
+Her mom was stroking her hair.
+
+[softly] "Tomorrow you'll feel brand new," she said.
+
+Then the doctor put his gold stethoscope on Mia's chest,
+
+[whispers] and he nodded. [pause]
+
+That's when I saw the sign taped to the girl's bed.
+
+[scared] [whispers] New heart: tomorrow.
+
+[whispers] From: Mia. [pause]
+
+The golden ticket was never for Mia.
+
+It was for her heart.
+
+That's why the doctor only listened to hearts.
+
+And that's why nobody ever writes home.
+
+[softly] They can't. [pause]
+
+The doctor walked out and locked the door.
+
+So I grabbed a fire extinguisher,
+
+and I smashed that little window.
+
+Alarms started screaming.
+
+I reached in and unlocked the door.
+
+[shouting] "Mia, wake up!" I yelled.
+
+"Danny?" she said.
+
+[shouting] "Run!" I said.
+
+We ran down the hall and out the back door.
+
+[shouting] "Stop those kids!" the doctor yelled.
+
+And right there was the trash truck,
+
+rolling toward the gate.
+
+We jumped into the garbage,
+
+and held our breath.
+
+The guards ran right past us.
+
+Nobody ever checks the garbage.
+
+The gate opened.
+
+And the truck dumped us out on our side,
+
+covered in banana peels.
+
+And alive. [short pause]
+
+Mia hugged me so hard my glasses fell off.
+
+[crying] "I didn't write home," she said.
+
+"I came home."
+
+Now Mia sits at the kitchen table, writing letters.
+
+Not to me.
+
+To every kid in next year's line.
+
+Every letter says the same thing.
+
+Don't take the ticket.
+
+Because on the rich side, nobody ever dies.
+
+[pause] [softly] Now I know why.
