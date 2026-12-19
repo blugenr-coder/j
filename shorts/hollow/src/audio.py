@@ -197,6 +197,7 @@ def amb(kind, d):
         tt = t_(d); w = lp(noise(d), 380, 2) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.11 * tt + 1) * np.sin(2 * np.pi * 0.047 * tt))
         x = rms_to(w, -32) + rms_to(lp(loop(wav('amb_night'), d), 1200), -42)
     elif kind == 'room_night': x = rms_to(room(d), -44) + rms_to(lp(loop(wav('amb_night'), d), 700), -40)
+    elif kind == 'shop': x = rms_to(room(d), -46)                                  # the shop: only a room tone (its sound is the clocks)
     elif kind == 'room_day': x = rms_to(room(d), -44) + rms_to(lp(loop(wav('amb_suburb'), d), 900), -40) + tick(d, 0.12)
     else: x = np.zeros(int(d * SR))
     return fades(x, 0.03, 0.05)
@@ -344,6 +345,125 @@ def kids(d):  # kids in the race: high voices, shouts and laughs
         j = int(s * SR); x[j:j + len(v)] += v[:len(x) - j]
     return fades(rms_to(lp(x, 4000), -33), 0.15, 0.3)
 
+# ---------------- "In this town" (hollow) cues ----------------
+def chime_low():  # the eleven / midnight stroke of the master clock (deeper on the second)
+    return norm(bell(392, 3.4, (1, 2.0, 2.92, 4.1)) * 0.7 + bell(196, 3.4, (1, 2.0, 3.0)) * 0.5, 0.6)
+CH12 = [523.3, 440.0, 392.0, 587.3, 349.2, 659.3]                # the clocks of the wall, each its own bell
+def chime12(k, muffled=False):  # one stroke of midnight: every clock strikes, a little out of step with each other
+    x = np.zeros(int(4.0 * SR))
+    for j, f in enumerate(CH12):
+        b = bell(f * (1 + rng.uniform(-0.004, 0.004)), 3.2, (1, 2.0, 2.92, 4.1)) * (0.5 + 0.5 * rng.random()) / (1 + 0.25 * j)
+        o = int((0.012 + 0.03 * j + rng.uniform(0, 0.02)) * SR); x[o:o + len(b)] += b[:len(x) - o]
+    big = bell(196, 3.8, (0.5, 1, 1.19, 1.5, 2.0, 2.51)) * 0.8; x[:len(big)] += big      # the master clock's deep gong under them
+    c = bp(noise(0.04), 1500, 6000) * env(0.04, 0.0003, 0.006); x[:len(c)] += c * 0.6     # the hammers
+    if muffled: x = lp(x, 700, 2) * 0.5                                                   # heard from the street, through the glass
+    return norm(x, 0.9)
+def clunk_n(n):  # a minute jump; n > 1: the whole wall jumps at once (spread over ~40 ms)
+    if n <= 1: return clunk()
+    x = np.zeros(int(0.9 * SR))
+    for j in range(n):
+        c = pitch(clunk(), rng.uniform(0.8, 1.35)) * rng.uniform(0.35, 0.8); o = int(rng.uniform(0, 0.045) * SR); x[o:o + len(c)] += c[:len(x) - o]
+    return norm(x, 0.9)
+def shop_bell(damp=False):  # the brass shop bell on its spring: one strike of the clapper (+ the spring's jingle)
+    d = 0.35 if damp else 1.3; t = t_(d)
+    x = sum(np.sin(2 * np.pi * f * (1 + rng.uniform(-0.002, 0.002)) * t + k) * np.exp(-t / (d * 0.45 / (1 + 0.5 * k))) / (1 + 0.6 * k)
+            for k, f in enumerate((1318.5, 3163, 4285, 6230)))
+    x = x * np.minimum(1, t / 0.0008) + hp(noise(d), 4000) * env(d, 0.0003, 0.005) * 0.4
+    jing = sum(np.sin(2 * np.pi * f * t) * np.exp(-t / 0.05) for f in (5100, 7300)) * 0.12; x += jing
+    if damp: x = lp(x, 3500) * 0.7                                                         # a hand on it
+    return norm(x, 0.8)
+def stamp():  # Hollow's pen tip on the watch glass: a hard little tick, the counter's wood knocks under it
+    d = 0.25; t = t_(d)
+    x = hp(noise(d), 3500) * env(d, 0.0002, 0.003) * 1.2 + np.sin(2 * np.pi * 3100 * t) * np.exp(-t / 0.01) * 0.3
+    x += fit(lp(KN[1], 1500), len(t)) * 0.35
+    return norm(x, 0.8)
+def watch_flip():  # an LCD digit changing: two tiny clicks and a 4 kHz chirp
+    x = np.zeros(int(0.12 * SR))
+    for s in (0.0, 0.018):
+        c = hp(noise(0.006), 5000) * env(0.006, 0.0001, 0.0012); j = int(s * SR); x[j:j + len(c)] += c * 0.6
+    t = t_(0.04); ch = np.sin(2 * np.pi * 4000 * t) * np.minimum(1, t / 0.002) * np.minimum(1, (0.04 - t) / 0.004); j = int(0.03 * SR); x[j:j + len(ch)] += ch * 0.7
+    return norm(x, 0.6)
+def watch_beep(ok=False):  # Daniel's watch: a sharp 2.4 kHz beep on every red 0 (ok: the steady 1 at midnight, two soft rising chirps)
+    out = np.zeros(int(0.35 * SR))
+    for s, f, d in (((0.0, 2000, 0.06), (0.11, 2660, 0.08)) if ok else ((0.0, 2400, 0.07),)):
+        t = t_(d); b = np.sign(np.sin(2 * np.pi * f * t)) * 0.6 + np.sin(2 * np.pi * f * t) * 0.4
+        b *= np.minimum(1, t / 0.002) * np.minimum(1, (d - t) / 0.004); j = int(s * SR); out[j:j + len(b)] += b
+    return norm(lp(out, 7000), 0.5 if ok else 0.6)
+def page():  # a ledger page lifts and turns: a papery swish and a soft flap
+    d = 0.42; t = t_(d); sh = np.sin(np.pi * np.clip(t / 0.32, 0, 1)) ** 1.5
+    x = bp(noise(d), 1500, 7500) * sh * 0.5 + bp(noise(d), 300, 1500) * sh * 0.4
+    for s in rng.uniform(0.03, 0.3, 9):  # crackles of the paper
+        c = bp(noise(0.008), 2500, 9000) * env(0.008, 0.0002, 0.0015) * rng.uniform(0.3, 1); j = int(s * SR); x[j:j + len(c)] += c[:len(x) - j]
+    f = lp(noise(0.08), 500) * env(0.08, 0.002, 0.02); j = int(0.3 * SR); x[j:j + len(f)] += f[:len(x) - j] * 0.9   # it lands
+    return norm(x, 0.6)
+def scratch():  # the nib ticks a name off: two quick strokes of a steel nib on paper
+    x = np.zeros(int(0.4 * SR))
+    for s, d in ((0.0, 0.09), (0.12, 0.17)):
+        t = t_(d); fm = 1 + 0.4 * np.sin(2 * np.pi * 37 * t)
+        st = bp(noise(d), 2500, 8000) * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 90 * fm * t))) * np.sin(np.pi * t / d) ** 0.6
+        j = int(s * SR); x[j:j + len(st)] += st
+    return norm(x, 0.5)
+def book_shut():  # the leather cover comes down
+    d = 0.4; t = t_(d); return norm(lp(noise(d), 400) * env(d, 0.002, 0.04) + np.sin(2 * np.pi * 85 * t) * np.exp(-t / 0.06) * 0.8 + bp(noise(d), 1500, 5000) * env(d, 0.0005, 0.01) * 0.3, 0.8)
+def party_horn():  # a party blower: a reedy buzz that wobbles, the paper unrolling under it
+    d = 0.6; t = t_(d); f = 520 * (1 + 0.06 * np.minimum(1, t / 0.08)) * (1 + 0.012 * np.sin(2 * np.pi * 11 * t))
+    src = 2 * ((np.cumsum(f / SR)) % 1) - 1; src = np.sign(src) * np.abs(src) ** 0.6
+    x = (bp(src, 450, 1400) + bp(src, 1800, 3600) * 0.6) * np.minimum(1, t / 0.03) * np.minimum(1, (d - t) / 0.06)
+    x += bp(noise(d), 2000, 6000) * env(d, 0.005, 0.06) * 0.3
+    return norm(x, 0.7)
+def pop():  # the confetti popper: a snap, the paper bits raining
+    d = 1.2; t = t_(d); x = bp(noise(d), 600, 6000) * env(d, 0.0003, 0.012) * 1.5 + np.sin(2 * np.pi * 140 * t) * np.exp(-t / 0.03) * 0.6
+    for s in rng.uniform(0.08, 1.0, 40):
+        c = bp(noise(0.01), 3000, 9000) * env(0.01, 0.0002, 0.002) * rng.uniform(0.05, 0.25); j = int(s * SR); x[j:j + len(c)] += c[:len(x) - j]
+    return norm(x, 0.8)
+def shutter():  # the camera: flash whine + a click-clack
+    d = 0.4; t = t_(d); w = np.sin(2 * np.pi * (3000 + 6000 * t) * t) * np.exp(-t / 0.08) * 0.15
+    x = w + fit(np.concatenate([click(), np.zeros(int(0.06 * SR)), click() * 0.7]), len(t))
+    return norm(x, 0.6)
+def slipper():  # a fluffy slipper scuffing: soft, no heel click
+    d = 0.22; t = t_(d); x = bp(noise(d), 250, 2500) * np.sin(np.pi * np.clip(t / 0.18, 0, 1)) ** 1.2 * rng.uniform(0.7, 1.0)
+    return norm(x, 0.45)
+# the wall of clocks as ONE continuous track over the whole video (so its rhythm carries across cuts), gated by the events.
+# The minute hands on screen tick on the 0.5 s grid of absolute time (scene.js tick()): the unison tick-tock sits on that grid;
+# a dozen smaller clocks on their own rates fill it in; the pendulums swish faintly at 1 Hz.
+def tick_wall_track():
+    x = np.zeros(N)
+    def tk(f_lo, f_hi, ring, d=0.04):
+        t = t_(d); return bp(noise(d), f_lo, f_hi) * env(d, 0.0003, 0.004) + np.sin(2 * np.pi * ring * t) * np.exp(-t / 0.012) * 0.5
+    for k, s in enumerate(np.arange(0, TOTAL, 0.5)):                                      # the unison: tick / tock
+        c = tk(1700, 6500, 1250) if k % 2 == 0 else tk(1200, 4500, 880); j = int(s * SR); x[j:j + len(c)] += c[:N - j] * 0.9
+    for c_ in range(12):                                                                    # the others, out of step
+        per = rng.choice([0.25, 0.333, 0.4, 0.45, 0.6, 0.75, 1.0, 0.3]) * rng.uniform(0.985, 1.015); ph = rng.uniform(0, per)
+        lo = rng.uniform(1500, 3200); ring = rng.uniform(700, 2600); g = rng.uniform(0.12, 0.35)
+        for k, s in enumerate(np.arange(ph, TOTAL, per)):
+            c = tk(lo * (1 if k % 2 else 0.8), lo * 3.5, ring * (1 if k % 2 else 0.85)) * g * rng.uniform(0.8, 1.0); j = int(s * SR); x[j:j + len(c)] += c[:N - j]
+    tt = np.arange(N) / SR
+    x += bp(rng.standard_normal(N), 300, 1200) * 0.012 * np.abs(np.sin(2 * np.pi * 1.0 * tt)) ** 4   # pendulums cutting the air
+    return x
+def tick_one_track():  # a single clock up close (Ruiz's clock, the master clock): a clear tick-tock on the hands' grid
+    x = np.zeros(N)
+    for k, s in enumerate(np.arange(0, TOTAL, 0.5)):
+        c = tick1(k % 2 == 1); t = t_(len(c) / SR); c = c + np.sin(2 * np.pi * (520 if k % 2 else 690) * t) * np.exp(-t / 0.03) * 0.25
+        j = int(s * SR); x[j:j + len(c)] += c[:N - j]
+    return x
+def party_track(d):  # the party: the street talking and laughing, kids shrieking, a laugh or a whoop now and then
+    x = murmur(d, 'fest') + kids(d) * 0.9
+    for s in np.arange(rng.uniform(0.3, 1.0), d - 0.6, rng.uniform(0.9, 1.6)):            # bursts of laughter
+        dd = rng.uniform(0.35, 0.6); t = t_(dd); f = rng.uniform(180, 320)
+        v = 2 * ((np.cumsum(f * (1 + 0.15 * np.sin(2 * np.pi * 7 * t)) / SR)) % 1) - 1
+        v = (bp(v, 500, 900) + bp(v, 1100, 1700) * 0.5) * np.abs(np.sin(2 * np.pi * 6.5 * t)) * np.sin(np.pi * t / dd)
+        j = int(s * SR); x[j:j + len(v)] += rms_to(v, -38)[:len(x) - j]
+    return x
+def gate_env(evs, n):  # an envelope from gated segments (t, dur, g) with 25 ms ramps; overlapping segments take the louder
+    e = np.zeros(n); r = int(0.025 * SR)
+    for ev_ in evs:
+        a = int(ev_['t'] * SR); b = min(n, int((ev_['t'] + ev_['dur']) * SR)); g = ev_.get('g', 1)
+        if b <= a: continue
+        seg = np.full(b - a, float(g)); k = min(r, (b - a) // 2)
+        if k: seg[:k] *= np.linspace(0, 1, k); seg[-k:] *= np.linspace(1, 0, k)
+        e[a:b] = np.maximum(e[a:b], seg)
+    return e
+
 # ---------------- place the cues ----------------
 # GAIN: level of each cue (x the event's own 'g'); BED: cues on the ducked bus
 GAIN = {'bell': 0.42, 'bells': 0.25, 'handbell_hit': 0.22, 'curtain': 0.5, 'lock': 0.5, 'knock': 1.0, 'knock_in': 1.0, 'knock_glass': 0.9,
@@ -352,7 +472,9 @@ GAIN = {'bell': 0.42, 'bells': 0.25, 'handbell_hit': 0.22, 'curtain': 0.5, 'lock
         'chime': 0.4, 'tick': 0.7, 'swell': 0.4, 'step': 0.4,
         'amb': 1.0, 'lap': 1.0, 'fire': 1.0, 'murmur': 1.0, 'shuffle': 0.5,
         'pole_bell': 0.4, 'clunk': 0.5, 'iron': 0.42, 'clamp': 0.55, 'lift': 0.5, 'bark': 0.5, 'leash': 0.45, 'bike': 0.6, 'splat': 0.5,
-        'alarm': 0.3, 'bodyfall': 0.6, 'tick1': 0.22, 'stampede': 1.0, 'kids': 1.0}
+        'alarm': 0.3, 'bodyfall': 0.6, 'tick1': 0.22, 'stampede': 1.0, 'kids': 1.0,
+        'chime12': 0.42, 'shop_bell': 0.38, 'stamp': 0.35, 'watch_flip': 0.22, 'watch_beep': 0.2, 'page': 0.45, 'scratch': 0.32, 'book_shut': 0.5,
+        'party_horn': 0.4, 'pop': 0.45, 'shutter': 0.4, 'slipper': 0.45}
 BED = {'amb', 'lap', 'fire', 'murmur', 'shuffle', 'drone', 'bells', 'tick', 'stampede', 'kids'}
 ONE = {'curtain': lambda e: norm(wav('cloth_0'), 0.6), 'lock': lambda e: LOCK, 'knock': lambda e: knock(), 'knock_in': lambda e: knock_in(),
        'knock_glass': lambda e: knock_glass(), 'sting': lambda e: STING, 'boom': lambda e: BOOM, 'hit': lambda e: HIT, 'zoom': lambda e: ZOOM,
@@ -366,15 +488,43 @@ ONE = {'curtain': lambda e: norm(wav('cloth_0'), 0.6), 'lock': lambda e: LOCK, '
        'pole_bell': lambda e: pole_bell(e.get('last')), 'clunk': lambda e: clunk(), 'iron': lambda e: iron(e.get('dur', 1.0)), 'clamp': lambda e: clamp(),
        'lift': lambda e: lift(), 'bark': lambda e: bark(e.get('n', 1)), 'leash': lambda e: leash(), 'bike': lambda e: bike(), 'splat': lambda e: splat(),
        'alarm': lambda e: alarm(), 'bodyfall': lambda e: norm(wav('bodyfall_0'), 0.9), 'tick1': lambda e: tick1(e.get('tock')),
-       'stampede': lambda e: stampede(e['dur']), 'kids': lambda e: kids(e['dur'])}
+       'stampede': lambda e: stampede(e['dur']), 'kids': lambda e: kids(e['dur']),
+       'chime12': lambda e: chime12(e.get('k', 0), e.get('muffled')), 'shop_bell': lambda e: shop_bell(e.get('damp')), 'stamp': lambda e: stamp(),
+       'watch_flip': lambda e: watch_flip(), 'watch_beep': lambda e: watch_beep(e.get('ok')), 'page': lambda e: page(), 'scratch': lambda e: scratch(),
+       'book_shut': lambda e: book_shut(), 'party_horn': lambda e: party_horn(), 'pop': lambda e: pop(), 'shutter': lambda e: shutter(), 'slipper': lambda e: slipper()}
+ONE['chime'] = lambda e: chime_low() if e.get('low') else chime()
+ONE['clunk'] = lambda e: clunk_n(e.get('n', 1))
+# continuous beds (one track for the whole video, opened and closed by the gated segments): not in ONE
+CONT = {'tick_wall', 'tick_one', 'party', 'mduck'}
 fx = np.zeros(N); bed = np.zeros(N); miss = set()
 for e in ev['events']:
     i = e['id']
+    if i in CONT: continue
     if i not in ONE: miss.add(i); continue
     clip = ONE[i](e) * GAIN[i] * e.get('g', 1)
     s = int(e['t'] * SR); clip = clip[:N - s]
     (bed if i in BED else fx)[s:s + len(clip)] += clip
 if miss: print('unknown cues (skipped):', sorted(miss))
+# the continuous beds: the wall of clocks (full / through the glass from the street), a single clock up close, the party
+EVC = lambda k, f=lambda e: True: [e for e in ev['events'] if e['id'] == k and f(e)]
+if EVC('tick_wall') or EVC('tick_one'):
+    TW = tick_wall_track()
+    TW = TW / (np.sqrt(np.mean(TW ** 2)) + 1e-9) * 10 ** (-28 / 20)                    # the wall at full: -28 dBFS RMS before the bed bus
+    bed += TW * gate_env(EVC('tick_wall', lambda e: not e.get('muffled')), N)
+    bed += lp(TW, 1100, 2) * 1.6 * gate_env(EVC('tick_wall', lambda e: e.get('muffled')), N)   # through the shop window
+    if EVC('tick_one'):
+        T1 = tick_one_track(); T1 = T1 / (np.sqrt(np.mean(T1 ** 2)) + 1e-9) * 10 ** (-30 / 20)
+        bed += T1 * gate_env(EVC('tick_one'), N)
+if EVC('party'):
+    a_ = min(e['t'] for e in EVC('party')); b_ = max(e['t'] + e['dur'] for e in EVC('party'))
+    PT = np.zeros(N); pt = party_track(b_ - a_ + 0.5); PT[int(a_ * SR):int(a_ * SR) + len(pt)] = pt[:N - int(a_ * SR)]
+    bed += PT * 1.15 * gate_env(EVC('party'), N)
+# the music steps back (mduck: dur, db) and comes back up over 0.6 s
+mgain = np.ones(N)
+for e in EVC('mduck'):
+    g = 10 ** (e.get('db', -8) / 20); a_ = int(e['t'] * SR); b_ = min(N, int((e['t'] + e['dur']) * SR)); r = int(0.6 * SR)
+    mgain[a_:b_] = np.minimum(mgain[a_:b_], g); mgain[max(0, a_ - r):a_] = np.minimum(mgain[max(0, a_ - r):a_], np.linspace(1, g, a_ - max(0, a_ - r)))
+    mgain[b_:b_ + r] = np.minimum(mgain[b_:b_ + r], np.linspace(g, 1, len(mgain[b_:b_ + r])))
 
 # music: the USER-PROVIDED background track (music/user_bg.wav, not in git) looped with crossfades;
 # falls back to the synthesized music-box + pad if the file is missing. Keep this choice: the user asked for this track.
@@ -413,20 +563,27 @@ voice = np.pad(voice, (0, max(0, N - len(voice))))[:N]
 venv = lp(np.abs(voice), 6)
 vk = np.clip(venv / (np.percentile(venv, 95) + 1e-6), 0, 1)
 fx = np.tanh(fx * 1.2) / 1.2                                            # soft-limit stacked hits (a sting on a boom on a knock)
-mix = voice * 1.0 + fx * 0.75 * (1 - 0.5 * vk) + bed * 0.75 * (1 - 0.4 * vk) + music * 0.3 * (1 - 0.55 * vk)
+mix = voice * 1.0 + fx * 0.75 * (1 - 0.5 * vk) + bed * 0.75 * (1 - 0.4 * vk) + music * mgain * 0.3 * (1 - 0.55 * vk)
 # fade out the very end
 fo = int(1.2 * SR); end = int(TOTAL * SR); mix[end - fo:end] *= np.linspace(1, 0, fo); mix[end:] = 0
 mix = mix[:end]
 mix = mix / max(1e-6, np.max(np.abs(mix))) * 0.95
-# loudness: measure, set the gain to -14 LUFS, then a fast limiter holds the peaks under -1 dBFS (single-pass loudnorm
-# stopped short at about -15 because of the sting / boom peaks)
+# loudness: measure, set the gain toward -14.5 LUFS integrated, then a fast limiter holds the peaks under -1 dBFS (the limiter
+# takes back ~0.5 dB on the sting / boom peaks, so the gain aims 0.5 dB above the target; LUFS env var overrides)
 pcm = (mix * 32767).astype(np.int16).tobytes()
 m = subprocess.run(['ffmpeg', '-v', 'info', '-nostats', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-af', 'loudnorm=I=-14:TP=-1.0:print_format=json', '-f', 'null', '-'],
                    input=pcm, capture_output=True, check=True).stderr.decode()
 I_in = float(json.loads(m[m.rindex('{'):m.rindex('}') + 1])['input_i'])
-subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-',
-                '-af', f'volume={-13.5 - I_in:.2f}dB,alimiter=limit=0.8:attack=1:release=80:level=0', '-ar', str(SR), OUT], input=pcm, check=True)
+TARGET = float(os.environ.get('LUFS', -14.5)); gain = TARGET + 0.5 - I_in
+for _ in range(5):  # the limiter eats a little of the gain on the peaks: measure what came out, correct, at most 5 passes
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-',
+                    '-af', f'volume={gain:.2f}dB,alimiter=limit=0.78:attack=1:release=80:level=0', '-ar', str(SR), OUT], input=pcm, check=True)
+    r_ = subprocess.run(['ffmpeg', '-v', 'info', '-nostats', '-i', OUT, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True).stderr.decode()
+    I_out = float(r_[r_.rindex('I:'):].split()[1])
+    if abs(I_out - TARGET) <= 0.15: break
+    gain += TARGET - I_out
+print('loudness', I_out, 'LUFS (target', TARGET, ')')
 if os.environ.get('STEMS'):  # debug: write the buses for inspection
     import soundfile as _sf
-    for k, x in (('fx', fx), ('bed', bed), ('music', music), ('voice', voice)): _sf.write(f'{os.environ["STEMS"]}/{k}.wav', x[:end].astype(np.float32), SR)
+    for k, x in (('fx', fx), ('bed', bed), ('music', music * mgain), ('voice', voice)): _sf.write(f'{os.environ["STEMS"]}/{k}.wav', x[:end].astype(np.float32), SR)
 print('mix ok', round(TOTAL, 2), 's')
