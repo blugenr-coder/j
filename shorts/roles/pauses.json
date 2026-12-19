@@ -1,0 +1,9 @@
+{
+ "_doc": "Silence AFTER line i (seconds), keyed by 0-based line index into lines.json. Lines not listed get 0.18. 3 deliberate beats (0.5-0.6 s): before the turn (after 'Her whistle went quiet', idx 65), before the ending (after 'It's all in me', idx 89), before the last line (after 'She whispers,', idx 94). 0.3 s after each 'Crick' sound word (idx 15, 54) and after 'Because of me.' (idx 51). Pass 3 (cold read): 96 lines, indices re-keyed to the new lines.",
+ "15": 0.3,
+ "51": 0.3,
+ "54": 0.3,
+ "65": 0.6,
+ "89": 0.5,
+ "94": 0.6
+}
