@@ -1546,9 +1546,13 @@ let STORY = null;
 // Every sound's source is ON SCREEN when it sounds (REFERENCE_V2 §7). Each act module may export events(E, C) returning
 // [{ t (absolute s), id, g?, ... }]; they are concatenated here and sorted.
 function buildEvents() {
-  const ev = [];
-  if (STORY) for (const A of [...STORY.ACTS, STORY.SOUND]) if (A && A.events) for (const e of A.events(demoAPI(), STORY.C) || []) if (e && e.t >= 0 && e.t < TOTAL) ev.push(e);
-  return ev.sort((a, b) => a.t - b.t);
+  // web/story/sound.js may export refine(ev, E): it rewrites the acts' cues (ids by line, drops their coarse beds) before its own
+  // story-level events are added. src/bt_events.js builds the same list without a browser.
+  let ev = [];
+  if (STORY) for (const A of STORY.ACTS) if (A && A.events) for (const e of A.events(demoAPI(), STORY.C) || []) if (e) ev.push(e);
+  if (STORY && STORY.SOUND && STORY.SOUND.refine) ev = STORY.SOUND.refine(ev, demoAPI());
+  if (STORY && STORY.SOUND && STORY.SOUND.events) ev.push(...(STORY.SOUND.events(demoAPI(), STORY.C) || []));
+  return ev.filter(e => e && e.t >= 0 && e.t < TOTAL).sort((a, b) => a.t - b.t);
 }
 
 boot();

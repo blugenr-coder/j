@@ -32,8 +32,8 @@ export function install(E, C) {
   const SEA_R = seaMat ? [seaMat.roughness, seaMat.metalness] : null;
   const seaTint = h => { if (seaMat) { seaMat.color.setHex(h); seaMat.roughness = 0.92; seaMat.metalness = 0; } };
   E.STAGE_RESET.push(() => { if (seaMat && SEA_R) { seaMat.roughness = SEA_R[0]; seaMat.metalness = SEA_R[1]; } });
-  const STORM = f => { C.LOOK.storm(f); seaTint(0x4a6478); };
-  const DUSK = f => { C.LOOK.dusk(f); seaTint(0x4b5878); };
+  const STORM = f => { C.LOOK.storm(f); seaTint(0x5a7892); };   // QA: brighter (the matte sea lost its sky sheen: it went black)
+  const DUSK = f => { C.LOOK.dusk(f); seaTint(0x7a6e96); };
 
   // ------------------------------------------------------------------------------------------------ act-local parts
   // the foam ring: thin white boxes (REFERENCE_V2 §14.15 "a few thin white box strips as foam"), scaled per frame
@@ -118,7 +118,7 @@ export function install(E, C) {
   // show, so the water plane never cuts the arm boxes into floating blue 'wings' and no arm pokes up beside the face
   const tread = (t, fast = 1) => { const f = 1.3 * fast, a = sin(TAU * f * t), b = sin(TAU * 1.7 * fast * t);
     return { aim: [['ArmL', 0.3 + 0.15 * a, 0, -0.12], ['ArmR', 0.3 - 0.15 * a, 0, 0.12]], rot: [['LegL', 0.3 * b, 0, 0], ['LegR', -0.3 * b, 0, 0]], verb: 'swim' }; };
-  const swimBob = (t, fast = 1) => 0.025 * sin(TAU * 1.3 * fast * t);      // the treading rise and fall (2.5 cm)
+  const swimBob = (t, fast = 1) => 0.06 * sin(TAU * 1.3 * fast * t);       // the treading rise and fall (QA: 2.5 cm read as a statue; 6 cm)
   const swimmer = (id, p, ry, t, o = {}) => E.S(id, v3(p.x, SWIM_Y + swimBob(t, o.fast || 1), p.z), ry, { t, mv: tread(t, o.fast || 1), ...o });
   // both hands on a rope in front of the chest (grab / haul); w = tween weight
   const grip2 = (w, x = 1.25, inz = 0.28) => ({ aim: [['ArmL', x, 0, inz, w], ['ArmR', x, 0, -inz, w]] });
@@ -207,12 +207,14 @@ export function install(E, C) {
   // ================================================================================================ 37
   // "And it was coming up." 81: Daniel front, bubbles boiling up round him, the dark shape spreading under him (peril shake)
   shot(37, [
-    { tag: 'boil', mv: 'dolly', L: [SWIM.x, 0.3, SWIM.z], a: 112, e: 9, r: 5.4, push: 0.35, shake: 0.5, fg: 'threat', who: 'dan' },
+    // (story QA: at e 9 the shape lay edge-on on the dusk water and nothing visibly "came up". Now a high 3/4 (e 40) over
+    // Daniel's face: the dark shape is centred under him and SPREADS past both frame edges while the bubbles boil)
+    { tag: 'boil', mv: 'dolly', L: [SWIM.x, 0.3, SWIM.z], a: 112, e: 40, r: 5.6, push: 0.3, shake: 0.5, fg: 'threat', who: 'dan' },
   ], (u, t) => {
     STORM(SWIM); harborBoat();
     const ry = E.faceTo(SWIM, at(SWIM, 3.4, 0, -1.4)), back = 0.35 * t;
     swimmer('dan', at(SWIM, back * 0.6, 0, -back * 0.3), ry, t, { face: FD.fear, faces: [['coming', FD.scream]], fast: 2.0 });
-    C.put('mshadow', v3(SWIM.x - 2.3, 0.02, SWIM.z + 0.9), -1.19, 0.75 + 0.35 * t); shadowOp(0.65 + 0.2 * t);   // behind him, across the view (never under the lens)
+    C.put('mshadow', v3(SWIM.x - 0.6, 0.02, SWIM.z + 0.3), -1.19, 0.55 + 0.9 * clamp(t / 1.0)); shadowOp(0.6 + 0.35 * clamp(t / 0.9));   // under him, growing as it rises
     bubbles(SWIM, t, 1.6, 3);
   });
 
@@ -244,7 +246,7 @@ export function install(E, C) {
   shot(39, [
     { tag: 'crowd', mv: 'pull', L: [3.6, 2.9, 26.0], a: 84, e: 4, r: 10.5, push: -0.08, fg: 'crowd' },
     { at: 'mia', tag: 'jump', mv: 'push', L: [6.4, 1.9, 31.6], a: 160, e: 10, r: 6.2, push: 0.08, who: 'mia' },
-    { at: 'onto', tag: 'run', mv: 'push', L: [8.2, 1.5, 32.8], a: 62, e: 14, r: 4.8, push: 0.06, who: 'mia' },
+    { at: 'onto', tag: 'run', mv: 'push', L: [8.2, 1.5, 32.8], a: 62, e: 18, r: 4.8, push: 0.04, who: 'mia' },
   ], (u, t) => {
     STORM(MOOR); harborBoat();
     E.crowd('dock', [[0, 'look', { at: [SWIM.x, 0.4, SWIM.z], face: 'c_shock', react: 0 }]]);
@@ -330,31 +332,31 @@ export function install(E, C) {
   // ================================================================================================ 43
   // "A giant mouth came up out of the water." 92: low over the surface below the hull: the water boils, foam spreads, his
   // legs dangle at the top; 93: the jaws rise out of the water (1.0 s linear), Daniel small on the hull above them
-  const JAWS = v3(12.6, 0, 32.9);
-  const jawsUp = T => lerp(-4.4, -1.6, tw(T, T_JAWS0 + 0.55, 1.0, 'linear'));
+  const JAWS = v3(14.6, 0, 33.6);                       // QA: the jaws were smaller than the boat (scale 1.4): now 2.1, set 0.7 further out
+  const jawsUp = T => lerp(-6.6, -1.4, tw(T, T_JAWS0 + 0.4, 0.6, 'quadOut')); // QA: it rose over the last frames of the line, as high as the rail: now up in 0.6 s, towering over the mast
   shot(43, [
     { tag: 'boil', mv: 'push', L: [10.8, 0.8, 32.9], a: 198, e: 7, r: 8.6, push: 0.1, who: 'dan', back: true },
-    { at: 'came', tag: 'rise', mv: 'pull', L: [11.0, 1.4, 32.9], a: 188, e: 4, r: 9.2, push: -0.3, fg: 'threat', who: 'dan' },
+    { at: 'came', tag: 'rise', mv: 'pull', L: [11.4, 2.6, 32.9], a: 188, e: 2, r: 8.4, push: -0.3, fg: 'threat', who: 'dan', low: true }, // QA: lower and tilted up: the jaws tower over the boat (the bottom half was empty water)
   ], (u, t) => {
     STORM(JAWS); harborBoat();
     const T = NOW();
     danClimb(t, { face: FD.fear, faces: [['came', FD.scream]] });
     E.S('mia', v3(8.55, 0.53, 33.55), E.faceTo(v3(8.55, 0, 33.55), v3(HULL_X, 0, CLIMB_Z)), { t, face: FM.fear, mv: haulMv(t) });
     ropeAlong([fists('mia'), v3(9.0, 1.15, CLIMB_Z + 0.15), fists('dan')]);
-    const r = 1.2 + 2.4 * clamp((T - T_JAWS0) / 1.4);
+    const r = 1.8 + 3.4 * clamp((T - T_JAWS0) / 1.4);
     showFoam(JAWS, r); bubbles(JAWS, t, r * 0.8, 3);
     C.put('mshadow', v3(JAWS.x, 0.02, JAWS.z), PI / 2, 0.55 + 0.15 * clamp(T - T_JAWS0)); shadowOp(0.85 * (1 - tw(T, T_JAWS0 + 0.6, 0.5, 'linear'))); // gone once the jaws are out: they read against the water
-    if (E.tagIs('rise')) { const j = C.put('jaws', at(JAWS, 0, jawsUp(T), 0), PI / 2, 1.4); splash(at(JAWS, 0, 0, 0), E.wd('came'), t, 1.6); }
+    if (E.tagIs('rise')) { const j = C.put('jaws', at(JAWS, 0, jawsUp(T), 0), PI / 2, 2.1); splash(at(JAWS, 0, 0, 0), E.wd('came'), t, 1.6); }
   });
 
   // ================================================================================================ 44
   // "It snapped shut right where my feet had just been." 94: his feet at the top of the frame, the jaws SNAP shut just under
   // them (0.35 s, peril shake), he yanks his knees up; 95: high over the deck: Mia hauls him over the rail, he tumbles onto
   // his back on the deck
-  const BITE = v3(11.9, 0, 32.9);
+  const BITE = v3(12.5, 0, 32.9);                         // QA: scale 1.0 -> 1.5 (a giant mouth), 0.6 further out, the top still just under his feet
   shot(44, [
-    { tag: 'snap', mv: 'push', L: [10.6, 1.25, 32.9], a: 190, e: 5, r: 7.4, push: 0.1, shake: 0.9, fg: 'threat', who: 'dan' },
-    { at: 'right', tag: 'deck', mv: 'arc', L: [8.3, 0.9, 33.0], a: 118, e: 40, r: 5.4, pan: -8, roll: -6, push: 0.08, who: 'dan' },
+    { tag: 'snap', mv: 'push', L: [10.5, 1.8, 32.9], a: 190, e: 3, r: 7.6, push: 0.1, shake: 0.9, fg: 'threat', who: 'dan', low: true },
+    { at: 'right', tag: 'deck', mv: 'arc', L: [8.3, 1.3, 33.0], a: 118, e: 34, r: 6.6, pan: -8, roll: -6, push: 0.08, who: 'dan' }, // QA: r 5.4 cut Mia's head off at the top (floating red boxes)
   ], (u, t) => {
     STORM(MOOR); harborBoat();
     const T = NOW();
@@ -363,9 +365,9 @@ export function install(E, C) {
       E.S('mia', v3(8.55, 0.53, 33.55), E.faceTo(v3(8.55, 0, 33.55), v3(HULL_X, 0, CLIMB_Z)), { t, face: FM.fear, mv: haulMv(t) });
       ropeAlong([fists('mia'), v3(9.0, 1.15, CLIMB_Z + 0.15), fists('dan')]);
       const k = tw(T, T_BITE, 0.35, 'quadIn'), sink = tw(T, T_BITE + 0.55, 0.5, 'quadIn');
-      const j = C.put('jaws', at(BITE, 0, -1.75 - 1.8 * sink, 0), PI / 2, 1.0);
+      const j = C.put('jaws', at(BITE, 0, -3.1 - 2.7 * sink, 0), PI / 2, 1.5);
       j.getObjectByName('JawUpper').rotation.x = -0.3 * (1 - k); j.getObjectByName('JawLower').rotation.x = 0.3 * (1 - k);
-      showFoam(BITE, 2.4); splash(at(BITE, 0, 0.3, 0), T_BITE + 0.33 - S0(44), t, 1.4);
+      showFoam(BITE, 3.4); splash(at(BITE, 0, 0.3, 0), T_BITE + 0.33 - S0(44), t, 1.4);
       return;
     }
     // over the rail: falls backward (Mia pulled him by the hoodie) from the rail top onto the deck, lands on his back
@@ -426,14 +428,14 @@ export function install(E, C) {
   // "The wind filled the sail, and we started moving." 100: low on the deck under the sail: the sail drops and fills, Daniel
   // hauls the sheet, Mia at the mast; 101: wide alongside: the boat pulls away, the crowd surges to the dock edge
   shot(46, [
-    { tag: 'sail', mv: 'arc', get L() { return P3(bw(boatAt(NOW()), 0.1, 1.13 + 1.35, 0.1)); }, get a() { return azOf(fwdOf(boatAt(NOW()).ry)) + 48; }, e: 16, r: 6.6, pan: 8, roll: 6, push: 0.08, who: 'dan' },
+    { tag: 'sail', mv: 'arc', get L() { return P3(bw(boatAt(NOW()), 0.1, 1.13 + 1.35, 0.1)); }, get a() { return azOf(fwdOf(boatAt(NOW()).ry)) - 45; }, e: 18, r: 7.6, pan: 8, roll: 6, push: 0.08, who: 'dan' },
     { at: 'and', tag: 'away', mv: 'npush', get L() { return P3(boatAt(NOW()).p.clone().add(v3(-1.6, 1.3, -1.6))); }, a: 118, e: 10, r: 10.5, push: 0.12 },
   ], (u, t) => {
     STORM(MOOR); const b = harborBoat();
     const haul = sin(TAU * 1.6 * Math.max(0, t - E.wd('filled'))) * tw(t, E.wd('filled'), 0.1);
     E.S('dan', bp('DeckSpot2'), E.faceTo(bp('DeckSpot2'), bp('DeckSpot')), { t, face: FD.shock, faces: [['filled', FD.brave]], mv: { aim: [['ArmL', 1.9 + 0.35 * haul, 0, 0.2], ['ArmR', 1.9 - 0.35 * haul, 0, -0.2]], verb: 'gesture' } });
     const mp = bw(boatAt(NOW()), 1.45, 1.13, 0.5).setY(b.position.y + 1.13);
-    E.S('mia', mp, E.faceTo(mp, bp('BowTip')), { t, face: FM.brave, faces: [['started', FM.laugh]], mv: { aim: [['ArmR', 2.2, 0, -0.1]], verb: 'gesture' } });
+    E.S('mia', mp, E.faceTo(mp, bp('BowTip')) - 0.9, { t, face: FM.brave, faces: [['started', FM.laugh]], mv: { aim: [['ArmR', 2.2, 0, -0.1]], verb: 'gesture' } });
     C.hold('knife', 'mia', 'R', { s: 1.6 });
     if (E.tagIs('away')) {
       const ts = E.wd('and') + 0.1;
@@ -452,7 +454,9 @@ export function install(E, C) {
     const T = NOW(), bt = boatAt(T).p, pt = tw(t, E.wd('stop') - 0.1, 0.15), b40 = (mayAz() + 40) * PI / 180;
     const ry = E.faceTo(A.mayor, at(A.mayor, sin(b40), 0, cos(b40)));   // the body turned 40 deg toward the lens, the left arm 40 deg out
     const quote = t < E.wd('the') - 0.06;
-    E.S('mayor', A.mayor, ry, { t, face: FMAY.yell, say: quote ? { mode: 'flap', gesture: false } : undefined, mv: { aim: [['ArmL', 1.6, 0, -0.7, pt]], verb: 'gesture' } });
+    // (story QA: c_furious has no open-mouth variant, so the flap never opened and he read as glaring, not yelling: the
+    // quote now holds the open angry mouth, then the furious glare)
+    E.S('mayor', A.mayor, ry, { t, face: quote ? 'c_angry_open' : FMAY.yell, mv: { aim: [['ArmL', 1.6, 0, -0.7, pt]], verb: 'gesture' } });
     E.walkPath('guard', [[-2.8, 27.5], [-2.2, 40]], t, { t0: 0.2, speed: 9, run: 1, face: C.FACE('guard').angry });
     E.crowd('dock', [[0, 'look', { at: [bt.x, 1, bt.z], face: 'c_shock', react: 0 }]]);
   });
@@ -487,7 +491,7 @@ export function install(E, C) {
     const base = dk.clone().lerp(st, 0.55).setY(b.position.y + 1.13); return { dan: base.clone().addScaledVector(side, -0.58), mia: base.clone().addScaledVector(side, 0.58) }; };
   shot(49, [
     { tag: 'pair', mv: 'pull', get L() { return P3(bw(boatAt(NOW()), -1.9, 1.13 + 1.45, 0)); },
-      get a() { const q = boatAt(NOW()); return azOf(fwdOf(q.ry).negate()) + 30; }, e: 6, r: 4.7, push: -0.08, who: 'dan' },
+      get a() { const q = boatAt(NOW()); return azOf(fwdOf(q.ry).negate()) + 30; }, e: 11, r: 6.3, push: -0.08, who: 'dan' }, // QA: r 4.7 e 6 made the kids giants on a toy boat
   ], (u, t) => {
     STORM(MOOR); const b = harborBoat(); const p = sternPair(b), dock = v3(DAD_END.x, 0, DAD_END.z);
     E.S('dan', p.dan, E.faceTo(p.dan, dock), { t, face: FD.base, faces: [['name', FD.sad]] });
@@ -517,6 +521,7 @@ export function install(E, C) {
     STORM(MOM); harborBoat();
     const bt = boatAt(NOW()).p;
     E.S('mom', MOM, E.faceTo(MOM, v3(bt.x, 0, bt.z)), { t, face: FMOM.tears, faces: [['cried', FMOM.cry]] });
+    { const sb = Math.abs(Math.sin(2 * PI * 1.6 * t)); CH.mom.P.Torso.rotateX(0.07 * sb); CH.mom.P.Head.rotateX(0.06 * sb); } // QA: she sobs (she stood dead still)
     E.crowd('dock', [[0, 'look', { at: [bt.x - 3, 1, bt.z - 4], face: 'c_shock', react: 0 }], [E.wd('stood'), 'look', { at: [bt.x, 1, bt.z + 3], face: 'c_shock', react: 0.4 }]]);
   });
 
@@ -614,14 +619,16 @@ export function install(E, C) {
   // 58 "So we took this one." 117: behind the boat, low sun ahead: the kids at the stern look back at the lens and grin, then
   // turn to the horizon; the last 4 frames whip into shot 1 (the loop seam)
   shot(58, [
-    { tag: 'go', mv: 'follow', path: st => { const q = seaBoat(S0(58) + st); return [q.p.x, 0, q.p.z]; }, a: 186, e: 9, r: 7.2, off: [0, 1.6, 0], push: 0.06, back: true },
+    // (QA: a 7 u stern follow made the boat a red box under two kids who then spun 180 deg; now the camera falls back and
+    // rises as the boat sails on, the kids WAVE goodbye at the lens, and the boat shrinks into the sunset)
+    { tag: 'go', mv: 'follow', path: st => { const q = seaBoat(S0(58) + st); return [q.p.x, 0, q.p.z]; }, a: 196, e: 12, r: 7.6, off: [0, 1.4, 0], push: -0.38, back: true },
     { at: (D58 - 0.14) / D58, tag: 'whip', mv: 'whip', path: null,
       get L() { return P3(seaBoat(NOW()).p.add(v3(0, 1.6, 0))); }, get a() { return azOf(fwdOf(seaBoat(NOW()).ry)) + 186; }, e: 9, r: 7.2, back: true },
   ], (u, t) => {
     DUSK(A.sailFar); const b = sailing();
-    const p = sternPos(), back = b.rotation.y - PI / 2 + PI, turn = tw(t, 1.55, 0.4, 'linear');
-    E.S('dan', p.dan, back + PI * turn, { t, face: FD.laugh, faces: [[1.55, FD.base]] });
-    E.S('mia', p.mia, back - PI * turn, { t, face: FM.laugh, faces: [[1.55, FM.base]] });
+    const p = sternPos(), back = b.rotation.y - PI / 2 + PI, wv = tw(t, 0.15, 0.25);
+    E.S('dan', p.dan, back - 0.25, { t, face: FD.laugh, waveR: wv });
+    E.S('mia', p.mia, back + 0.25, { t, face: FM.laugh, waveL: wv });
   });
 }
 

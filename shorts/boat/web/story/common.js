@@ -62,8 +62,13 @@ export function build(E) {
   S.bedroom = place('bt_bedroom', V('R'), 0, 1, null, { shadow: true });
   // the sea: one flat opaque plane in one colour per look (REFERENCE_V2 §14.15: no waves, no reflections), its own material
   S.sea = place('bt_sea_flat', v3(0, 0, 0), 0, 1, null, { clone: true, shadow: false });
-  let seaMat = null; S.sea.traverse(n => { if (n.isMesh) { seaMat = n.material; n.receiveShadow = true; } });
-  const SEA = { day: 0x2e4a5c, grey: 0x34495a, storm: 0x2c3e50, dusk: 0x2e3a56, night: 0x0a1522 };
+  let seaMat = null, seaMesh = null; S.sea.traverse(n => { if (n.isMesh) { seaMat = n.material; seaMesh = n; n.receiveShadow = true; } });
+  // QA: the RoomEnvironment sheen + the sun's specular put a soft white haze blob on the flat sea at every low lens (60-71 s,
+  // the swimmer shots). The sea is matte and gets no environment light (the face-decal trick: an explicit map at intensity 0).
+  if (seaMat) { seaMat.roughness = 1; seaMat.metalness = 0; if (scene.environment) { seaMat.envMap = scene.environment; seaMat.envMapIntensity = 0; } seaMat.needsUpdate = true; }
+  // under a low sun (storm / dusk / night) the dock piles laid long black shafts across the water: those looks get no sea shadow
+  const seaShade = on => { if (seaMesh) seaMesh.receiveShadow = on; };
+  const SEA = { day: 0x2e4a5c, grey: 0x34495a, storm: 0x395066, dusk: 0x2e3a56, night: 0x0a1522 };
   const seaCol = h => { if (seaMat) seaMat.color.setHex(h); };
   // the underside of the surface and a closed fog-coloured dome, only in the underwater look (the sky never shows under water)
   const under = new THREE.Group(); world.add(under); under.visible = false;
@@ -98,6 +103,43 @@ export function build(E) {
   const at = (set, name, dy = 0) => { const n = S[set] && S[set].getObjectByName(name); if (!n) { warn('common: no node ' + set + ' ' + name); return v3(0, 0, 0); } n.updateWorldMatrix(true, false); return n.getWorldPosition(v3(0, 0, 0)).add(v3(0, dy, 0)); };
   // the hide / show groups (rest state = visible): Bunting (dock), DadCoat (kitchen), StepLadder (shed), Blanket / BlanketMia (bedroom)
   for (const [s, n] of [['dock', 'Bunting'], ['kitchen', 'DadCoat'], ['kitchen', 'DoorOut'], ['shed', 'StepLadder'], ['bedroom', 'Blanket'], ['bedroom', 'BlanketMia'], ['bedroom', 'Door']]) node(s, n);
+
+  // ---- QA: the dock bunting flutters in the wind (it hung dead still: a frozen festival). Each flag (a thin prism hanging
+  // 0.62 u under its line) swings about its top edge across the line, two sines per flag with its own phase; a function of
+  // the absolute time (no state), so it carries across cuts. The flags are found once by welding the vertices by position.
+  const FLAGS = [];
+  { const B = S.dock.getObjectByName('Bunting');
+    if (B) B.traverse(n => {
+      if (!n.isMesh || !/^Flag\d/.test(n.material && n.material.name || '')) return;
+      const g = n.geometry = n.geometry.clone(), P = g.attributes.position, N = P.count, p0 = Float32Array.from(P.array);
+      const par = new Int32Array(N).map((_, k) => k), fd = k => { while (par[k] !== k) k = par[k] = par[par[k]]; return k; };
+      const un = (a, b) => { a = fd(a); b = fd(b); if (a !== b) par[a] = b; };
+      const key = new Map(); for (let k = 0; k < N; k++) { const q = Math.round(p0[3 * k] * 1e3) + ',' + Math.round(p0[3 * k + 1] * 1e3) + ',' + Math.round(p0[3 * k + 2] * 1e3); if (key.has(q)) un(k, key.get(q)); else key.set(q, k); }
+      const I = g.index ? g.index.array : null; const T = I ? I.length : N;
+      for (let k = 0; k < T; k += 3) { const a = I ? I[k] : k, b = I ? I[k + 1] : k + 1, c = I ? I[k + 2] : k + 2; un(a, b); un(b, c); }
+      const C = new Map(); for (let k = 0; k < N; k++) { const r = fd(k); if (!C.has(r)) C.set(r, []); C.get(r).push(k); }
+      const hang = new Float32Array(N), nx = new Float32Array(N), nz = new Float32Array(N), ph = new Float32Array(N), top = new Float32Array(N);
+      let f = 0;
+      for (const vs of C.values()) {
+        let y1 = -1e9, y0 = 1e9, cx = 0, cz = 0; for (const k of vs) { const y = p0[3 * k + 1]; y1 = Math.max(y1, y); y0 = Math.min(y0, y); cx += p0[3 * k]; cz += p0[3 * k + 2]; }
+        cx /= vs.length; cz /= vs.length; let sxx = 0, szz = 0, sxz = 0;
+        for (const k of vs) { const dx = p0[3 * k] - cx, dz = p0[3 * k + 2] - cz; sxx += dx * dx; szz += dz * dz; sxz += dx * dz; }
+        const th = 0.5 * Math.atan2(2 * sxz, sxx - szz), ax = Math.cos(th), az = Math.sin(th); // the line direction (widest spread)
+        const hgt = y1 - y0, phase = (f++ * 2.399) % (2 * PI);
+        for (const k of vs) { top[k] = y1; hang[k] = hgt > 0.3 && hgt < 1.0 ? (y1 - p0[3 * k + 1]) : 0; nx[k] = -az; nz[k] = ax; ph[k] = phase; }
+      }
+      g.computeBoundingSphere(); g.boundingSphere.radius += 0.8;
+      FLAGS.push({ P, p0, hang, nx, nz, ph, top, N });
+    });
+  }
+  let wind = 1, windT = 0; // per look: 1 by day, 1.6 in the storm (the storm look re-runs the flutter)
+  const flutter = t => {
+    for (const F of FLAGS) { const a = F.P.array;
+      for (let k = 0; k < F.N; k++) { const d = F.hang[k]; if (!d) continue; const p = F.ph[k];
+        const th = wind * (0.22 + 0.16 * Math.sin(t * 2.6 + p)) * Math.sin(t * (12.5 + 1.5 * Math.sin(p)) + p * 3) + 0.18 * wind; // a lean downwind + a fast flap
+        const o = d * Math.sin(th); a[3 * k] = F.p0[3 * k] + F.nx[k] * o; a[3 * k + 2] = F.p0[3 * k + 2] + F.nz[k] * o; a[3 * k + 1] = F.top[k] - d * Math.cos(th); }
+      F.P.needsUpdate = true; }
+  };
 
   // ---- ground height (walk / crowd feet). Sea level 0 everywhere else (a swimmer sets his own y). Interiors: floor 0.
   setGround((x, z) => {
@@ -176,31 +218,31 @@ export function build(E) {
   const LS = E.LOOKS, sunV = a => v3(...a);
   const mk = (k, base, o) => { LS[k] = { ...LS[base], name: k, ...o, vig: { ...LS[base].vig, ...(o.vig || {}) }, target: LS[base].target }; };
   mk('btMorning', 'morning', { sky: 'dawn', fog: [0xe8c8a8, 110, 480], hemi: [0xd8e4f4, 0x8a7a62, 1.5], sun: [0xffd6a8, 3.3, sunV([-30, 26, 24])], exp: 1.05,
-    css: 'saturate(1.12) contrast(1.10)', bloom: [0.82, 3.2, 0.15], tone: ['rgba(255,214,170,0.06)', 'rgba(150,160,190,0.04)'], lift: [0, 0, 0], vig: { a: 0 }, env: 0.12 });
+    css: 'saturate(0.85) contrast(1.10)', bloom: [0.82, 3.2, 0.15], tone: ['rgba(255,214,170,0.06)', 'rgba(150,160,190,0.04)'], lift: [0, 0, 0], vig: { a: 0 }, env: 0.12 });
   mk('btDay', 'day', { sky: 'day2', fog: [0xb4c8d8, 120, 500], hemi: [0xc4dcff, 0x8a7a62, 1.5], sun: [0xfff1d6, 3.4, sunV([28, 34, -12])], exp: 1.05,
-    css: 'saturate(1.15) contrast(1.10)', bloom: [0.82, 3.2, 0.15], tone: ['rgba(255,225,180,0.06)', 'rgba(160,170,200,0.04)'], lift: [0, 0, 0], vig: { a: 0 }, env: 0.12 });
+    css: 'saturate(0.85) contrast(1.10)', bloom: [0.82, 3.2, 0.15], tone: ['rgba(255,225,180,0.06)', 'rgba(160,170,200,0.04)'], lift: [0, 0, 0], vig: { a: 0 }, env: 0.12 });
   mk('btGrey', 'cold', { sky: 'cold', fog: [0x9db4c6, 90, 420], hemi: [0xcfe0f2, 0x7a828c, 1.6], sun: [0xf2f4ff, 2.4, sunV([30, 40, -20])], exp: 1.05,
-    css: 'saturate(1.12) contrast(1.10)', bloom: [0.82, 3.2, 0.15], tone: ['rgba(200,215,240,0.05)', 'rgba(110,130,170,0.05)'], lift: [0, 0, 0], vig: { a: 0 }, env: 0.12 });
-  mk('btStorm', 'dusk', { sky: 'dusk', fog: [0x4e4258, 60, 300], hemi: [0xa898b0, 0x2a2430, 1.35], sun: [0xff9a62, 2.6, sunV([-50, 16, -40])], exp: 1.0,
-    css: 'saturate(1.0) contrast(1.12)', bloom: [0.74, 3.4, 0.25], tone: ['rgba(255,150,100,0.06)', 'rgba(60,50,90,0.06)'], lift: [0, 0, 0], vig: { a: 0.12 }, env: 0.08 });
+    css: 'saturate(0.85) contrast(1.10)', bloom: [0.82, 3.2, 0.15], tone: ['rgba(200,215,240,0.05)', 'rgba(110,130,170,0.05)'], lift: [0, 0, 0], vig: { a: 0 }, env: 0.12 });
+  mk('btStorm', 'dusk', { sky: 'dusk', fog: [0x5a4e66, 60, 300], hemi: [0xb0a2bc, 0x3e3646, 1.75], sun: [0xff9a62, 2.9, sunV([-50, 16, -40])], exp: 1.12, // QA: act 3 sat at luma 30-60
+    css: 'saturate(0.85) contrast(1.12)', bloom: [0.74, 3.4, 0.25], tone: ['rgba(255,150,100,0.06)', 'rgba(60,50,90,0.06)'], lift: [0, 0, 0], vig: { a: 0.06 }, env: 0.08 });
   mk('btDusk', 'dusk', { sky: 'dusk', fog: [0x8a5448, 80, 360], hemi: [0xd8a0a0, 0x4a2c30, 1.4], sun: [0xff9a52, 3.4, sunV([-50, 16, -40])], exp: 1.1,
-    css: 'saturate(1.12) contrast(1.10)', bloom: [0.74, 3.2, 0.3], tone: ['rgba(255,160,100,0.07)', 'rgba(90,60,90,0.05)'], lift: [0, 0, 0], vig: { a: 0.1 }, env: 0.08 });
+    css: 'saturate(0.85) contrast(1.10)', bloom: [0.74, 3.2, 0.3], tone: ['rgba(255,160,100,0.07)', 'rgba(90,60,90,0.05)'], lift: [0, 0, 0], vig: { a: 0.1 }, env: 0.08 });
   mk('btNight', 'night', { sky: 'night2', fog: [0x08101e, 40, 220], hemi: [0x6878a8, 0x14161e, 0.7], sun: [0xb8c8f0, 1.3, sunV([-30, 50, -40])], exp: 0.95,
-    css: 'saturate(1.05) contrast(1.12)', bloom: [0.74, 3.6, 0.35], tone: ['rgba(110,120,160,0.05)', 'rgba(34,40,70,0.06)'], lift: [0, 0, 0], vig: { a: 0.15 }, env: 0.03 });
-  mk('btBedroom', 'interior', { css: 'saturate(1.05) contrast(1.1)', tone: ['rgba(255,190,120,0.06)', 'rgba(40,40,80,0.06)'], lift: [0, 0, 0], vig: { a: 0.15 } });
+    css: 'saturate(0.85) contrast(1.12)', bloom: [0.74, 3.6, 0.35], tone: ['rgba(110,120,160,0.05)', 'rgba(34,40,70,0.06)'], lift: [0, 0, 0], vig: { a: 0.15 }, env: 0.03 });
+  mk('btBedroom', 'interior', { css: 'saturate(0.85) contrast(1.1)', tone: ['rgba(255,190,120,0.06)', 'rgba(40,40,80,0.06)'], lift: [0, 0, 0], vig: { a: 0.15 } });
   mk('btKitchen', 'interiorDay', { hemi: [0xfff0d6, 0x8a5a30, 1.5], sun: [0xfff0d8, 2.2, sunV([20, 30, 30])], exp: 1.08, prac: 1.6,
-    css: 'saturate(1.20) contrast(1.08)', bloom: [0.84, 3.2, 0.12], tone: ['rgba(255,214,160,0.06)', 'rgba(120,110,140,0.04)'], lift: [0, 0, 0], vig: { a: 0 } });
-  mk('btKitchenNight', 'interior', { css: 'saturate(1.0) contrast(1.1)', tone: ['rgba(255,190,120,0.06)', 'rgba(40,30,60,0.06)'], lift: [0, 0, 0], vig: { a: 0.15 } });
-  mk('btUnder', 'suspense', { sky: 'dark', fog: [0x1a3448, 6, 60], hemi: [0x4a6a8a, 0x0a1420, 1.0], sun: [0x9ab4d8, 1.2, sunV([0, 80, 10])], exp: 1.0, stars: false,
-    css: 'saturate(0.95) contrast(1.12)', bloom: [0.74, 3.8, 0.25], tone: ['rgba(80,140,180,0.06)', 'rgba(10,20,40,0.06)'], lift: [4, 7, 10], vig: { a: 0.2 } });
+    css: 'saturate(0.85) contrast(1.08)', bloom: [0.84, 3.2, 0.12], tone: ['rgba(255,214,160,0.06)', 'rgba(120,110,140,0.04)'], lift: [0, 0, 0], vig: { a: 0 } });
+  mk('btKitchenNight', 'interior', { css: 'saturate(0.85) contrast(1.1)', tone: ['rgba(255,190,120,0.06)', 'rgba(40,30,60,0.06)'], lift: [0, 0, 0], vig: { a: 0.15 } });
+  mk('btUnder', 'suspense', { sky: 'dark', fog: [0x1f3d54, 6, 60], hemi: [0x5a7a9a, 0x122030, 1.35], sun: [0x9ab4d8, 1.4, sunV([0, 80, 10])], exp: 1.12, stars: false,
+    css: 'saturate(0.85) contrast(1.12)', bloom: [0.74, 3.8, 0.25], tone: ['rgba(80,140,180,0.06)', 'rgba(10,20,40,0.06)'], lift: [4, 7, 10], vig: { a: 0.2 } });
   const lampAt = (set, name, k, dist) => { warm.position.copy(at(set, name)); warm.intensity = k; warm.distance = dist; };
   const LOOK = {
     morning: f => { look('btMorning', f); seaCol(SEA.day); },
     day: f => { look('btDay', f); seaCol(SEA.day); },
     grey: f => { look('btGrey', f); seaCol(SEA.grey); },
-    storm: f => { look('btStorm', f); seaCol(SEA.storm); },
-    dusk: f => { look('btDusk', f); seaCol(SEA.dusk); },
-    night: f => { look('btNight', f); seaCol(SEA.night); glowOn(1.4); },
+    storm: f => { look('btStorm', f); seaCol(SEA.storm); seaShade(false); wind = 1.6; flutter(windT); },
+    dusk: f => { look('btDusk', f); seaCol(SEA.dusk); seaShade(false); },
+    night: f => { look('btNight', f); seaCol(SEA.night); seaShade(false); glowOn(1.4); },
     bedroom: f => { look('btBedroom', f); CUR.noSun = true; glowOn(1.6); lampAt('bedroom', 'LampSpot', 5, 7); },
     kitchen: f => { look('btKitchen', f); prac.position.copy(at('kitchen', 'LampSpot')); prac.intensity = 1.6; prac.distance = 12; },
     kitchenNight: f => { look('btKitchenNight', f); CUR.noSun = true; lampAt('kitchen', 'LampSpot', 6, 10); },
@@ -213,7 +255,8 @@ export function build(E) {
     for (const m of morphs) m.morphTargetInfluences.fill(0);
     for (const f of fleet) bob(f.ob, t, f.ph, f.y);
     glowMats.forEach((m, j) => { m.emissive.copy(glow0[j][0]); m.emissiveIntensity = glow0[j][1]; });
-    under.visible = false; seaCol(SEA.day); warm.distance = 18;
+    under.visible = false; seaCol(SEA.day); seaShade(true); warm.distance = 18;
+    wind = 1; windT = t; if (FLAGS.length) flutter(t);
   });
 
   // ---- placeholder shot (every line has one until its act fills it in): who stands / walks where, one creep push-in.

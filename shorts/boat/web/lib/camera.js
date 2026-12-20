@@ -178,8 +178,14 @@ export function effSpec(spec, i, dur) {
     }
   }
   if (mv === 'orbit' && isOverhead(s) && dur) s.pan = clamp(s.pan || 0, -10 * dur, 10 * dur); // overheads turn <= 10 deg/s
+  // QA (boat, motion_qa): the measured push per shot was 0.054 (refs 0.10-0.17, the dolly reads ~0.6x on the background) and
+  // 14% of the shots read as static: every creep / follow / insert push is 1.6x, every small pull 1.4x (no compounding:
+  // s is rebuilt from the spec on each call)
+  if (s.push > 0 && s.push < 0.25 && CREEP.has(mv)) s.push *= 1.6;
+  else if (s.push < 0 && s.push > -0.2 && (mv === 'pull' || mv === 'push')) s.push *= 1.4;
   s.mv = mv; return s;
 }
+const CREEP = new Set(['push', 'npush', 'arc', 'ots', 'follow', 'truck', 'panf', 'insert']);
 const rollAt = (roll, e) => !roll ? 0 : Array.isArray(roll) ? lerp(roll[0], roll[1], e) : lerp(-roll / 2, roll / 2, e);
 // pinhole projection of p for a camera at pos looking along fwd (unit) with up upv: NDC [x, y, depth]
 function ndc(p, pos, fwd, right, upv, tv, aspect) {

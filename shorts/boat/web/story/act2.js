@@ -124,7 +124,7 @@ export function install(E, C) {
     armHand(id, 'R', loc(pos, ry, 0.64 + 0.06 * c * amp, h - 0.05 * s * amp, 0.26 - 0.09 * s * amp), w);
   };
   const swimmer = (t, o = {}) => {
-    const p = TR.clone().add(v3(0, -1.08 + (o.dy || 0), 0)), ry = o.ry ?? RY_TR; // the chest just clears the water
+    const p = TR.clone().add(v3(0, -1.08 + (o.dy || 0) + 0.06 * (o.amp ?? 1) * Math.sin(2 * PI * t), 0)), ry = (o.ry ?? RY_TR) + 0.06 * (o.amp ?? 1) * Math.sin(PI * t); // the chest just clears the water; QA: he bobs with each stroke and turns a little (he hung dead still in the water)
     S('dan', p, ry, { t, face: o.face || F('dan', 26).worried, faces: o.faces, float: 0.0001, headX: o.headX || 0, blink: o.blink });
     if (o.cough) { const P = CH.dan.P; P.Torso.rotateX(-o.cough); P.Head.rotateX(-0.5 * o.cough); }
     treadArms('dan', p, ry, t, o.armW ?? 1, o.amp ?? 1);
@@ -143,8 +143,8 @@ export function install(E, C) {
     SUB[i] = [
       // (polish: the family sat small in the top third over an empty floor, merged with the crowd. Now the family walks at the
       // lens knees-up, with the town behind them; the wide sees the crowd fill the dock, not the planks in front of it)
-      { tag: 'fam', mv: 'push', L: [-0.4, DECK + 1.5, 23.0], a: 6, e: 6, r: 5.0, push: 0.06, who: 'dan' },
-      { at: 'whole', tag: 'wide', mv: 'npush', L: [-0.3, DECK + 1.6, 24.5], a: 16, e: 15, r: 13, who: 'dan', push: 0.11 },
+      { tag: 'fam', mv: 'push', L: [-0.4, DECK + 1.5, 23.0], a: 6, e: 6, r: 5.8, push: 0.04, who: 'dan' }, // QA: 0.04 (x1.6 in camera.js): Mia walked within 1.2 u of the lens
+      { at: 'whole', tag: 'wide', mv: 'npush', L: [-0.3, DECK + 2.0, 27.0], a: 16, e: 8, r: 12, who: 'dan', push: 0.11 }, // QA: e 15 -> 8, the bottom 45% was empty planks
     ];
     SHOTS[i] = (u, t) => {
       look();
@@ -171,7 +171,7 @@ export function install(E, C) {
   {
     const i = own(17);
     SUB[i] = [
-      { tag: 'raise', mv: 'push', L: neck('mayor', MAYOR, 0.86), a: 165, e: 4, r: 5.4, push: 0.08, who: 'mayor' },
+      { tag: 'raise', mv: 'push', L: neck('mayor', MAYOR, 0.86), a: 165, e: 9, r: 8.6, push: 0.08, who: 'mayor' }, // QA: from over the crowd: the front rows cheer the bowl in the bottom of the frame (r 5.4 e 4: a man alone on a crate, dead still)
       { at: 'bowl', tag: 'ins', mv: 'push', L: [-0.7, 5.0, 35.5], a: 168, e: 8, r: 4.3, fov: 55, push: 0.06, who: 'mayor' }, // MCU: his face under the raised bowl (polish: r 3.3 cut the bowl at the frame edge)
     ];
     SHOTS[i] = (u, t) => {
@@ -179,7 +179,7 @@ export function install(E, C) {
       S('mayor', MAYOR, RY_MAYOR, { t, face: F('mayor').base, faces: [['names', F('mayor').sus]] });
       const b = raiseBowl(t, RY_MAYOR);
       if (CUR.tag === 'ins') b.rotation.y += 0.1 * clamp(CUR.st / 1.2);
-      crowdLook(MAYOR, { face: 'c_neutral' });
+      crowd('dock', [[0, 'look', { at: up(MAYOR, 1.6), face: 'c_neutral' }], [wd('held') + 0.1, 'cheer', { at: up(MAYOR, 2.4) }]]); // QA: the town cheers the bowl (was a still crowd)
       for (const [id, p] of [['dan', DAN], ['mia', MIA], ['mom', MOM], ['dad', DAD]]) S(id, p, RY_FAM, { t, face: id === 'dan' ? F('dan', i).worried : id === 'mia' ? F('mia').worried : id === 'mom' ? F('mom').sad : F('dad').base });
     };
   }
@@ -189,19 +189,21 @@ export function install(E, C) {
   {
     const i = own(18);
     SUB[i] = [
-      { tag: 'scan', mv: 'push', L: neck('mayor', MAYOR), a: 192, e: 13, r: 4.3, push: 0.07, who: 'mayor' },
-      { at: 'hand', tag: 'ins', mv: 'insert', prop: [[-1.12, 3.68, 34.5], [0.05, 4.75, 35.7]], a: 160, e: 22, margin: 0.12 },
+      { tag: 'scan', mv: 'push', L: neck('mayor', MAYOR), a: 192, e: 13, r: 6.4, push: 0.07, who: 'mayor' }, // QA: r 4.3 -> 6.4, the crowd heads in the frame
+      // (story QA: from e 22 the hand sat outside the frame edge. Now from the front and higher (e 30): the heaped names, and
+      // his hand stopping a hand's width beside the rim, then dropping. A hand over the names read as reaching IN)
+      { at: 'hand', tag: 'ins', mv: 'insert', prop: [[-1.12, 3.68, 34.5], [0.45, 4.95, 35.7]], a: 172, e: 30, margin: 0.1 },
     ];
     SHOTS[i] = (u, t) => {
       look();
       const ry = RY_MAYOR + SCAN * tw(t, 0.25, 0.4, 'linear');
       S('mayor', MAYOR, ry, { t, face: F('mayor').sus });
       const b = bowlCradle('mayor', MAYOR, ry);
-      if (CUR.tag === 'ins') { // the right hand comes up level with the rim, hovers open, and drops away without going in
-        const st = CUR.st, w = tw(st, -0.2, 0.2) * (1 - tw(st, 0.42, 0.2, 'quadIn'));
-        armHand('mayor', 'R', loc(MAYOR, ry, 0.76, 0.62 * H('mayor'), 0.6), w);
+      if (CUR.tag === 'ins') { // the right hand comes up toward the rim, STOPS a hand's width short of it, and drops away
+        const st = CUR.st, w = tw(st, -0.05, 0.2) * (1 - tw(st, 0.5, 0.2, 'quadIn'));
+        armHand('mayor', 'R', loc(MAYOR, ry, 0.42, 0.47 * H('mayor') + 0.45, 0.62), w);
       }
-      crowdLook(MAYOR, { face: 'c_neutral' });
+      crowd('dock', [[0, 'cheer', { at: up(MAYOR, 2.4) }], [wd('hand') - 0.3, 'look', { at: up(MAYOR, 1.6), face: 'c_neutral', react: 0.3 }]]); // QA: the cheer runs on, then dies as nobody sees his hand go in
       for (const [id, p] of [['dan', DAN], ['mia', MIA], ['mom', MOM], ['dad', DAD]]) S(id, p, RY_FAM, { t, face: id === 'dan' ? F('dan', i).worried : id === 'mia' ? F('mia').worried : id === 'mom' ? F('mom').sad : F('dad').base });
     };
   }
@@ -246,7 +248,7 @@ export function install(E, C) {
       // Daniel behind her, and the bite is seen from high in front of the guard (over the crowd's heads): his pain face, Mia's
       // teeth on his forearm, nothing between)
       { tag: 'mia', mv: 'npush', L: neck('mia', MIA, 0.76), a: 50, e: 6, r: 3.3, who: 'mia' },
-      { at: 'she', tag: 'shake', mv: 'arc', L: [1.3, DECK + 1.2, 31.4], a: 196, e: 32, r: 4.2, pan: 8, roll: 6, push: 0.08, who: 'guard' },
+      { at: 'she', tag: 'shake', mv: 'arc', L: [1.3, DECK + 1.6, 31.4], a: 196, e: 15, r: 4.6, pan: 8, roll: 6, push: 0.08, who: 'guard' }, // QA: from e 32 the guard's face was the top of his hair: the bite never read
     ];
     SHOTS[i] = (u, t) => {
       look();
@@ -320,10 +322,11 @@ export function install(E, C) {
     // head grew out of hers from behind. Now she faces the mayor, away from Daniel, eyes down; the lens is in front of her
     // (a 30) with the crowd behind and Dad / Daniel out of frame: a key MCU, head ~14%)
     const RY_MOM = RY_FAM + 0.2;
-    SUB[i] = [{ tag: 'mom', mv: 'push', L: neck('mom', MOM, 0.84), a: 30, e: 4, r: 3.2, fov: 55, push: 0.06, who: 'mom' }];
+    SUB[i] = [{ tag: 'mom', mv: 'push', L: neck('mom', MOM, 0.84), a: 30, e: 4, r: 3.2, fov: 55, push: 0.12, who: 'mom' }]; // QA: 0.06 measured static on the new voice timing
     SHOTS[i] = (u, t) => {
       look();
-      S('mom', MOM, RY_MOM, { t, face: F('mom').away, headX: 0.22, say: { mode: 'flap', gesture: false } });
+      // (story QA: c_sad under her glasses rims read as a scowl at 540x960; tears read as guilt on one watch)
+      S('mom', MOM, RY_MOM, { t, face: F('mom').tears, headX: 0.22, say: { mode: 'flap', gesture: false } });
       S('dad', DAD, ryTo(DAD, MOOR) , { t, face: F('dad').base });
       S('dan', DAN, RY_TO_MOM, { t, face: F('dan', 21).worried });
       guardHold(t, 1);
@@ -404,7 +407,7 @@ export function install(E, C) {
         const G = carried(t, tag === 'swing' ? sw : -1, F('dan', i).scream, 1, { drop: 0.45 * (1 - lift) });
         carriers(t, G, 1, [F('fish1').stern, F('fish2').base]);
         S('mayor', MAYOR, ryTo(MAYOR, CMID), { t, face: F('mayor').smug });
-        crowdLook(CMID, { face: 'c_neutral' });
+        crowd('dock', [[0, 'look', { at: up(CMID, 1.4), face: 'c_neutral' }], [subT('swing') + 0.1, 'cheer', { at: up(CMID, 1.4) }]]); // QA: the chant starts with the swing
       }
     };
   }
@@ -423,8 +426,8 @@ export function install(E, C) {
     SUB[i] = [
       // (polish: e 40 cut the mayor's head at the top and put fish2's arm over the lens; now a low 3/4 from over the water,
       // fish1's counting face toward the lens)
-      { tag: 'count', mv: 'push', L: [TC - 0.3, DECK + 1.7, EDGE_Z], a: 32, e: 10, r: 5.6, push: 0.08, who: 'fish1' },
-      { at: 'three', tag: 'throw', mv: 'push', L: [TC + 0.8, DECK + 0.8, EDGE_Z + 1.4], a: 14, e: 7, r: 8.2, push: 0.09, who: 'dan' },
+      { tag: 'count', mv: 'push', L: [TC - 0.3, DECK + 1.7, EDGE_Z], a: 32, e: 10, r: 5.6, push: 0.11, who: 'fish1' },
+      { at: 'three', tag: 'throw', mv: 'push', L: [TC + 0.8, DECK + 0.8, EDGE_Z + 1.4], a: 14, e: 7, r: 9.0, push: 0.09, who: 'dan' },
     ];
     SHOTS[i] = (u, t) => {
       look();
@@ -449,7 +452,8 @@ export function install(E, C) {
         }
       }
       S('mayor', MAYOR, ryTo(MAYOR, CMID), { t, face: F('mayor').smug });
-      crowdLook(CMID, { face: 'c_neutral' });
+      // QA: the town CHANTS the count with the fishermen (fist pumps), then watches him fly (was a still crowd)
+      crowd('dock', [[0, 'cheer', { at: up(CMID, 1.4) }], [tr + 0.15, 'look', { at: [TR.x, 1.0, TR.z], face: 'c_shock', react: 0.15 }]]);
     };
   }
 
@@ -464,8 +468,8 @@ export function install(E, C) {
     // crown reads from the side)
     const fallP = t => { const u = clamp(t / (T_HIT() + 0.05)); return v3(lerp(3.7, TR.x, u), lerp(4.6, 0.2, u * u * 0.55 + u * 0.45), lerp(42.4, TR.z, u)); };
     SUB[i] = [
-      { tag: 'fall', mv: 'push', L: [3.95, 4.1, 43.7], a: 200, e: 4, r: 7.2, push: 0.05, who: 'dan' }, // under the bunting
-      { at: 'hit', tag: 'hit', mv: 'push', L: [TR.x, 0.9, TR.z], a: 204, e: 22, r: 7.5, push: 0.07, who: 'dan', back: true }, // he goes under: the splash is the subject
+      { tag: 'fall', mv: 'push', L: [3.95, 4.1, 43.7], a: 200, e: 4, r: 7.2, push: 0.2, who: 'dan' }, // under the bunting (QA: 0.05 read static)
+      { at: 'hit', tag: 'hit', mv: 'push', L: [TR.x, 0.9, TR.z], a: 204, e: 22, r: 7.5, push: 0.2, who: 'dan', back: true }, // he goes under: the splash is the subject
     ];
     SHOTS[i] = (u, t) => {
       look();
@@ -490,7 +494,7 @@ export function install(E, C) {
   // ---- 26 "I came up, coughing." (59) he BURSTS up through the water, coughs twice, treading
   {
     const i = own(26);
-    SUB[i] = [{ tag: 'up', mv: 'push', L: [TR.x, 0.85, TR.z], a: azF(RY_TR, -16), e: 9, r: 3.7, push: 0.08, who: 'dan' }];
+    SUB[i] = [{ tag: 'up', mv: 'push', L: [TR.x, 0.85, TR.z], a: azF(RY_TR, -16), e: 9, r: 3.7, push: 0.14, who: 'dan' }]; // QA: on the flat sea a 0.08 creep read static
     SHOTS[i] = (u, t) => {
       look();
       const tu = wd('came') - 0.3, rise = tw(t, tu, 0.4, 'quadOut'), tc = wd('coughing');
@@ -525,7 +529,7 @@ export function install(E, C) {
       // from the dock behind, facing the lens; the cut to Daniel waits for "new" so the tarp is seen flying off)
       { tag: 'gust', mv: 'npush', L: [5.2, 3.4, 33.4], a: 60, e: 15, r: 7.6, who: 'dad' }, // off the bow: the mast clears Dad
       { at: 'wind', tag: 'rip', mv: 'arc', L: [5.6, 2.4, 33.2], a: 30, e: 15, r: 8.0, pan: -8, roll: -6, push: 0.07, who: 'dad' },
-      { at: 'new', tag: 'look', mv: 'push', L: [TR.x, 0.85, TR.z], a: azF(RY_TR, 24), e: 9, r: 3.7, push: 0.08, who: 'dan' },
+      { at: 'new', tag: 'look', mv: 'push', L: [TR.x, 0.85, TR.z], a: azF(RY_TR, 24), e: 9, r: 3.9, push: 0.22, who: 'dan' },
     ];
     SHOTS[i] = (u, t) => {
       look();
@@ -554,8 +558,8 @@ export function install(E, C) {
       // left and Dad side-on with the brush left in the can. Now the hull is centred, and Dad turns to the lens, brush in his
       // fist, over the dripping can)
       { tag: 'hull', mv: 'pull', L: [MOOR.x, 1.6, MOOR.z + 0.5], a: 18, e: 6, r: 8.5, push: -0.08, head: 0.5 },
-      { at: 'fresh', tag: 'can', mv: 'push', L: [4.1, DECK + 1.4, 33.9], a: 200, e: 30, r: 3.6, push: 0.07, who: 'dad' }, // Dad, brush in hand, over the dripping can
-      { at: 'it', tag: 'stare', mv: 'push', L: [TR.x, 0.85, TR.z], a: azF(RY_TR, -5), e: 9, r: 3.5, push: 0.08, who: 'dan' },
+      { at: 'fresh', tag: 'can', mv: 'push', L: [4.1, DECK + 1.4, 33.9], a: 200, e: 30, r: 3.9, push: 0.07, who: 'dad' }, // Dad, brush in hand, over the dripping can
+      { at: 'it', tag: 'stare', mv: 'push', L: [TR.x, 0.85, TR.z], a: azF(RY_TR, -5), e: 9, r: 3.5, push: 0.14, who: 'dan' },
       { at: 'daniel', tag: 'name', mv: 'dolly', get L() { return nameB(); }, a: 90, e: 4, r: 10.5, push: 0.5, ecu: true, head: 0.45 },
     ];
     SHOTS[i] = (u, t) => {
@@ -611,7 +615,7 @@ export function install(E, C) {
     const DADK = P3(3.0, 32.55), MAYK = P3(4.05, 33.95);
     const RYD = ryTo(DADK, P3(2.4, 38)), MOMP = P3(1.5, 33.3);
     SUB[i] = [
-      { tag: 'top', mv: 'orbit', L: [TR.x, 0, TR.z - 0.8], a: 200, e: 82, r: 7.0, pan: 10, who: 'dan' },
+      { tag: 'top', mv: 'orbit', L: [TR.x, 0, TR.z - 0.8], a: 200, e: 82, r: 5.2, pan: 10, who: 'dan' }, // QA: r 7: a blue speck in a dark frame
       { at: 'and', tag: 'dad', mv: 'push', L: neck('dad', DADK), a: azF(RYD, -15), e: 5, r: 4.4, push: 0.08, who: 'dad' },
       { at: 'brand', tag: 'boat', mv: 'dolly', L: [MOOR.x, 1.2, MOOR.z + 0.3], a: 30, e: 24, r: 11, push: 0.35, who: 'dad' },
     ];
@@ -624,7 +628,7 @@ export function install(E, C) {
       }
       S('dad', DADK, RYD, { t, face: F('dad').joy });
       const up1 = tw(t, subT('dad') - 0.1, 0.2);
-      armHand('dad', 'R', loc(DADK, RYD, 0.72, 1.12 * H('dad'), 0.3), up1);
+      armHand('dad', 'R', loc(DADK, RYD, 0.72, (1.12 + 0.06 * Math.sin(2 * PI * 3.2 * t) * up1) * H('dad'), 0.3), up1); // QA: he shakes the key in the air (was held dead still)
       C.hold('key', 'dad', 'R', { flip: up1 > 0.5 });
       S('mom', MOMP, ryTo(MOMP, DADK) - 0.6, { t, face: F('mom').sad, headX: 0.25 });
       S('mayor', MAYK, ryTo(MAYK, DADK) - 0.55, { t, face: F('mayor').smug });
@@ -661,7 +665,7 @@ export function install(E, C) {
       { tag: 'pair', mv: 'npush', L: [4.33, DECK + 1.7, 31.8], a: 90, e: 10, r: 7.6, push: 0.14, who: 'dad' },
       // (polish: the pat was shot from behind Dad over a bollard: no face. Now the lens is high over the water past the hull
       // (a 110, e 32: above the furled boom), Dad kneels at the edge facing it, grinning, and pats the rail; Mom looks away)
-      { at: 'they', tag: 'pat', mv: 'push', L: [4.6, DECK + 0.9, 31.75], a: 110, e: 32, r: 5.0, push: 0.07, who: 'dad' },
+      { at: 'they', tag: 'pat', mv: 'push', L: [4.6, DECK + 1.2, 31.75], a: 110, e: 22, r: 5.0, push: 0.07, who: 'dad' }, // QA: e 32 put the boat deck over the bottom 55%
     ];
     SHOTS[i] = (u, t) => {
       look(); const b = boat(0);
@@ -696,6 +700,7 @@ export function install(E, C) {
       look(); boat(0);
       const ry0 = ryTo(MOM_T, TR), ry1 = ry0 + PI - 0.25, k = tw(t, wd("wouldn't") - 0.12, 0.4, 'linear');
       S('mom', MOM_T, lerp(ry0, ry1, k), { t, face: F('mom').sad, faces: [['look', F('mom').tears]], headX: 0.12 });
+      { const sb = tw(t, wd("wouldn't") + 0.2, 0.2) * Math.abs(Math.sin(2 * PI * 1.6 * t)); CH.mom.P.Torso.rotateX(0.07 * sb); CH.mom.P.Head.rotateX(0.06 * sb); } // QA: she sobs (shoulders heave)
       swimmer(t, { face: F('dan', i).sad, armW: 0.5, amp: 0.4 });
       S('dad', P3(4.2, 33.2), ryTo(P3(4.2, 33.2), MOOR), { t, face: F('dad').joy });
       crowdLook(MOOR, { face: 'c_neutral' });

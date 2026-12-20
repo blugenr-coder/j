@@ -71,10 +71,26 @@ export function install(E, C) {
   const FX0 = -2.5, EDGE = 39.0;                             // (was -1.7: the mayor's crate sat between the lens and the pair)
                               // the pair walks left of the mayor's crate (dock x 0)
   const FISH0 = [[FX0 - 0.95, 30.4], [FX0 - 0.95, EDGE - 0.4]], FISH0B = [[FX0 + 0.95, 30.9], [FX0 + 0.95, EDGE - 0.4]], fo0 = { t0: 0.45 };
+  // (story QA: the rule "we throw one kid into the sea" showed two men swinging empty arms and a splash: nobody was thrown.
+  // A kid of an earlier Picking Day now rides between them, held flat by the wrists and ankles, is swung out over the edge
+  // and released, and drops into the splash. A crowd body at kid height (0.9) in muted clothes, never Daniel's blue.)
+  if (!CH.kid0) { E.makeChar('kid0', { av: 'av_crowd_17', face: E.FC.faceKey('c_terror') }); // her pink top dulled to earth (not Mia's coral)
+    CH.kid0.g.traverse(n => { if (n.isMesh && n !== CH.kid0.P.HeadMesh && n.material && n.material.color) n.material.color.setHex(0x9c9484); }); }
+  const HK = HT('kid0'), LIEK = new E.THREE.Matrix4().makeBasis(v3(0, 0, 1), v3(-1, 0, 0), v3(0, -1, 0)); // head toward -X, face up
+  const kidFlat = (feet, t, spin = 0) => {                    // the kid lying along X (head at -X, toward fish1), feet at `feet`
+    S('kid0', feet, PI / 2, { t, lie: 1, face: 'c_terror', blink: false });
+    const g = CH.kid0.g; g.quaternion.setFromRotationMatrix(LIEK);
+    if (spin) g.rotateOnWorldAxis(v3(1, 0, 0), spin);
+    g.updateMatrixWorld(true);
+    const P = CH.kid0.P, k = Math.sin(2 * PI * 3 * t);       // legs kick
+    P.LegL.rotateX(0.25 * k); P.LegR.rotateX(-0.25 * k);
+  };
+  // the carriers' grips on a kid whose body centre is c: fish1 the wrists (head end, -X), fish2 the ankles (+X)
+  const kidGrip = c => { for (const [id, x] of [['fish1', c.x - 0.62 * HK], ['fish2', c.x + 0.5 * HK]]) { armTo(id, 'R', v3(x, c.y + 0.1, c.z), 1); armTo(id, 'L', v3(x, c.y + 0.1, c.z), 1); } };
   SUB[own(0)] = [
     { tag: 'air', mv: 'npush', L: [0, 2.5, 10], a: -28, e: 28, r: 27, push: 0.12 },
     { at: 'every', tag: 'walk', mv: 'follow', path: st => { const q = MV.pathWalk(FISH0, st + subStart(), fo0); return [FX0, 1.55, q.z]; }, a: -16, e: 7, r: 5.6, off: [0, 1.85, 0], who: 'fish1' },
-    { at: 'throw', tag: 'throw', mv: 'push', L: [FX0, 1.55 + 1.85, EDGE], a: -16, e: 6, r: 4.6, push: 0.06, who: 'fish1' },
+    { at: 'throw', tag: 'throw', mv: 'push', L: [FX0 + 0.3, 1.55 + 2.2, EDGE + 0.6], a: -58, e: 8, r: 6.4, push: 0.06, who: 'fish1' }, // (story QA: side-on, so the kid's arc over the edge reads; from the front he flew into the lens)
     { at: 'into', tag: 'splash', mv: 'push', L: [A.splash.x - 1, 0.2, A.splash.z - 1], a: 25, e: 42, r: 8, push: 0.07, head: false },
   ];
   SHOTS[own(0)] = (u, t) => {
@@ -86,15 +102,29 @@ export function install(E, C) {
       C.LOOK.grey(v3(0, 0, 34));
       walkPath('fish1', FISH0, t, { ...fo0, face: F('fish1').stern });
       walkPath('fish2', FISH0B, t, { ...fo0, face: F('fish2').base });
+      // the kid carried flat between them, chest high, just in front of their chests
+      CH.fish1.g.updateMatrixWorld(true); const fz = (CH.fish1.g.position.z + CH.fish2.g.position.z) / 2;
+      const c = v3(FX0, 1.55 + 1.15, fz + 0.62);
+      kidFlat(v3(c.x + 0.5 * HK, c.y, c.z), t); kidGrip(c);
     } else if (E.tagIs('throw')) {
       C.LOOK.grey(v3(0, 0, 38));
       // one linear swing from low-back to forward-up (0.27 s), released, then held dead still
       const t0 = wd('throw') - 0.08, k = clamp((t - t0) / 0.27), ax = lerp(-0.5, 1.8, k);
       for (const [id, dx] of [['fish1', -0.95], ['fish2', 0.95]])
         S(id, v3(FX0 + dx, 1.55, EDGE - 0.4), PI, { t, face: F(id).stern, mv: [arms(1, [ax, 0, -0.1], [ax, 0, 0.1], { rot: [['Torso', -0.14 * k, 0, 0]] })] });
+      // the kid rides the swing on their hands, then flies out over the water (released at the top of the swing)
+      const hp = ['fish1', 'fish2'].flatMap(id => ['R', 'L'].map(sd => handPos(id, sd))), hc = hp.reduce((a, b) => a.add(b), v3(0, 0, 0)).multiplyScalar(1 / hp.length);
+      const kr = clamp((t - t0) / 0.27), rel = t - (t0 + 0.27);
+      if (rel < 0) kidFlat(v3(FX0 + 0.5 * HK, hc.y - 0.12, hc.z + 0.1), t, -0.4 * kr);
+      else { // the release point (the hands at the top of the swing: ax 1.8 is ~0.6 u above and ~0.5 u out from the shoulders)
+        const r0 = v3(FX0 + 0.5 * HK, 1.55 + 2.35, EDGE + 0.45);
+        kidFlat(v3(r0.x, r0.y + 3.0 * rel - 4.9 * rel * rel, r0.z + 2.6 * rel), t, -0.4 - 5.0 * rel);
+      }
     } else {
       C.LOOK.grey(v3(A.splash.x, 0, A.splash.z));
       const t0 = wd('into') - 0.12;
+      // the kid drops feet-first into the crown (gone under in 0.12 s)
+      const ti = wd('into'); if (t < ti + 0.2) S('kid0', v3(A.splash.x, 1.3 - 9.0 * Math.max(0, t - ti), A.splash.z), PI, { t, face: 'c_terror', mv: [arms(1, [2.9, 0, 0.3], [2.9, 0, -0.3])] });
       splash(A.splash, t0, t);
       C.put('mshadow', v3(A.splash.x - 11 + 4.5 * (t - t0), 0.02, A.splash.z + 3.0), 0, 1.25);
     }
@@ -108,7 +138,7 @@ export function install(E, C) {
   const RYROW = PI; // he sits on the stern thwart facing aft (+Z), the town behind him
   SUB[own(1)] = [
     { tag: 'over', mv: 'orbit', L: [OVER.x, 0, OVER.z], a: 0, e: 84, r: 19, pan: 9 },
-    { at: 'monster', tag: 'back', mv: 'push', get L() { return [MB0.x + 3.0 * CUR.lt, 0.6, MB0.z]; }, a: 28, e: 3, r: 7, push: 0.08, low: true, fg: 'threat', head: false },
+    { at: 'monster', tag: 'back', mv: 'push', get L() { return [MB0.x + 3.8 * CUR.lt, 0.6, MB0.z]; }, a: 28, e: 3, r: 7, push: 0.15, low: true, fg: 'threat', head: false }, // QA: 0.08 over 0.7 s read static
     { at: 'boats', tag: 'row', mv: 'arc', get L() { return NK(fishSeat(), 'fish1', 0.42); }, a: azF(RYROW, 16), e: 24, r: 4.5, pan: -8, roll: -6, who: 'fish1' } // from high: at e 9 the outboard motor (stern centre) filled a third of the frame,
   ];
   SHOTS[own(1)] = (u, t) => {
@@ -155,7 +185,7 @@ export function install(E, C) {
   const LAMP3 = [[42.4, -2.3], [38.0, -2.35]]  /* outside the cradle chocks (z -3.0..-3.6): inside them they hid his legs */, lo3 = () => ({ t0: wd('who') - 0.4, speed: 2.2 });
   SUB[own(3)] = [
     { tag: 'win', mv: 'npush', L: NK(DAN3, 'dan', 0.74), a: -14, e: 8, r: 4.3, push: 0.13, who: 'dan', back: true },
-    { at: 'who', tag: 'shed', mv: 'npush', L: [39.6, 2.9, -2.6], a: -42, e: 9, r: 7.0, push: 0.13, who: 'dad' },
+    { at: 'who', tag: 'shed', mv: 'npush', L: [39.6, 3.0, -2.5], a: -42, e: 4, r: 5.4, push: 0.13, who: 'dad' }, // QA: r 7 e 9: Dad small over an empty dark floor (bottom half)
   ];
   SHOTS[own(3)] = (u, t) => {
     if (E.tagIs('win')) {
@@ -178,7 +208,7 @@ export function install(E, C) {
   const RYD4 = -2.25;                                         // he turns from the stern to the quay side (+X), toward the lens
   const FISH4 = v3(10.6, 1.5, -2.2), RYF4 = PI - 0.25;          // in the gap in front of the line of fishers (he stood inside one)
   SUB[own(4)] = [
-    { tag: 'quay', mv: 'npush', L: [3.5, 2.4, -4.8], a: -4, e: 18, r: 7, push: 0.12 }, // on the fishers (x 1-12), clear of the bollards
+    { tag: 'quay', mv: 'npush', L: [3.5, 2.7, -4.8], a: -4, e: 7, r: 5.2, push: 0.12 }, // QA: e 18 put 55% of the frame on empty cobbles // on the fishers (x 1-12), clear of the bollards
     { at: 'fishes', tag: 'fish', mv: 'push', L: NK(FISH4, 'fish1', 0.66), a: azF(RYF4, 20), e: 7, r: 4.6, push: 0.06, who: 'fish1' },
     { at: 'my', tag: 'dad', mv: 'arc', get L() { return NK(DAD4(), 'dad', 0.7); }, a: azF(RYD4, -6), e: 9, r: 5.6, pan: 8, roll: 6, who: 'dad' },
   ];
@@ -187,7 +217,7 @@ export function install(E, C) {
     if (E.tagIs('quay', 'fish')) crowd('fishers', [[0, 'look', { at: [-2, 1.5, 12] }]], E.curT()); // the fishermen on the quay, looking out to the boats
     if (E.tagIs('fish')) {
       const up = tw(t, wd('fishes') + 0.02, 0.22);
-      S('fish1', FISH4, RYF4, { t, face: F('fish1').grin, mv: [arms(up, [2.45, 0, 0.12], null)] });
+      S('fish1', FISH4, RYF4, { t, face: F('fish1').grin, mv: [arms(up, [2.45 + 0.14 * Math.sin(2 * PI * 2.6 * t) * up, 0, 0.12], null)] }); // QA: he shakes the catch up and down (was held dead still)
       C.hold('fish', 'fish1', 'R', { s: 1.7 });            // hand props read 1.5-2x (LOOK_WORLD 13)
     } else if (E.tagIs('dad')) {
       const p = DAD4();
@@ -204,7 +234,7 @@ export function install(E, C) {
   // it comes in from the harbor side between the breakwater (z ~98) and the rocks, sailing -X at 3.2 u/s, and stops dead at "hit"
   const boat5 = t => v3(WR.x + 2.6 + 3.2 * Math.max(0, HIT5() - t), 0, WR.z - 1.8), RYB5 = CAM5 / DEG - PI - 0.25; // Dad turned to the lens
   SUB[own(5)] = [
-    { tag: 'storm', mv: 'truck', path: st => { const p = boat5(st + subStart()); return [p.x, 0, p.z]; }, a: 90, e: 7, r: 10, off: [0, 1.6, 0], who: 'dad' },
+    { tag: 'storm', mv: 'truck', path: st => { const p = boat5(st + subStart()); return [p.x, 0, p.z]; }, a: 90, e: 7, r: 10, off: [0, 1.6, 0], push: 0.12, who: 'dad' }, // QA: the 0.04 truck read static (the boat tracked, the sea flat)
     { at: 'hit', tag: 'hit', mv: 'push', L: [WR.x + 1.6, 1.9, WR.z - 1.8], a: 28, e: 7, r: 10.5, push: 0.09, shake: 0.6, head: false },
     { at: 'broke', tag: 'broke', mv: 'pull', get L() { return [DAD5.x * 0.7 + WR.x * 0.3, 1.25, DAD5.z * 0.7 + WR.z * 0.3]; }, a: CAM5, e: 10, r: 7.0, push: -0.3, who: 'dad' }, // the reveal: Dad small beside the two halves
   ];
@@ -231,15 +261,15 @@ export function install(E, C) {
   const SD = A.seatDad, DAD6 = v3(SD.x + 0.15, SD.y + sitY('dad') - 0.09, SD.z), RY6 = faceTo(DAD6, v3(A.table.x, DAD6.y, SD.z)); // 0.09 lower and back: his thighs went through the table top
   const MOM6 = v3(SD.x + 0.95, 0, SD.z + 1.55), RYM6 = faceTo(MOM6, v3(SD.x - 0.6, 0, SD.z));
   SUB[own(6)] = [
-    { tag: 'a', mv: 'push', L: MID(V3(NK(DAD6, 'dad', 0.6)), V3(NK(MOM6, 'mom', 0.7)), -0.15), a: azF(RY6, -28), e: 7, r: 5.6, push: 0.07, who: 'dad' },
-    { at: 'and', tag: 'b', mv: 'arc', L: NK(DAD6, 'dad', 0.6), a: azF(RY6, 26), e: 9, r: 4.6, pan: -8, roll: -6, who: 'dad' },
+    { tag: 'a', mv: 'push', L: MID(V3(NK(DAD6, 'dad', 0.6)), V3(NK(MOM6, 'mom', 0.7)), -0.15), a: azF(RY6, -28), e: 16, r: 4.9, push: 0.07, who: 'dad' }, // QA: from e 7 the table filled 60% and Mom hid behind his shoulder: higher, she stands clear above him
+    { at: 'and', tag: 'b', mv: 'arc', L: NK(DAD6, 'dad', 0.6), a: azF(RY6, 12), e: 16, r: 4.2, pan: -8, roll: -6, who: 'dad' },
   ];
   SHOTS[own(6)] = (u, t) => {
     C.LOOK.kitchenNight(A.table);
     const say = { mode: 'flap', gesture: false };   // (the shrug held both arms straight out over the table for the whole line)
     if (E.tagIs('a')) {
       const drop = tw(t, wd('fix') - 0.05, 0.25);
-      S('dad', DAD6, RY6, { t, sit: 1, face: 'c_sad', say, headX: 0.15 * drop, mv: [arms(1, [0.95, 0, 0.2], [0.95, 0, -0.25])] }); // forearms on the table
+      S('dad', DAD6, RY6, { t, sit: 1, face: 'c_sad', say, headX: 0.15 * drop, headY: 0.28 * Math.sin(2 * PI * 2.0 * (t - wd('fix'))) * tw(t, wd('can\'t') - 0.05, 0.12) * (1 - tw(t, wd('fix') + 0.55, 0.15)), mv: [arms(1, [0.95, 0, 0.2], [0.95, 0, -0.25])] }); // forearms on the table; QA: he shakes his head on "can't fix it" (SCRIPT line 7)
       S('mom', MOM6, RYM6, { t, face: F('mom').worried });
     } else {
       const up = tw(t, wd('and') + 0.05, 0.2);
@@ -444,7 +474,11 @@ export function install(E, C) {
   const RYD = faceTo(DADP, DAN15);                                  // Dad turned to the door, toward Daniel
   SUB[own(15)] = [
     { tag: 'saw', mv: 'ots', fg: NK(DAN15, 'dan', 0.8), L: NK(DADP, 'dad', 0.8), push: 0.07, who: 'dad' },
-    { at: 'he#1', tag: 'yank', mv: 'arc', L: [DADP.x - 0.3, 2.7, DADP.z - 0.3], a: azF(RYD, 30), e: 8, r: 5.0, pan: 8, roll: 6, who: 'dad' },
+    // (story QA: from the front his body hid the flap while he yanked it, so the tarp never visibly came down. The yank is
+    // now seen side-on (the red under the lifted flap, then the flap slapped shut), then a cut on "fast" to the front: he
+    // stands in front of it, arms out)
+    { at: 'he#1', tag: 'yank', mv: 'arc', L: [DADP.x - 0.3, 2.7, DADP.z - 0.3], a: azF(RYD, 110), e: 8, r: 5.0, pan: 8, roll: 6, who: 'dad' },
+    { at: 'fast', tag: 'block', mv: 'push', L: [DADP.x - 0.3, 2.7, DADP.z - 0.3], a: azF(RYD, 30), e: 8, r: 4.6, push: 0.07, who: 'dad' },
   ];
   SHOTS[own(15)] = (u, t) => {
     C.LOOK.morning(A.cradle);
