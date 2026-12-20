@@ -16,7 +16,9 @@ def words_of(tok):  # one transcript/script token -> list of normalized words ("
     if m: return [*say(int(m[1])).split(), *([] if m[2] == '00' else say(int(m[2])).split())]
     m = re.fullmatch(r"\W*(\d{1,3})\W*", t)
     if m: return say(int(m[1])).split()
-    t = re.sub(r"[^a-z0-9']", '', t.replace('-', ' ')); return t.split() if ' ' in t else ([t] if t else [])
+    t = re.sub(r"[^a-z0-9']", '', t.replace('-', ' '))
+    if t.endswith("'ve"): return [t[:-3], 'have']  # would've == would have
+    return t.split() if ' ' in t else ([t] if t else [])
 W = [(s, e, x) for seg in json.load(open(TR)) for (s, e, w) in seg['w'] for x in words_of(w.replace('-', ' ').strip())]
 norm = lambda t: [x for tok in t.replace('-', ' ').split() for x in words_of(tok)]
 # the script, one entry per line, each line kept as ONE range: the voice's own pauses inside a line stay
