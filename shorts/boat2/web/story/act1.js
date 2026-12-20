@@ -233,26 +233,31 @@ export default function act1(E) {
   })();
   // the monster's shadow gliding under the water surface (bt_monster_shadow card / bt2_monster_body): a long dark eel shape
   const SHADOW = (() => {
-    const tx = canvasTex(128, 1024, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = '#000'; c.beginPath(); c.moveTo(w / 2, 0); for (let y = 0; y <= h; y += 8) { const k = y / h, wd = (k < 0.12 ? k / 0.12 : k > 0.8 ? (1 - k) / 0.2 * 0.8 + 0.2 * (1 - k) : 1) * w * 0.36; c.lineTo(w / 2 + wd, y); } c.lineTo(w / 2, h);
-      for (let y = h; y >= 0; y -= 8) { const k = y / h, wd = (k < 0.12 ? k / 0.12 : k > 0.8 ? (1 - k) / 0.2 * 0.8 + 0.2 * (1 - k) : 1) * w * 0.36; c.lineTo(w / 2 - wd, y); } c.fill();
-      c.beginPath(); c.ellipse(w * 0.12, h * 0.3, w * 0.12, h * 0.07, 0.4, 0, 7); c.ellipse(w * 0.88, h * 0.3, w * 0.12, h * 0.07, -0.4, 0, 7); c.fill();
-      c.beginPath(); c.moveTo(w / 2, h * 0.94); c.lineTo(w * 0.1, h); c.lineTo(w * 0.9, h); c.fill();
-      const k2 = document.createElement('canvas'); k2.width = w; k2.height = h; const x2 = k2.getContext('2d'); x2.filter = 'blur(9px)'; x2.drawImage(c.canvas, 0, 0); // soft edges (blur a copy;
+    // fix list (line 1): the old card was blurred 9 px + a 14 px teal rim and read as a purple smear on the pink dusk sea. Now a
+    // crisp sea-serpent silhouette (round head, neck, long body, pectoral fins, tail fluke), edges only 2 px soft, so it reads
+    // as an ANIMAL longer than the boats on one watch.
+    const wOf = k => k < 0.09 ? 0.86 * Math.sqrt(k / 0.09) : k < 0.2 ? 0.86 - 0.2 * Math.sin((k - 0.09) / 0.11 * PI) : k < 0.62 ? 0.9 + 0.1 * Math.sin((k - 0.2) / 0.42 * PI) : 0.9 * Math.pow((1 - k) / 0.38, 0.9) + 0.06;
+    const tx = canvasTex(128, 1024, (c, w, h) => {
+      c.fillStyle = '#000'; c.beginPath(); c.moveTo(w / 2, 0); for (let y = 0; y <= h * 0.94; y += 4) c.lineTo(w / 2 + wOf(y / h) * w * 0.3, y);
+      c.lineTo(w * 0.92, h); c.lineTo(w / 2, h * 0.965); c.lineTo(w * 0.08, h); // the tail fluke
+      for (let y = h * 0.94; y >= 0; y -= 4) c.lineTo(w / 2 - wOf(y / h) * w * 0.3, y); c.fill();
+      for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(w / 2 + sd * w * 0.24, h * 0.24); c.quadraticCurveTo(w / 2 + sd * w * 0.52, h * 0.27, w / 2 + sd * w * 0.47, h * 0.36); c.lineTo(w / 2 + sd * w * 0.26, h * 0.31); c.fill(); // pectoral fins
+        c.beginPath(); c.moveTo(w / 2 + sd * w * 0.25, h * 0.6); c.quadraticCurveTo(w / 2 + sd * w * 0.44, h * 0.63, w / 2 + sd * w * 0.4, h * 0.7); c.lineTo(w / 2 + sd * w * 0.22, h * 0.66); c.fill(); }
+      const k2 = document.createElement('canvas'); k2.width = w; k2.height = h; const x2 = k2.getContext('2d'); x2.filter = 'blur(2px)'; x2.drawImage(c.canvas, 0, 0); // soft edges (blur a copy;
       c.clearRect(0, 0, w, h); c.drawImage(k2, 0, 0); });                                                                              // drawing a canvas onto itself came out empty)
-    const geo = new THREE.PlaneGeometry(9, 40, 2, 30); geo.rotateX(-PI / 2); geo.userData.base = Float32Array.from(geo.attributes.position.array);
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tx, color: 0x000000, transparent: true, opacity: 0.86, depthWrite: false, fog: false }));
+    const geo = new THREE.PlaneGeometry(6, 34, 2, 30); geo.rotateX(-PI / 2); geo.userData.base = Float32Array.from(geo.attributes.position.array);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tx, color: 0x050a10, transparent: true, opacity: 0.93, depthWrite: false, fog: false }));
     m.renderOrder = 50; world.add(m); gate(m); // after the sea (which is drawn late and would paint over a non-depth-writing plane)
-    const eyeT = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(235,255,170,1)'); g.addColorStop(0.25, 'rgba(200,240,120,0.85)'); g.addColorStop(1, 'rgba(120,200,80,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
-    const rimT = canvasTex(128, 1024, (c, w, h) => { c.filter = 'blur(14px)'; c.drawImage(tx.image, 0, 0); c.filter = 'none'; c.globalCompositeOperation = 'source-in'; c.fillStyle = '#7fd0c8'; c.fillRect(0, 0, w, h); });
-    const rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: rimT, transparent: true, opacity: 0.32, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-    rim.scale.set(1.16, 1, 1.04); rim.position.y = -0.01; rim.renderOrder = 49; m.add(rim);
-    m.userData.eyes = [-1, 1].map(sd => { const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: eyeT, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); e.scale.setScalar(2.0); e.position.set(sd * 1.05, 0.02, -15.2); e.renderOrder = 51; m.add(e); return e; });
+    const eyeT = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(245,255,190,1)'); g.addColorStop(0.3, 'rgba(210,245,120,0.95)'); g.addColorStop(0.55, 'rgba(150,220,90,0.3)'); g.addColorStop(1, 'rgba(120,200,80,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    const rimT = canvasTex(128, 1024, (c, w, h) => { c.filter = 'blur(5px)'; c.drawImage(tx.image, 0, 0); c.filter = 'none'; c.globalCompositeOperation = 'source-in'; c.fillStyle = '#7fd0c8'; c.fillRect(0, 0, w, h); });
+    const rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: rimT, transparent: true, opacity: 0.55, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    rim.scale.set(1.08, 1, 1.025); rim.position.y = -0.01; rim.renderOrder = 49; m.add(rim); // a thin cold glow around the silhouette: it pops off the dark water seen from above
+    m.userData.eyes = [-1, 1].map(sd => { const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: eyeT, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); e.scale.setScalar(1.0); e.position.set(sd * 0.72, 0.02, -14.1); e.renderOrder = 51; m.add(e); return e; });
     return m;
   })();
   const shadowAt = (x, z, t) => { const p = SHADOW.geometry.attributes.position, B = SHADOW.geometry.userData.base; SHADOW.position.set(x, 0.3, z); // well clear of the sea surface (it z-fought at grazing angles)
-    for (let i = 0; i < p.count; i++) p.setX(i, B[i * 3] + 1.4 * Math.sin(B[i * 3 + 2] * 0.22 - t * 2.4)); p.needsUpdate = true; show(SHADOW);
-    const hx = 1.4 * Math.sin(-15.2 * 0.22 - t * 2.4); for (const [k, e] of SHADOW.userData.eyes.entries()) { e.position.x = (k ? 1.05 : -1.05) + hx; e.material.opacity = 0.75 + 0.25 * Math.sin(t * 3.1); } };
+    for (let i = 0; i < p.count; i++) p.setX(i, B[i * 3] + 1.0 * Math.sin(B[i * 3 + 2] * 0.24 - t * 2.4)); p.needsUpdate = true; show(SHADOW);
+    const hx = 1.0 * Math.sin(-14.1 * 0.24 - t * 2.4); for (const [k, e] of SHADOW.userData.eyes.entries()) { e.position.x = (k ? 0.72 : -0.72) + hx; e.material.opacity = 0.75 + 0.25 * Math.sin(t * 3.1); } };
 
   // ---- SALLY, Dad's old boat (bt2_boat_old / bt2_boat_broken), whole (line 4, 5a) and broken in two (5b)
   const sallyName = canvasTex(256, 64, (c, w, h) => { c.fillStyle = 'rgba(0,0,0,0)'; c.clearRect(0, 0, w, h); c.fillStyle = '#efe6cf'; c.font = '900 44px Cap'; c.textAlign = 'center'; c.fillText('SALLY', w / 2, 48);
@@ -410,14 +415,27 @@ export default function act1(E) {
     const camR = v3(DAN_WIN.x - 0.5, DAN_WIN.y, DAN_WIN.z - 1.0), lampP = A.boat.clone().add(v3(-2.6, 3.2, 1.0));
     try {
       const halos = []; scene.traverse(n => { if ((n.renderOrder === 5 || n.renderOrder === 4) && n.visible) halos.push(n); }); // the lamp halos glare into a camera this far off: off for the bake
+      // fix list (line 3): bakePhoto's look('night') switches every lamp halo and pool back ON after stage() (lampFx sets .visible),
+      // so the 'off' above never held and they baked in as big red-orange discs. Shrink them for the bake instead (look() leaves
+      // scale alone): the lamps keep a small glow, the deck pools go.
+      const fx = []; scene.traverse(n => { if ((n.renderOrder === 5 && n.isSprite) || (n.renderOrder === 4 && n.isMesh && n.material && n.material.blending === THREE.AdditiveBlending)) fx.push([n, n.scale.clone()]); });
+      for (const [n] of fx) n.scale.multiplyScalar(n.isSprite ? 0.28 : 0.001);
       winPhoto = bakePhoto(() => { halos.forEach(h => h.visible = false); show(PIER, BOAT, PODIUM, FLEET, ...BUNT); tarpSet(0, 0); for (const b of FLEET ? FLEET.userData.boats : []) b.position.y = 0; }, camR, v3(A.boat.x - 1.2, 2.6, A.boat.z + 0.8), { sepia: false, look: 'night', w: 960, h: 600, fov: 23 });
-      halos.forEach(h => h.visible = true);
+      halos.forEach(h => h.visible = true); for (const [n, sc] of fx) n.scale.copy(sc);
       // QA_LOOK: the night bake came out nearly black, so 3b's OTS showed no harbour and no tarp boat: lift the print itself
       // (a gamma-like brightness lift on the baked canvas; the lamps already glow, so they only bloom a little more)
       if (winPhoto.image && winPhoto.image.getContext) { const c = winPhoto.image, tmp = document.createElement('canvas'); tmp.width = c.width; tmp.height = c.height;
-        tmp.getContext('2d').drawImage(c, 0, 0); const g = c.getContext('2d'); g.filter = 'brightness(2.2) contrast(0.95) saturate(1.15)'; g.drawImage(tmp, 0, 0); g.filter = 'none'; winPhoto.needsUpdate = true; }
+        tmp.getContext('2d').drawImage(c, 0, 0); const g = c.getContext('2d');
+        // fix list (line 3): the flat brightness(2.2) lift + a 1.75x material burnt the pier lamps and their water pools into a big
+        // orange glare blob (bloom). A tone curve instead: the darks are lifted (gamma), the highlights roll off under ~0.8 so the
+        // lamps stay small warm points and nothing in the print crosses the indoor bloom threshold.
+        const id = g.getImageData(0, 0, c.width, c.height), px = id.data, LUT = new Uint8ClampedArray(256);
+        for (let v = 0; v < 256; v++) { const x = Math.pow(v / 255, 0.62) * 1.15; LUT[v] = Math.round(255 * 0.8 * (1 - Math.exp(-x * 1.6)) / (1 - Math.exp(-1.15 * 1.6))); }
+        for (let k = 0; k < px.length; k += 4) { const r = px[k], gg = px[k + 1], b = px[k + 2], m = Math.max(r, gg, b, 1), s = LUT[m] / m; // scale by the max channel: hue kept, no orange clipping
+          px[k] = Math.min(255, r * s); px[k + 1] = Math.min(255, gg * s); px[k + 2] = Math.min(255, b * s * 1.06); }
+        g.putImageData(id, 0, 0); winPhoto.needsUpdate = true; }
       winPhoto.repeat.set(0.92, 0.9); winPhoto.offset.set(0.04, 0.05); // crop the print's white border
-      WINVIEW.material.map = winPhoto; WINVIEW.material.color.setRGB(1.75, 1.75, 1.9); WINVIEW.material.needsUpdate = true; // a night photo on an unlit plane: lifted to read through the window
+      WINVIEW.material.map = winPhoto; WINVIEW.material.color.setRGB(1.0, 1.0, 1.08); WINVIEW.material.needsUpdate = true; // a night photo on an unlit plane: lifted to read through the window
       if (PRINT && PRINT.userData.photo) {
         const SB = SALLY || SET.sally; // QA_LOOK: with bt2_boat_old loaded there is no stand-in, so bake the print from SET.sally
         if (SB) { const ph = bakePhoto(() => { if (SALLY) show(SALLY); show(PIER); SB.visible = true; SB.position.copy(A.sally); SB.rotation.set(0, SALLY ? 0 : SB.rotation.y, 0); SB.updateMatrixWorld(true);
@@ -466,9 +484,9 @@ export default function act1(E) {
     },
     // 1 --- "the sea monster leaves our boats alone": a shape bigger than the boats glides under them, top-down
     1: (u, t, d) => {
-      look('dusk', v3(-6.6, 0, -22)); harbour(); show(FLEET); tarpSet(0, 0);
+      look('dusk', v3(-6.6, 0, -22)); harbour(); show(FLEET); tarpSet(0, 0); CUR.fill = 0.8; // fix list: a soft key from above so the decks and the two men read
       const tM = wd('monster', 0, 0.37), tA = wd('alone', 0, 0.75), k = clamp((t - 0.1) / (d - 0.2));
-      const sz = lerp(-2, -24, k); /* its head (eyes 15 u ahead of the centre) slides past the trawlers, half under their hulls */ shadowAt(-10.9 + 0.6 * Math.sin(t * 0.7), sz, t);
+      const sz = lerp(-6, -19, k); /* fix list: its head (eyes 14 u ahead of the centre) slides up the frame along the west ends of the two trawlers */ shadowAt(-9.7 + 0.35 * Math.sin(t * 0.7), sz, t);
       for (const b of FLEET ? FLEET.userData.boats : []) { const near = Math.exp(-Math.pow((b.position.z - sz) / 9, 2)), calm = 1 - snap(t / d, tA / d, 2, 0.7) * 0.7; bob(b, t, b.position.z, 1 + 3 * near * calm); }
       const lean = pop(t - tM, 5, 0.42) * (1 - snap(t / d, tA / d, 3, 0.6));
       S('fish1', v3(-3.55, DECK, -19.6), PI / 2 + 0.2, { t, headX: 0.5 - 0.35 * lean, scared: 0.35 * lean, face: t > tM ? 'shock' : 'normal' });
@@ -590,7 +608,7 @@ export default function act1(E) {
         cam(); return;
       }
       show(PAN); const flip = pop(t - tMr, 5, 0.42) * (1 - spr(t - tMr - 0.35, 4, 0.6));
-      S('mom', mp, lerp(0, PI, turn), { t, face: 'sad', headX: 0.2 + 0.2 * turn, hold: 0.75 + 0.25 * flip, calm: true });
+      S('mom', mp, lerp(0, -0.95, turn), { t, face: 'sad', headX: 0.2, headY: 0, lookAt: 'cam', lookW: 0.4, hold: 0.75 + 0.25 * flip, calm: true }); // fix list: she turns TO the lens (on her way to the table); a light pull of the head to the lens, eyes down, keeps her 3/4 face (an idle head turn swung it away just before 'Mom') // fix list: she turns TO the lens (on her way to the table), not her back to us
       CH.mom.g.updateMatrixWorld(true); PAN.position.copy(handPos('mom', 'R', 1.0)); PAN.rotation.set(0.5 * flip, CH.mom.g.rotation.y, 0);
       if (turn < 0.5) steam(PAN.position.clone().add(v3(0, 0.1, 0)), t);
       cam();
@@ -599,7 +617,7 @@ export default function act1(E) {
     12: (u, t, d) => {
       look('office', KT); show(TABLE, ...CH2, HOOKS, PANCAKES); // QA_LOOK: no STOVE here (a black void cube mid-pan) PANCAKES.position.copy(KT).add(v3(0.55, TABLE_H, 0.55)); warm.position.copy(KL(-1.2, 3.6, -1.6)); warm.intensity = 2.2;
       const tL = wd('look', 0, 0.3), away = snap(t / d, (tL - 0.1) / d, 3, 0.6);
-      S('mom', KL(1.0, 0, -3.3), lerp(PI - 0.4, 0.15, away), { t, face: 'sad', headX: 0.25, act: [[0, 'hold', { w: 0.6, upper: true }]], calm: true });
+      S('mom', KL(1.9, 0, 0.2), lerp(PI - 0.45, PI - 0.95, away), { t, face: 'sad', headX: 0.1 + 0.12 * away, act: [[0, 'hold', { w: 0.6, upper: true }]], calm: true }); // fix list: by the table, her face to us; on 'look' she turns her face away to 3/4, eyes down (was her back at the window)
       S('dan', chairDan.clone().add(v3(0, 0.02, 0)), 0, { t, sit: true, face: tagIs('dan') ? 'worried' : 'normal', lookAt: head0('mom'), lookW: 0.9 });
       cam();
     },
@@ -713,7 +731,7 @@ export default function act1(E) {
       { at: 'every', tag: 'plaque', L: [A.plaque.x, A.plaque.y + 1.72, A.plaque.z], a: 0, e: -14, r: 1.75, push: 0.12, fov: 36 },          // 0b the plaque: a name every seven years
       { at: 'kid', tag: 'dan', L: edgeH, a: azF(0.15, 25), e: -16, r: 3.2, push: 0.08, roll: [0, -1.5], fov: 40 },                         // 0c Daniel at the edge, looking down
     ],
-    1: [{ P: [-9.6, 15.5, -54], L: [-9.2, 0, -23], push: 0.04, crash: 0.30, crashAt: 'monster', roll: [0, 1.5], fov: 46 }],              // 1a TOP-DOWN: the shape under the boats
+    1: [{ P: [-8.6, 33, -21.2], L: [-8.6, 0, -27.0], push: 0.04, crash: 0.15, crashAt: 'monster', roll: [0, 1.5], fov: 46 }],              // 1a TOP-DOWN (pitch -80): the serpent glides under the two west trawlers (fix list: was a 27 deg oblique from 31 m, the card a purple smear)
     2: [{ L: dh, a: azF(0, 10), e: -14, r: 3.0, push: 0.06, crash: 0.45, crashAt: 'me', fov: 42 }],                                       // 2a CRASH on "me"
     3: [
       { fr: 'BED', L: [1.5, 1.82, -3.72], a: azF(0, -20), e: -6, r: 3.0, push: 0.08, fov: 42 },                                          // 3a through the window, low
@@ -739,11 +757,11 @@ export default function act1(E) {
     9: [{ fr: 'BED', L: [-3.0, 2.1, -3.62], a: -10, e: -6, r: 2.1, push: 0.06, crash: 0.25, crashAt: 'pick', fov: 36 }],                   // 9a Mia: "What if they pick me?"
     10: [{ fr: 'BED', L: [-3.8, 2.3, -3.6], a: 26, e: -8, r: 2.5, push: 0.08, fov: 38 }],                                              // 10a Daniel: "Then I'll jump in for you"
     11: [
-      { L: [KIT.x - 3.15, KIT.y + 1.95, KIT.z - 2.85], a: 122, e: -5, r: 2.0, push: 0.08, fov: 44 },                                       // 11a Mom at the stove, turns with the plate
+      { L: [KIT.x - 3.1, KIT.y + 1.72, KIT.z - 2.85], a: 116, e: 6, r: 2.5, push: 0.08, fov: 44 },                                       // 11a Mom at the stove (3/4 face), turns to us with the pan (fix list: was her back)
       { at: 'favorite', tag: 'cakes', L: [KT.x + 0.55, KT.y + TABLE_H + 0.45, KT.z + 0.45], a: 92, e: -3, r: 2.3, push: 0.12, fov: 36 },     // 11b the pancakes land
     ],
     12: [
-      { P: [chairDan.x + 0.55, chairDan.y + 2.35, chairDan.z + 1.0], L: [KIT.x + 1.0, KIT.y + 2.05, KIT.z - 3.3], push: 0.08, fov: 42 },    // 12a OTS: Mom won't look at him
+      { P: [chairDan.x + 0.05, chairDan.y + 2.05, chairDan.z + 1.35], L: [KIT.x + 1.55, KIT.y + 1.8, KIT.z + 0.6], push: 0.08, fov: 42 },    // 12a OTS over Daniel onto Mom's face: she won't look at him
       { at: 'not', tag: 'dan', L: [chairDan.x, chairDan.y + 1.72, chairDan.z], a: 228, e: -2, r: 2.0, push: 0.10, roll: [0, -1], fov: 38 },   // 12b Daniel: not once
     ],
     13: [{ L: [chairDad.x, chairDad.y + 1.3, chairDad.z], L1: [KIT.x - 4.4, KIT.y + 2.6, KIT.z - 4.4], P: [KT.x + 0.6, KT.y + 2.0, KT.z + 2.6], P1: [KT.x - 1.6, KT.y + 2.2, KT.z + 0.4], roll: [0, 1.5], fov: 40 }], // 13a empty chair -> empty hook

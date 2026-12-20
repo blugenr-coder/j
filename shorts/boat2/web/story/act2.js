@@ -202,6 +202,9 @@ export default function act2(E) {
 
   // the underwater rig (35b, 37): a bright rippling surface seen from below, light shafts, bubbles, a fog-coloured dome
   const UW = buildUnder();
+  // Daniel's own bubble trail (25 under): rings with a glint, like the rig's
+  const BUB = (() => { const bt = canvasTex(32, 32, (c, w) => { c.strokeStyle = 'rgba(230,255,255,0.95)'; c.lineWidth = 2.5; c.beginPath(); c.arc(w / 2, w / 2, w / 2 - 3, 0, 2 * PI); c.stroke(); c.fillStyle = 'rgba(255,255,255,0.85)'; c.fillRect(w * 0.3, w * 0.28, 4, 4); });
+    const m = new THREE.SpriteMaterial({ map: bt, transparent: true, depthWrite: false, fog: true }); const a = []; for (let k = 0; k < 40; k++) { const b = new THREE.Sprite(m); b.visible = false; OWN.add(b); a.push(b); } return a; })();
   if (!LOOKS.under) LOOKS.under = { sky: 'night', fog: [0x0c4650, 0.5, 30], hemi: [0x86dce6, 0x04161a, 1.0], sun: [0xbfeeff, 1.5, v3(12, 60, 8)], exp: 1.12, night: false, water: 0x7a7080, amb: 'under',
     grade: 'saturate(1.18) contrast(1.14) brightness(1.02)', bloom: [0.6, 3.0, 0.7], waterLook: { deep: 0x0a2a34, shallow: 0x2a6a70, foam: 0xbfe0e8, glint: 0, fmin: 0.4, fmax: 0.9 } };
   // the creature, in pieces only (shotlist continuity): its body under Daniel (35b), its shadow (36), its eye (37)
@@ -292,6 +295,7 @@ export default function act2(E) {
 
   // ======================================================================================= 4. the shots
   const DAN = CH.dan;
+  const FLY_GLASSES = false; // 25a: the fly-off glasses prop (off: Daniel keeps his glasses on in every shot)
   const shots = {
     // 20 "Mia screamed. She bit the guard who grabbed me."
     20: (u, t) => {
@@ -368,13 +372,18 @@ export default function act2(E) {
     24: (u, t) => {
       look('day', LY.edge); tarpState(0, t); showName(false);
       const t3 = wd('three'), rel = spr(t - t3 - 0.45, 5, 0.6); // the release: the last ~0.2 s of the line
-      heldOverEdge(t + 1.2, t, 1, tagIs('pov') ? 0 : rel, 1, tagIs('ecu') ? 0.5 : 0);
+      // (pov: fish1 counts INTO the lens, which is where Daniel's eyes are in this shot)
+      const swP = Math.sin(2 * PI * 0.9 * (t + 1.2)), f1c = F1E.clone().add(v3(-0.45 + 0.25 * swP, hy('fish1') - 0.3, 0.15 * swingZ(t + 1.2) - 2.2));
+      heldOverEdge(t + 1.2, t, 1, tagIs('pov') ? 0 : rel, 1, tagIs('ecu') ? 0.5 : 0, tagIs('pov') ? f1c : null);
       crowd(EDGE_ROW, t, { face: k => k % 2 ? 'worried' : 'f_c_shock', lookAt: HOLD, skip: c => Math.abs(c.p.x - XE) < 1.6 });
       if (tagIs('pov')) {
         DAN.g.visible = false; cam(); // Daniel is the camera: from his head, up at fish1, swinging with him
         const sw = Math.sin(2 * PI * 0.9 * (t + 1.2)), hp = headOf('dan'), f = headOf('fish1');
-        camera.position.copy(hp).add(v3(0, -0.25, -0.75)); // QA_STORY: was (0, -0.1, -0.5) aimed 0.25 under his face: his arm filled 2/3 of the frame
-        camera.lookAt(f.clone().add(v3(0.35 * sw, 0.02, 0.35 * sw))); camera.rotateZ((4 * sw) * PI / 180);
+        // FIX 24: the camera sat 0.75 from Daniel's head, under fish1's chest: his tan shirt filled the bottom 2/3 and hid his
+        // counting face. Now from out over the water where Daniel's head swings, 1.6 in front of fish1 and only 0.45 under his
+        // eyes (still a low angle): the chest drops out of the line, his face is a clean CU, the swing still sways the lens
+        camera.position.copy(f).add(v3(-0.45 + 0.25 * sw, -0.3 + 0.08 * Math.abs(sw), -2.2 - 0.12 * sw));
+        camera.lookAt(f.clone().add(v3(-0.05 + 0.1 * sw, -0.16, 0))); camera.rotateZ((3 * sw) * PI / 180);
         fillFace(f.clone().add(v3(0.3, -0.3, -1.2)), 2.6);
       } else {
         fillFace(headOf('dan').add(v3(0.4, -0.4, -1.2)), 2.4);
@@ -393,19 +402,34 @@ export default function act2(E) {
         S('dan', c, 0, { t, face: t > tf ? 'f_c_terror' : 'scared', fall: 1, armsUp: 0.4 }); orient(DAN, up, v3(0, -0.35, -1));
         DAN.g.position.copy(c).addScaledVector(up, -1.0);
         const h = DAN.g.position.clone().addScaledVector(up, hy('dan')); TRK.position.copy(h);
-        if (t > tf) { // the glasses come off his face toward the lens, spinning
+        // FIX 25 / glasses rule: Daniel ALWAYS wears his glasses (the user's rule; they are drawn into every face now), so the
+        // separate fly-off pair is not shown: it read as a second pair spinning off a boy who still had his on.
+        // Set FLY_GLASSES = true to bring the prop back.
+        if (FLY_GLASSES && t > tf) { // the glasses come off his face toward the lens, spinning
           const g = clamp((t - tf) / 0.9), from = h.clone().add(v3(0, -0.1, -0.3));
           GLASSES.visible = g < 1; GLASSES.position.copy(from).add(v3(0.55 * g, -1.2 * g * g + 0.5 * g, -1.6 * g));
           GLASSES.rotation.set(9 * g, 6 * g, 3 * g); GLASSES.scale.setScalar(G.bt_glasses ? 0.95 : 1);
         }
         fillFace(h.clone().add(v3(0.3, -0.6, -1.4)), 2.6);
-      } else { // the splash: he goes in feet first right next to the tarped boat; the glasses plop in after
+      } else if (tagIs('splash')) { // the splash: he goes in feet first right next to the tarped boat (CRASH + FLASH on "hit")
         const dt = t - th;
         splash(SPL, LY.splash, dt, 1.0);
         if (dt < 0.35) { const y = lerp(1.0, -2.6, clamp(dt / 0.35)); S('dan', v3(LY.splash.x, y - 1.0, LY.splash.z), 0.3, { t, face: 'f_c_terror', armsUp: 0.7 }); }
-        const gp = v3(LY.splash.x - 1.1, 0, LY.splash.z - 0.9), tg = (CUR.sub.t1 - CUR.sub.t0) * 0.5;
-        if (CUR.st < tg) { GLASSES.visible = true; const k = CUR.st / tg; GLASSES.position.set(lerp(gp.x - 0.9, gp.x, k), 2.4 * (1 - k * k) + 0.05, lerp(gp.z - 1.2, gp.z, k)); GLASSES.rotation.set(8 * k, 5 * k, 0); }
-        splash(SPL2, gp, CUR.st - tg, 0.22);
+      } else { // FIX 25 (sub 25c, on 'black'): "black water" was the splash shot left running after he was gone: ~1 s of a grey, flat
+        // frame (bubbles over the dark backlit pier). Now UNDER the surface (the 35b/37 rig): he plunges down through his own
+        // bubble trail, arms flung up, eyes wide behind his glasses; the bright rippled surface and light shafts above him,
+        // the water falling off to near-black below. A cold key from above and a soft fill from the lens keep his face clear.
+        const p = LY.splash, k = CUR.su, dt = t - th;
+        look('under', p); UW.on(p, t); CUR.fill = 0.6;
+        const y = -0.9 - 1.5 * (1 - Math.exp(-2.2 * (dt - 0.25))) - 0.35 * k;  // still sinking, slowing in the cold
+        const c = v3(p.x, y - hy('dan'), p.z);
+        S('dan', c, 0.3, { t, face: 'f_c_terror', armsUp: 0.85, kick: t * 0.6, headX: -0.15 }); addRot(DAN, 'Torso', -0.12, 0, 0);
+        TRK.position.set(p.x, y + 0.05, p.z);
+        // his own bubbles: a burst off the plunge, rising past his face
+        BUB.forEach((b, j) => { const ph = (dt * (0.9 + 0.5 * hash(j, 21)) + hash(j, 22) * 0.6) % 1.2;
+          b.visible = true; b.position.set(p.x + (hash(j, 23) - 0.5) * 1.1 + 0.08 * Math.sin(t * 4 + j), y - 0.9 + 2.6 * ph, p.z + (hash(j, 24) - 0.5) * 0.9 + 0.35);
+          b.scale.setScalar(0.03 + 0.09 * hash(j, 25)); });
+        warm.color.set(0xe6e0d2); fillFace(v3(p.x + 0.9, y + 1.6, p.z + 1.4), 2.6); // the cold light from the surface, in front of him
       }
       cam();
     },
@@ -434,10 +458,13 @@ export default function act2(E) {
         S('dad', DAD_E, faceTo(DAD_E, v3(-20, 0, -60)), { t, face: 'normal', lookAt: v3(-10, 4, -60) });
         for (const c of [...EDGE_ROW, ...ROWS]) addRot(CH[c.id], 'Torso', 0.06 * g * Math.sin(t * 9 + c.p.x), 0.1 * g, 0.05 * g);
         fillFace(v3(XE - 2.2, DY + 1.7, ZE - 2.2), 3.6);
-      } else { // behind his head in the water: the tarp tears off the boat
+      } else { // FIX 27: was an OTS behind his head in the water, straight into the sun: the backlit tarp was a black blob that
+        // filled the frame and never read as a tarp coming off. Now a high 3/4 from the pier-head corner (sub 27b), the sun
+        // from the right: the blue tarp billows, peels up and sails off to the right, and Dad's green hull comes out under it.
+        // (Daniel still treads water by the bow: small, beyond the boat, as in 28a.)
         const p = SEA.danW2;
         S('dan', inWater(p, bob(t)), faceTo(p, BOATC), { t, face: 'f_c_worried', lookAt: BOATC.clone().setY(1.4) }); tread(DAN, t, 0.8);
-        fillFace(BOATC.clone().add(v3(-2.2, 2.2, -3.5)), 3.4); // warm bounce on the hull's near side (it is backlit from here)
+        fillFace(BOATC.clone().add(v3(-3.2, 3.2, 2.5)), 3.0); // warm bounce on the camera side of the tarp and hull
       }
       cam();
     },
@@ -545,16 +572,19 @@ export default function act2(E) {
       }
       cam();
     },
-    // 36 "It was bigger than the whole dock,"   straight down: the shadow is longer than the pier head
+    // 36 "It was bigger than the whole dock,"   FIX 36: was straight down onto 30+ heads, the T of the pier, the boat and a shadow
+    // half out of frame: a jumbled pattern. Now a high 3/4 from out east (pitch ~60, the camera's up along -x): the pier head
+    // runs UP the portrait frame, its edge row of townsfolk a line of heads, Daniel a blue dot in the water beside it, and the
+    // creature's shadow slides up the frame next to it and under it, head first, clearly longer than the whole pier head.
+    // Only the edge row, Mom and Dad stand there (the back rows were the jumble); the sea is lightened and its sky mirror cut.
     36: (u, t) => {
       look('dusk', LY.edge); tarpState(1, t); showName(true);
       const p = SEA.danW;
       S('dan', inWater(p, bob(t)), 0.5, { t, face: 'f_c_terror', headX: 0.4 }); tread(DAN, t, 1);
       crowd(EDGE_ROW, t, { face: () => 'f_c_shock', lookAt: headAt('dan', inWater(p)) });
-      crowd(ROWS, t, { face: () => 'worried', lookAt: headAt('dan', inWater(p)) });
       S('mom', MOM_E, faceTo(MOM_E, p), { t, face: 'f_c_cry' }); S('dad', DAD_E, faceTo(DAD_E, p), { t, face: 'shock' });
-      SHADOW.visible = true; SHADOW.position.set(lerp(30, -26, u), 0.07, ZE - 3.0); SHADOW.rotation.set(-PI / 2, 0, 0.12);
-      for (const w of E.WATERS) { const q = w.material.uniforms; q.uDeep.value.set(0x2c6a78); q.uShallow.value.set(0x5aa6a8); q.uFmin.value = 0.22; } // a lighter sea: the dark shape reads
+      SHADOW.visible = true; SHADOW.position.set(XE + lerp(5, -11, u), 0.07, ZE - 3.4); SHADOW.rotation.set(-PI / 2, 0, PI + 0.04);
+      for (const w of E.WATERS) { const q = w.material.uniforms; q.uDeep.value.set(0x2c6a78); q.uShallow.value.set(0x5aa6a8); q.uFmin.value = 0.08; } // a lighter sea: the dark shape reads
       cam();
     },
     // 37 "and it was coming up."   the eye rises out of the dark; the lids open on "coming", the pupil narrows on "up"
@@ -572,11 +602,17 @@ export default function act2(E) {
       look('dusk', SEA.danW2); tarpState(1, t); showName(true);
       const p = SEA.danW2, ts = wd('splashed') - 0.05, tn = wd('next');
       if (tagIs('spin')) {
-        S('dan', inWater(p, bob(t)), 0.75 - 2.4 * (1 - ease(clamp(t / 0.7))), { t, face: 'f_c_terror', look: 1 }); tread(DAN, t, 1.2); // spins round to face us
+        S('dan', inWater(p, bob(t)), 0.75 - 1.5 * (1 - ease(clamp(t / 0.55))), { t, face: 'f_c_terror', look: 1 }); tread(DAN, t, 1.2); // spins round to face us (FIX 38: 1.5 rad in 0.55 s, was 2.4 in 0.7: his arm no longer crosses his face on the cut)
         fillFace(headAt('dan', inWater(p)).add(v3(-0.8, 0.2, -1.2)), 3.0);
       } else {
-        const end = p.clone().add(v3(0.9, 0, -0.35)), grab = spr(t - tn + 0.1, 5, 0.5), dt = t - ts;
-        S('dan', inWater(p, bob(t)), faceTo(p, end) + 0.3, { t, face: 'f_c_terror', reach: 0.9 * grab, lookAt: end.clone().setY(0.3) }); tread(DAN, t, 1 - grab);
+        // FIX 38: he reached for the rope with BOTH arms straight at the lens and the rope ran across his face: from 'next' on
+        // two big arm boxes and the rope covered him. Now the rope lands at his RIGHT side (the boat side), he turns his head
+        // to it and grabs it with his right hand only, out to the side (screen-left); his left arm keeps sculling; the camera
+        // is in front of him, a little to his left, so face, hand and rope all read
+        const ry = RY38, rt = v3(Math.cos(ry), 0, -Math.sin(ry)), fw = v3(-Math.sin(ry), 0, -Math.cos(ry));
+        const end = p.clone().addScaledVector(rt, 0.95).addScaledVector(fw, 0.25), grab = spr(t - tn + 0.1, 5, 0.5), dt = t - ts;
+        S('dan', inWater(p, bob(t)), ry, { t, face: 'f_c_terror', lookAt: end.clone().setY(0.35), lookW: 0.6 }); tread(DAN, t, 1);
+        addRot(DAN, 'ArmR', 0.35 * grab, 0, 0.55 * grab); // the right arm swings on out to the side, to the rope (not across his face)
         const hand = handOf('dan', 'R'), top = railF.clone().add(v3(-0.3, 1.0, -0.2));
         const fall = clamp(dt / 0.25), tip = dt < 0 ? top.clone().lerp(end, 0.6).setY(top.y - 0.4) : end.clone().lerp(hand, grab).setY(lerp(lerp(2.5, 0.02, fall), hand.y, grab));
         rope([top, top.clone().lerp(tip, 0.4).add(v3(0, -0.6 * (1 - grab), 0)), top.clone().lerp(tip, 0.75).add(v3(0, -0.5 * (1 - grab), 0)), tip, tip.clone().add(v3(0.25, 0, 0.15))]);
@@ -610,13 +646,13 @@ export default function act2(E) {
   };
 
   // ---------- Daniel held over the edge by fish1 (head end) and fish2 (feet end); `rel` lifts him out (the throw) ----------
-  function heldOverEdge(ts, t, k = 1, rel = 0, talk1 = 0, tilt = 0) { // tilt: head end raised (0.5 = ~35 deg) so a close face reads upright-ish
+  function heldOverEdge(ts, t, k = 1, rel = 0, talk1 = 0, tilt = 0, f1look = null) { // tilt: head end raised (0.5 = ~35 deg) so a close face reads upright-ish
     const sz = swingZ(ts), c = HOLD.clone().add(v3(0, 0.15 * Math.abs(sz) + 1.4 * rel, sz - 1.2 * rel));
     const up = v3(-1, 0.12 + tilt, 0).normalize();
     S('dan', c, 0, { t, face: 'scared', fall: 0.35, kick: t * 1.3 }); orient(DAN, up, v3(0, -0.25, -1));
     DAN.g.position.copy(c).addScaledVector(up, -1.0);
     const lean = 0.18 * sz;
-    S('fish1', F1E.clone().add(v3(0, 0, 0.15 * sz)), 0.08, { t, face: 'normal', hold: 1, talk: talk1, lookAt: headOf('dan') }); addRot(CH.fish1, 'Torso', -0.12 + lean, 0, 0);
+    S('fish1', F1E.clone().add(v3(0, 0, 0.15 * sz)), 0.08, { t, face: 'normal', hold: 1, talk: talk1, lookAt: f1look || headOf('dan') }); addRot(CH.fish1, 'Torso', -0.12 + lean, 0, 0);
     S('fish2', F2E.clone().add(v3(0, 0, 0.15 * sz)), -0.1, { t, face: 'normal', hold: 1, headX: 0.3 }); addRot(CH.fish2, 'Torso', -0.12 + lean, 0, 0);
     TRK.position.copy(DAN.g.position).addScaledVector(up, hy('dan'));
   }
@@ -634,6 +670,7 @@ export default function act2(E) {
   const nc = NC0, ncOut = nc.clone().addScaledVector(SIDE, 1); // a point just off the name, open water side
   const sideA = Math.atan2(SIDE.x, SIDE.z) * DEG;              // engine yaw of the name side's outward normal
   const D23 = v3(XE - 1.3, DY, ZE + 2.2);
+  const RY38 = 0.785; // 38b: Daniel's heading in the water: he faces the lens (SW, the low sun on him), the bow rail where the rope comes from is behind him
   const MP29 = v3(LY.mayor.x + 0.2, DY, LY.mayor.z + 1.15), DP29 = v3(MP29.x - 0.15, DY, MP29.z + 1.3); // 29: the mayor, down off the podium, and Dad
   const sub = {
     20: [
@@ -649,17 +686,18 @@ export default function act2(E) {
       { at: 'swung', tag: 'swing', P: [XE - 0.2, 0.5, ZE - 4.6], L: A(HOLD.clone().add(v3(0, 0.3, 0))), fov: 44, push: 0.1, roll: [0, 2] }, // from the water, up
     ],
     24: [
-      { tag: 'pov', L: A(HOLD), P: A(HOLD.clone().add(v3(0, 0, -1))), fov: 46 },                                              // Daniel's POV (set in the shot)
+      { tag: 'pov', L: A(HOLD), P: A(HOLD.clone().add(v3(0, 0, -1))), fov: 36 },                                              // Daniel's POV (set in the shot)
       { at: 'three', tag: 'ecu', ...orb(HOLD.clone().add(v3(-0.75, 0.3, 0)), 0, 5, -8, 2.4), trk: ['a2', [0, 0, 0], 0.7], fov: 36, crash: 0.3 }, // CRASH, ECU
     ],
     25: [
       { tag: 'fall', L: A(LY.splash), trk: ['a2', [0, 0, 0], 1], a: 175, e: -20, r: 2.6, fov: 40, push: 0.06, roll: [0, 3] }, // low, against the sky: the glasses
-      { at: 'hit', tag: 'splash', ...orb(v3(LY.splash.x, 0.45, LY.splash.z), PI, -20 + 180, -4, 4.5), fov: 42, crash: 0.3 },     // water level: CRASH on "hit"
+      { at: 'hit', tag: 'splash', L: [LY.splash.x, 0.9, LY.splash.z], a: 118, e: -3, r: 4.6, fov: 42, crash: 0.3 },     // water level: CRASH on "hit" (FIX 25: from the south-east, the sun behind the lens: the splash and the pier lit, not a black backlit pier over grey water)
+      { at: 'black', tag: 'under', L: [LY.splash.x, -1.6, LY.splash.z], trk: ['a2', [0, -0.3, 0], 0.8], a: 0.3 * DEG + 180 + 15, e: 9, r: 2.5, fov: 40, push: 0.1, roll: [0, -2] }, // FIX 25: UNDER on 'black' (the splash keeps 'hit ... freezing'), a CU as he sinks
     ],
     26: [{ ...orb(wH(SEA.danW), 0.15, 10, -3, 2.2), fov: 38, push: 0.08 }],                                          // CU at the water, he surfaces
     27: [
       { tag: 'gust', L: [XE - 2.4, DY + 1.9, ZE + 0.6], a: 160, e: -8, r: 5.0, pan: 8, fov: 46, roll: [0, -2] },              // the crowd in the gust, low from the water
-      { at: 'ripped', tag: 'rip', ...ots(wH(SEA.danW2), v3(BOATC.x, 4.2, BOATC.z - 1.5), 1.3, 0.35, 0.05, { mix: 0 }), fov: 46, push: 0.1 }, // OTS: the tarp flies off
+      { at: 'ripped', tag: 'rip', P: [BOATC.x - 8.1, 5.5, BOATC.z + 12.0], L: [BOATC.x + 1.0, 3.6, BOATC.z - 1.0], fov: 46, push: 0.06 }, // FIX 27: from the pier-head corner, high, the sun from the right: the blue tarp peels up and flies off to the right, the green hull comes out under it
     ],
     28: [
       { tag: 'look', ...orb(wH(SEA.danW2), ryF(SEA.danW2, BOATC) + 0.4, 30, -6, 3.2), fov: 42, push: 0.08 },                  // MCU: he looks up at the hull
@@ -685,11 +723,11 @@ export default function act2(E) {
       { tag: 'freeze', ...orb(wH(SEA.danW), 0.6, -10, -2, 2.2), fov: 38, push: 0.06 },                                        // CU, the light gone orange
       { at: 'moved', tag: 'under', P: [SEA.danW.x + 0.6, -2.2, SEA.danW.z - 6.0], L: [SEA.danW.x, -2.7, SEA.danW.z + 2.0], fov: 50, push: 0.08 }, // under: his legs above, the body sliding past below
     ],
-    36: [{ P: [XE - 2, 34, ZE - 1.5], L: [XE - 2, 0, ZE - 1.6], fov: 48, push: -0.1 }],                                     // top-down: bigger than the dock
+    36: [{ P: [XE + 17.5, 34, ZE - 3.6], L: [XE - 3.5, 0, ZE - 1.8], fov: 54, push: -0.08 }], // FIX 36: high 3/4 from the east, the pier head runs up the frame, the shadow slides up beside and under it, longer than it                                     // TEST
     37: [{ P: [SEA.danW.x + 0.4, -9.0, SEA.danW.z + 9.0], L: [SEA.danW.x, -10, SEA.danW.z + 2], trk: ['a2', [0, 0, 0], 1], fov: 38, push: 0.15, crash: 0.35, crashAt: 'up' }], // the eye, CRASH on "up"
     38: [
       { tag: 'spin', ...orb(wH(SEA.danW2), 0.4, 20, -3, 2.2), fov: 38, push: 0.08 },                                         // CU, panic
-      { at: 'splashed', tag: 'rope', ...orb(wH(SEA.danW2, -0.15).add(v3(0.45, 0, -0.18)), ryF(SEA.danW2, SEA.danW2.clone().add(v3(0.9, 0, -0.35))), -30, -4, 3.4), fov: 42, crash: 0.25 }, // the rope lands
+      { at: 'splashed', tag: 'rope', ...orb(wH(SEA.danW2, -0.1).add(v3(Math.cos(RY38) * 0.4, 0.05, -Math.sin(RY38) * 0.4)), RY38, 12, -2, 3.5), fov: 44, crash: 0.25 }, // FIX 38: the rope lands at his right side, he grabs it out to the side
     ],
     39: [
       { tag: 'wall', P: [XE - 2.2, 0.55, ZE - 4.4], L: [XE - 2.2, DY + 1.95, ZE + 0.6], fov: 46, push: 0.08, roll: [0, 1.5] },  // the wall of faces looking down
@@ -706,7 +744,6 @@ export default function act2(E) {
     H.push(H.at(24, 0.93), 'whoosh', { g: 0.6 });                                                                // the release (24b, on screen)
     H.push(H.W(25, 'flew'), 'whoosh', { g: 0.35 });                                                              // the glasses (25a)
     H.push(H.W(25, 'hit'), 'splash', { g: 1.0 }); H.push(H.W(25, 'hit'), 'sting');                               // FLASH 5
-    H.push(H.sub(25, 1) + (H.sub(26, 0) - H.sub(25, 1)) * 0.5, 'splash_s', { g: 0.35 });                         // the glasses plop (25b)
     H.push(H.W(26, 'up'), 'splash_s', { g: 0.7 }); H.push(H.W(26, 'coughing'), 'gasp', { g: 0.5 });
     H.push(H.sub(27, 0), 'gust', { g: 0.8, dur: 2.6 });                                                          // (port from boat audio.py)
     H.push(H.W(27, 'ripped'), 'tarp_rip', { g: 0.9 }); H.push(H.W(27, 'ripped') - 0.2, 'tarp_flap', { g: 0.6 }); H.push(H.W(27, 'tarp'), 'whoosh', { g: 0.5 });
@@ -926,7 +963,7 @@ export default function act2(E) {
 
   // every frame of every act-2 line starts from a clean slate of this act's own props (the sets' props are reset by sets.reset)
   function prelude(i) {
-    UW.reset(); GLASSES.visible = false; SPL.visible = SPL2.visible = false; ROPE.visible = false; PAPER.visible = false;
+    UW.reset(); BUB.forEach(b => b.visible = false); GLASSES.visible = false; SPL.visible = SPL2.visible = false; ROPE.visible = false; PAPER.visible = false;
     BODY.visible = false; EYE.visible = false; SHADOW.visible = false; drips.show(i >= 28);
     if (!SET.bowl) BOWL.visible = false; if (!SET.key) KEY.visible = false;
   }

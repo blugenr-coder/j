@@ -228,7 +228,11 @@ for (const f of ['neutral', 'blank', 'terror', 'sad', 'sleep', 'evil', 'worried'
 async function loadFaces() {
   const L = new THREE.TextureLoader();
   await Promise.all(Object.entries(FACE_PNG).map(async ([k, f]) => { const t = await L.loadAsync(`../faces/${f}.png`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; FACES[k] = t; }));
+  // the glasses versions (faces/dg_<file>.png, src/faces_glasses.py): every face with Daniel's round glasses on
+  await Promise.all([...new Set(Object.values(FACE_PNG))].map(async f => { try { const t = await L.loadAsync(`../faces/dg_${f}.png`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; FACES['dg_' + f] = t; } catch (e) { console.warn('no glasses face for', f); } }));
 }
+// a glasses character (makeChar o.glasses) wears his glasses on EVERY face: the face name -> its dg_ version
+function glassesFace(kind) { const f = FACE_PNG[kind]; return f && FACES['dg_' + f] ? 'dg_' + f : kind; }
 function face(kind) {
   if (FACES[kind]) return FACES[kind];
   return FACES[kind] = canvasTex(256, 256, (g) => {
@@ -552,7 +556,8 @@ function makeChar(id, o) {
   });
   P.HeadMesh.material = new THREE.MeshStandardMaterial({ roughness: 0.6, color: o.pale ? 0xb8c6d2 : 0xffffff, emissive: o.pale ? 0x1c2a38 : 0x000000 });
   const ch = { id, g, P, o, face: null, sc: AV_SCALE * (m.height || 1) };
-  ch.setFace = k => { if (ch.face !== k) { P.HeadMesh.material.map = headTex(o.pale ? '#c8d4de' : skin, (!o.pale && fmap[k]) || k); P.HeadMesh.material.needsUpdate = true; ch.face = k; } };
+  // o.glasses: every face (the avatar's plan, f_c_*, the blink, ...) is drawn with the glasses on (glassesFace)
+  ch.setFace = k => { if (ch.face !== k) { const kind = (!o.pale && fmap[k]) || k; P.HeadMesh.material.map = headTex(o.pale ? '#c8d4de' : skin, o.glasses ? glassesFace(kind) : kind); P.HeadMesh.material.needsUpdate = true; ch.face = k; } };
   ch.setFace(o.face || 'normal');
   g.visible = false; g.userData = { active: false }; world.add(g); tagged.push(g); allChars.push(ch);
   if (o.reflOnly) g.userData.reflOnly = true;

@@ -70,7 +70,7 @@ Line numbers are **0-based** (timing.json `i`). `docs/ASSETS.md` §2 numbers the
    lines, a face change on a story word. `talk` nods and mouth flaps on the speaker's quoted words only (Dad 6, Mia 9 and 41,
    Daniel 10, Mom 22, fish1 24, the mayor 19 and 47).
 7. **Daniel.** He is the subject of most lines, so his face is readable in his own beats (see the stats: about 30 % of the
-   running time with his face readable, plus ~17 % with him partly in frame). **His glasses fly off in 25a** (`bt_glasses`):
+   running time with his face readable, plus ~17 % with him partly in frame). (SUPERSEDED: he now keeps his glasses in every line, see the Glasses note at the end and docs/QA_FIXLIST.md) ~~His glasses fly off in 25a~~ (`bt_glasses`):
    from that frame he wears the dot-eye `f_c_*` faces (no drawn glasses), and the blue hoodie + hair keep him readable.
    From 0a to 25a he uses only the round-eye faces (`normal worried scared shock sad happy`).
 8. **Faces budget** (the lake used 13): round-eye `normal worried scared shock sad happy` + dot-eye `f_c_terror f_c_worried
@@ -1298,8 +1298,10 @@ turning reads as weather, not as a cut to another day.
 | 3 | 52-58 | at sea, past the breakwater and rocks; portholes and masthead lamp lit from 52 | - | DANIEL in moonlight (58a) | full | (57b: the cut end still on the bollard) |
 
 ### Other things that must stay consistent
-- **Glasses**: on Daniel's face 0-25a; `bt_glasses` fly off on "flew" (25a) and fall into the water (25b); dot-eye faces
-  from 25a to the end. If he is ever shown with round-eye "glasses" faces after 25a, that is a continuity error.
+- **Glasses** (SUPERSEDED by the user's rule, see docs/QA_FIXLIST.md): Daniel wears his glasses in EVERY line, 0-58.
+  `makeChar('dan', { glasses: true })` draws lenses on every face he gets (faces/dg_*, src/faces_glasses.py), the `f_c_*`
+  ones included, and the flying `bt_glasses` prop in 25 is hidden (`FLY_GLASSES = false` in act2.js). A Daniel frame without
+  his glasses is the continuity error now.
 - **Dad's coat**: on Dad in 4, 6, 14-15, 16-57 (yellow raincoat + sou'wester); the hook in the kitchen is **empty** in
   11 and 13 (DadCoat hidden) because he left early for the boat.
 - **The bowl**: full and untouched every time we see it (17b, 18, 31, 34, and on the podium behind Mom in 51).

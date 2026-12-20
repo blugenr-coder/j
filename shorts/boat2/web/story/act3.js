@@ -21,9 +21,50 @@
 // built here can show up in acts 1-2. The boat's pose is driven here on lines 40-58 and restored for the other lines.
 export default function act3(E) {
   const faceTo = (a, b) => E.face2(a, b) + PI; // ry that turns a character at a to look at b (face2 points local +Z)
-  const { THREE, PI, v3, clamp, lerp, ease, spr, pop, rng, S, walk, look, cam, CH, SET, TRACK, wd, CUR, world, scene,
+  const { THREE, PI, v3, clamp, lerp, ease, spr, pop, snap, rng, S, walk, look, cam, CH, SET, TRACK, wd, CUR, world, scene,
     canvasTex, std, addBox, planks, tex, G, place, warm, setWindows, glowTex, LAMPS, face2, tagIs, subT, TIMING } = E;
   const A3 = new THREE.Group(); A3.name = 'act3_fallbacks'; world.add(A3);
+
+  // ======================================================================================================================
+  // ACT-3 LIGHT: the sun goes down through the act (the lake's variety, not one dusk). Looks used only here, so they are
+  // registered here (E.LOOKS / E.SKIES are the engine's tables; same fields as sets.js LOOKS), keeping hemi <= 1.1:
+  //   40-44 a3storm  the monster: a grey-teal squall, the sun gone behind slate cloud, cold key, warm practicals on faces
+  //   45-46 a3gold   the rescue: the cloud breaks, a deep low golden sun (the knife, the sail filling)
+  //   47-52 dusk     the pier, the rocks: the lake's pink-orange dusk (the engine look)
+  //   53-56 a3blue   out at sea: blue hour, a last orange band on the horizon, the first stars and the moon
+  //   57-58 night    the lake's moonlit night
+  // ======================================================================================================================
+  const { SKIES, paintSky, LOOKS } = E;
+  const SUN_STORM = v3(-30, 34, -42), SUN_GOLD = v3(-52, 9, -36), SUN_BLUE = v3(-52, 3, -40);
+  if (!SKIES.a3storm) SKIES.a3storm = paintSky({ seed: 71, sunAt: SUN_STORM, below: '#3e5054', haze: 'rgba(120,142,142,0.85)',
+    grad: [[0, '#141e24'], [0.35, '#24363c'], [0.7, '#3e585c'], [0.9, '#6a8486'], [1, '#93a8a4']],
+    glow: [[520, 'rgba(170,196,196,0.22)'], [160, 'rgba(210,226,222,0.25)']],
+    clouds: { n: 64, pow: 0.8, shade: 'rgba(16,24,28,0.96)', body: 'rgba(52,70,76,0.94)', rim: 'rgba(150,176,174,0.7)' },
+    hills: [['rgba(30,42,46,0.8)', 26, 22, 3], ['rgba(16,24,28,0.92)', 15, 12, 7]] });
+  if (!SKIES.a3gold) SKIES.a3gold = paintSky({ seed: 83, sunAt: SUN_GOLD, below: '#9a6030', haze: 'rgba(255,176,80,0.9)',
+    grad: [[0, '#2c2a48'], [0.35, '#5a3e4e'], [0.65, '#9c5834'], [0.86, '#d88a36'], [0.96, '#f4ac48'], [1, '#ffcc78']],
+    glow: [[760, 'rgba(255,160,50,0.6)'], [260, 'rgba(255,200,90,0.85)'], [56, 'rgba(255,244,200,1)'], [30, 'rgba(255,255,240,1)']],
+    clouds: { n: 60, pow: 1.35, shade: 'rgba(70,44,46,0.94)', body: 'rgba(160,88,56,0.92)', rim: 'rgba(255,206,110,1)' },
+    cirrus: [24, 'rgba(255,196,110,0.45)'],
+    hills: [['rgba(96,58,40,0.7)', 26, 22, 3], ['rgba(52,32,26,0.88)', 15, 12, 7]] });
+  if (!SKIES.a3blue) SKIES.a3blue = paintSky({ seed: 97, sunAt: SUN_BLUE, below: '#1c2440', haze: 'rgba(214,128,96,0.75)', stars: 700,
+    grad: [[0, '#040a1c'], [0.4, '#0e1c40'], [0.7, '#22366c'], [0.86, '#4a5288'], [0.95, '#b0707a'], [1, '#f0985a']],
+    glow: [[560, 'rgba(255,120,70,0.35)'], [180, 'rgba(255,160,100,0.5)']],
+    clouds: { n: 26, shade: 'rgba(14,20,44,0.9)', body: 'rgba(40,50,92,0.85)', rim: 'rgba(240,150,140,0.55)', alpha: 0.85 },
+    hills: [['rgba(22,26,50,0.85)', 24, 22, 3], ['rgba(10,12,28,0.95)', 14, 12, 7]] });
+  Object.assign(LOOKS, {
+    a3storm: { sky: 'a3storm', fog: [0x4a5e62, 34, 175], hemi: [0x8aa6ac, 0x2a2a28, 0.95], sun: [0xc6dcd8, 1.7, SUN_STORM], exp: 1.12, night: false, water: 0x7a9094, amb: 'storm',
+      grade: 'saturate(1.08) contrast(1.2) brightness(1.0)', bloom: [0.66, 3.2, 0.45],
+      waterLook: { deep: 0x0e2428, shallow: 0x2c4c4e, foam: 0xdce8e6, glint: 0.9, fmin: 0.46, fmax: 0.95 } },
+    a3gold: { sky: 'a3gold', fog: [0xc07a44, 48, 240], hemi: [0xa89ccc, 0x6a4020, 0.9], sun: [0xffa848, 3.7, SUN_GOLD], exp: 1.04, night: false, water: 0xb08460, amb: 'dusk',
+      grade: 'saturate(1.34) contrast(1.16) sepia(0.12)', bloom: [0.6, 3.0, 0.72],
+      waterLook: { deep: 0x3a2628, shallow: 0x8a5a36, foam: 0xffe6c0, glint: 6, fmin: 0.5, fmax: 1 } },
+    a3blue: { sky: 'a3blue', fog: [0x26305a, 40, 200], hemi: [0x7a92d4, 0x2a2232, 1.05], sun: [0xff9a6a, 1.3, SUN_BLUE], exp: 1.18, night: true, water: 0x8a98c4, amb: 'night',
+      grade: 'saturate(1.16) contrast(1.15) brightness(1.04)', bloom: [0.7, 3.4, 0.72],
+      waterLook: { deep: 0x0c1834, shallow: 0x283a6a, foam: 0xc8d0f0, glint: 2.6, fmin: 0.6, fmax: 1 } },
+  });
+  // practicals per look: [halo/pool, portholes, mast lamp, trawler windows, town windows (null = the look's own)]
+  const GLOWS = { dusk: [0.85, 1.1, 1.6, 1.0, 0.55], night: [1, 2.0, 2.4, 1.6, null], a3storm: [0.8, 1.2, 1.6, 1.0, 0.6], a3gold: [0.45, 0.7, 1.1, 0.7, 0.3], a3blue: [1, 1.7, 2.3, 1.4, null] };
   const DECK = SET.deckY ?? SET.pierDeck ?? 1.6;                     // pier deck height (water y = 0)
   const T = (i, w, n = 0) => { const W = TIMING.timing[i].words.filter(o => o.w.toLowerCase().replace(/[^a-z0-9']/g, '') === w); return (W[n] || W[0]).s; }; // absolute word time
   const LS = i => TIMING.timing[i].start - 0.05;          // the line's shot start (absolute)
@@ -45,6 +86,13 @@ export default function act3(E) {
   const ropeT = canvasTex(64, 256, (g, w, h) => { g.fillStyle = '#b89a6a'; g.fillRect(0, 0, w, h); for (let y = -w; y < h + w; y += 10) { g.strokeStyle = 'rgba(70,50,25,0.55)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + w * 0.7); g.stroke(); g.strokeStyle = 'rgba(255,240,200,0.3)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, y + 4); g.lineTo(w, y + 4 + w * 0.7); g.stroke(); } });
   ropeT.wrapS = ropeT.wrapT = THREE.RepeatWrapping;
   const ropeM = M(0xffffff, { map: ropeT, roughness: 0.9 });
+  // close-up rope (45b ECU): three twisted strands with dark grooves, tiled along the length so the lay reads at 1 m
+  const strandT = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#c4a272'; g.fillRect(0, 0, w, h);
+    for (let k = -2; k < 10; k++) { const x = k * 32; g.fillStyle = 'rgba(255,236,196,0.35)'; g.beginPath(); g.moveTo(x + 6, 0); g.lineTo(x + 20, 0); g.lineTo(x + 20 + 32, h); g.lineTo(x + 6 + 32, h); g.fill();
+      g.strokeStyle = 'rgba(60,40,18,0.8)'; g.lineWidth = 5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 32, h); g.stroke(); }
+    const r = rng(14); for (let k = 0; k < 500; k++) { g.fillStyle = `rgba(${r() < 0.5 ? '80,56,28' : '255,240,210'},${0.1 + r() * 0.2})`; g.fillRect(r() * w, r() * h, 6 + r() * 10, 1); } });
+  strandT.wrapS = strandT.wrapT = THREE.RepeatWrapping; strandT.repeat.set(26, 1);
+  const ropeEcuM = M(0xffffff, { map: strandT, roughness: 0.85 });
   const foamT = canvasTex(256, 256, (g, w, h) => { const r = rng(5); g.clearRect(0, 0, w, h); for (let i = 0; i < 260; i++) { const x = r() * w, y = r() * h, s = 3 + r() * 16; const rg = g.createRadialGradient(x, y, 0, x, y, s); rg.addColorStop(0, `rgba(255,255,255,${0.5 + r() * 0.5})`); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(x - s, y - s, 2 * s, 2 * s); } });
   foamT.wrapS = foamT.wrapT = THREE.RepeatWrapping;
   const dotT = glowTex([[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(240,248,255,0.7)'], [1, 'rgba(255,255,255,0)']]);
@@ -294,7 +342,7 @@ export default function act3(E) {
     const q1 = a.clone().lerp(mid, 0.5).addScaledVector(sg, 0.25), q2 = mid.clone().lerp(b, 0.5).addScaledVector(sg, 0.25);
     let m = ROPE[name]; const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, q1, mid, q2, b]), 24, r, 6, false);
     if (!m) { m = ROPE[name] = mesh(geo, ropeM, A3, false); ropeT.repeat.set(1, 6); m.frustumCulled = false; } else { m.geometry.dispose(); m.geometry = geo; }
-    m.visible = true; return m;
+    m.material = CUR.i === 45 && CUR.tag === 'cut' ? ropeEcuM : ropeM; m.visible = true; return m;
   }
   const hideRopes = () => { for (const k in ROPE) if (ROPE[k]) ROPE[k].visible = false; };
 
@@ -455,6 +503,13 @@ export default function act3(E) {
   if (!JAWS.real) { reg('monsterJaws', JAWS.J); reg('monsterShadow', dome); }
   if (ROCKS.length) reg('seaRocks', ROCKG);
   const hand = (id, side = 'ArmR', dy = -1.75, out = v3(0, 0, 0)) => { const ch = CH[id]; ch.g.updateMatrixWorld(true); return ch.P[side].localToWorld(out.set(0, dy, -0.1)); };
+  // the bare blade reads as steel in close-up: a less mirror-like copy of its steel (a pure metal goes black in the boat's shadow)
+  KNIFE.traverse(n => { if (n.isMesh && n.material && /^Steel/.test(n.material.name)) { n.material = n.material.clone(); n.material.color.set(n.material.name === 'SteelEdge' ? 0xffffff : 0xc4ced8); n.material.metalness = 0.55; n.material.roughness = 0.22;
+    n.material.emissive = new THREE.Color(n.material.name === 'SteelEdge' ? 0x8a96a4 : 0x46505c); n.material.emissiveIntensity = 0.7; } }); // a cool steel that stays steel under the gold sun
+  // the knife placed by hand (45): grip at g, blade pointing along bd, edge (local +Z) toward ed (made square to bd)
+  const _kx = v3(0, 0, 0), _ky = v3(0, 0, 0), _kz = v3(0, 0, 0), _km = new THREE.Matrix4();
+  function knifeAt(g, bd, ed) { KNIFE.visible = true; _ky.copy(bd).normalize().negate(); _kz.copy(ed).addScaledVector(_ky, -ed.dot(_ky)).normalize(); _kx.crossVectors(_ky, _kz);
+    _km.makeBasis(_kx, _ky, _kz); KNIFE.quaternion.setFromRotationMatrix(_km); KNIFE.position.copy(g); }
   function holdIn(obj, id, side, tilt = 0) { const ch = CH[id]; obj.visible = true; ch.g.updateMatrixWorld(true); const P = ch.P[side];
     obj.position.copy(P.localToWorld(v3(0, -1.85, -0.15))); P.getWorldQuaternion(obj.quaternion); obj.rotateX(PI + tilt); }
 
@@ -467,11 +522,11 @@ export default function act3(E) {
     KNIFE.visible = false; KEY.visible = false; if (BOAT.sheath) BOAT.sheath.visible = true;
     if (SET.seaRocks) SET.seaRocks.visible = CUR.i !== 55; // QA_LOOK: in 55 the side camera ran into a sea rock (a black wedge over Mia); out at sea there, so no rocks
     if (SET.moorLine && (CUR.i > 45 || (CUR.i === 45 && CUR.T > T(45, 'knife') - 0.06))) SET.moorLine.visible = false;
-    const dusk = name === 'dusk', night = name === 'night';
-    glowOn(dusk ? 0.85 : night ? 1 : 0); portM.emissiveIntensity = dusk ? 1.1 : night ? 2.0 : 0; lampM.emissiveIntensity = dusk ? 1.6 : night ? 2.4 : 0; winM.emissiveIntensity = dusk ? 1.0 : night ? 1.6 : 0;
-    if (BOAT.mastHalo) BOAT.mastHalo.visible = dusk || night;
-    if (LH.userData && LH.userData.beam) { LH.userData.beam.rotation.y = CUR.T * 0.9; LH.userData.beam.visible = dusk || night; }
-    if (dusk) setWindows(0.55); // the town's windows come on as the sun goes (the lake's night windows, dimmer)
+    const gl = GLOWS[name], lit = !!gl;
+    glowOn(lit ? gl[0] : 0); portM.emissiveIntensity = lit ? gl[1] : 0; lampM.emissiveIntensity = lit ? gl[2] : 0; winM.emissiveIntensity = lit ? gl[3] : 0;
+    if (BOAT.mastHalo) BOAT.mastHalo.visible = lit;
+    if (LH.userData && LH.userData.beam) { LH.userData.beam.rotation.y = CUR.T * 0.9; LH.userData.beam.visible = lit && CUR.i !== 55 && CUR.i !== 56; } // 55/56: far out, the sweeping cone only read as a pale tube in the sky
+    if (lit && gl[4] !== null) setWindows(gl[4]); // the town's windows come on as the sun goes (the lake's night windows, dimmer)
     return h;
   }
   const onDeck = (id, spot, rel, pose = {}, ds = 0, da = 0) => S(id, SP(spot, ds, 0, da), boatState.h + rel, { t: CUR.lt, ...pose });
@@ -503,51 +558,57 @@ export default function act3(E) {
   // SHOTS
   // ======================================================================================================================
   const shots = {
-    // 40 "She threw me the rope." OTS over Mia's right shoulder at the bow rail, down at Daniel in the water on the rope.
+    // 40 "She threw me the rope." Low on the water in front of Daniel (3/4): his wet face big and sharp, glasses on, both hands
+    //     on the rope that runs up out of frame to Mia at the rail (QA: was an OTS 4 m back, Daniel tiny behind her arm).
     40: (u, t, d) => {
-      base('dusk', JAWP);
-      const tr = wd('threw'), tp = wd('rope'), mp = SP('rail');
-      const dp = DW40.clone().lerp(DW41, 0.25 * ease(u)); dp.y += 0.06 * Math.sin(t * 2.2);
-      S('mia', mp, faceTo(mp, dp), { t, face: 'f_c_brave', reach: 0.42 + 0.2 * pop(t - tr) - 0.1 * pop(t - tp), lookAt: head('dan', 0.85) });
-      S('dan', dp, faceTo(dp, mp), { t, face: 'f_c_worried_open', reach: 0.95, lookAt: 'cam', calm: true });
-      rope('throw', hand('mia').lerp(hand('mia', 'ArmL'), 0.5), hand('dan').lerp(hand('dan', 'ArmL'), 0.5), v3(0.45 - 0.2 * u, -0.3, 0.25));
+      base('a3storm', JAWP);
+      const tp = wd('rope'), mp = SP('rail');
+      const dp = DW40.clone().lerp(DW41, 0.22 + 0.08 * ease(u)); dp.y += 0.05 * Math.sin(t * 2.2);
+      S('mia', mp, faceTo(mp, dp), { t, face: 'f_c_brave', reach: 0.55 + 0.15 * pop(t - tp + 0.1), lookAt: head('dan', 0.85) });
+      S('dan', dp, faceTo(dp, mp), { t, face: 'f_c_worried_open', reach: 1.0 - 0.08 * snap(u, tp / d, 6, 0.45), lookAt: head('mia'), lookW: 0.5, calm: true });
+      rope('throw', hand('mia').lerp(hand('mia', 'ArmL'), 0.5), hand('dan').lerp(hand('dan', 'ArmL'), 0.5), v3(0.2, -0.25, 0.1));
       white(t, { ring: [1.0, 0.3], at: dp.clone().setY(0) });
-      const mh = headW('mia'), dh = headW('dan'), fw = flat(dh.clone().sub(mh)), rt = fw.clone().cross(v3(0, 1, 0));
-      camAt(mh.clone().addScaledVector(fw, -0.9).addScaledVector(rt, -1.25).add(v3(0, 0.6, 0)), dh.clone().lerp(mh, 0.06)); // QA_LOOK: over her other shoulder: the thrown rope no longer crosses the lens as a giant pole
+      const dh = headW('dan'), mh = headW('mia'), fw = flat(mh.clone().sub(dh)), sd = v3(0, 1, 0).cross(fw);
+      const cp = dh.clone().addScaledVector(fw, 2.1).addScaledVector(sd, -0.9).setY(Math.max(0.5, dh.y + 0.22));
+      camAt(cp, dh.clone().add(v3(0, -0.3, 0)));
+      warm.position.copy(dh).addScaledVector(fw, 1.2).addScaledVector(sd, 0.6).add(v3(0, 0.9, 0)); warm.intensity = 4.5; // a warm bounce on his wet face (the storm key is cold and behind)
     },
     // 41 "Climb, Daniel! she screamed." Low off the water: Daniel's wet face near (3/4), Mia screaming over the rail far.
     41: (u, t, d) => {
-      base('dusk', JAWP);
+      base('a3storm', JAWP);
       const tc = wd('climb'), tsc = wd('screamed'), mp = SP('rail');
       const dp = DW41.clone(); dp.y += 0.05 * Math.sin(t * 2.4);
       const cp = dp.clone().add(v3(-2.1, 0, -4.1)); cp.y = 0.24; // off the end of the pier head, low on the water
       S('mia', mp, faceTo(mp, dp), { t, face: 'f_c_scream', talk: true, point: 0.9 * pop(t - tc + 0.05) * (1 - 0.6 * clamp((t - tsc) * 2)), reach: 0.3, lookAt: head('dan', 0.9) });
-      S('dan', dp, faceTo(dp, cp.clone().lerp(mp, 0.3)), { t, face: 'f_c_terror', reach: 0.6, lookAt: head('mia'), calm: true });
+      S('dan', dp, faceTo(dp, cp.clone().lerp(mp, 0.3)), { t, face: 'f_c_terror', reach: 0.6, lookAt: tagIs('dan') ? 'cam' : head('mia'), calm: true }); // 41b: to the lens (his face is to the hull when he looks up at her)
       rope('throw', hand('mia').lerp(hand('mia', 'ArmL'), 0.5), hand('dan').lerp(hand('dan', 'ArmL'), 0.5), v3(0.3, -0.15, 0.15));
       white(t, { ring: [1.0, 0.28], at: dp.clone().setY(0) });
       // QA_LOOK: one near-far frame put Daniel's face on the bottom edge and cut Mia off at the top; now two sub-shots:
       // 41a from Daniel in the water up at Mia screaming over the rail, 41b (on 'she') his wet face, low off the water
       { const dh = headW('dan'), mh = headW('mia'), out = flat(dh.clone().sub(boatState.pos)), al = v3(0, 1, 0).cross(out); // Daniel's head is against the hull, Mia right above him at the rail
-        if (tagIs('dan')) camAt(dh.clone().addScaledVector(out, 1.8).addScaledVector(al, -0.2).add(v3(0, 1.25, 0)), dh.clone().add(v3(0, 0.05, 0))); // outboard, a little above: his face turned up to her
+        if (tagIs('dan')) faceCam('dan', 15, 14, 1.9, [0, 0.02, 0]); // in front of him, a little above (QA verify: the outboard camera saw his hair, one lens): his wet face to the lens, both lenses, DANIEL's hull behind
         else faceCam('mia', 20, -26, 2.4, [0, -0.05, 0]); }     // low, in front of her: she screams down over the rail
     },
     // 42 "I climbed as fast as I could." Side-on up the hull on the rope, the water swelling behind; on "fast" from above the rail.
     42: (u, t, d) => {
-      base('dusk', JAWP);
+      base('a3storm', JAWP);
       const tf = wd('fast'), k = ease(clamp(t / d)), mp = SP('rail', 0.1, 0, -1.3);
       const dp = DW41.clone().lerp(CLIMB, 0.6); dp.y = lerp(-1.45, BOAT.spots.deck(3.35) - 1.3, k);
-      S('dan', dp, faceTo(dp, CLIMB.clone().add(v3(1, 0, 0))), { t, face: 'f_c_terror', climb: 1, lookAt: tagIs('top') ? 'cam' : head('mia') });
+      S('dan', dp, faceTo(dp, CLIMB.clone().add(v3(1, 0, 0))), { t: 0.21 + t * 0.28, face: 'f_c_terror', climb: 1, lookAt: 'cam' }); // a slower hand-over-hand, phased so no arm crosses his face in 42b
       S('mia', mp, faceTo(mp, dp) + 0.3, { t, face: 'f_c_scream', reach: 0.6 + 0.35 * clamp((t - tf) * 3), lookAt: head('dan') });
       const sw = clamp((t - tf + 0.3) / (d - tf + 0.3));
       white(t, { dome: 0.25 + 1.2 * sw * sw, ring: [2.5 + 2.5 * sw, 0.4 + 0.4 * sw] });
       const dh = headW('dan');
-      // QA_LOOK: the camera over the rail sat behind Mia's head (a hair blob over the top half); now along the hull, clear of her
-      if (tagIs('top')) { const out = flat(dh.clone().sub(boatState.pos)), al = v3(0, 1, 0).cross(out); camAt(dh.clone().add(v3(0, 0.75, 0)).addScaledVector(al, -0.8).addScaledVector(out, 1.0), dh.clone().add(v3(0, -0.15, 0))); }
-      else faceCam('dan', -80, -12, 3.0, [0, -0.25, 0]);
+      // QA_LOOK: the camera over the rail sat behind Mia's head (a hair blob over the top half); now along the hull, clear of her.
+      // QA (fix list): 42a was side-on and his climbing arms covered his face. He faces the hull, so his face only reads from
+      // up along the hull: both sub-shots now use that angle (he looks up at the lens), 42a wider with the swell below him,
+      // 42b pushed in on "fast"; the hand-over-hand runs slower, so an arm crosses his face less often.
+      const out = flat(dh.clone().sub(boatState.pos)), al = v3(0, 1, 0).cross(out), kk = tagIs('top') ? 1 : 1.9;
+      camAt(dh.clone().add(v3(0, 0.75 * kk, 0)).addScaledVector(al, -0.8 * kk).addScaledVector(out, 1.0 * kk), dh.clone().add(v3(0, tagIs('top') ? -0.15 : -0.45, 0)));
     },
     // 43 "A giant mouth came up out of the water." The water bulges by the bow; on "mouth" the jaws burst up (CRASH + flash).
     43: (u, t, d) => {
-      base('dusk', JAWP);
+      base('a3storm', JAWP);
       const tm = wd('mouth') - 0.06, k = t < tm ? 0 : spr(t - tm, 3.2, 0.55), mp = SP('rail');
       const dk = BOAT.spots.deck(3.35), dp = DW41.clone().lerp(CLIMB, 0.6); dp.y = dk - 1.3;
       S('dan', dp, faceTo(dp, CLIMB.clone().add(v3(1, 0, 0))), { t, face: 'f_c_terror', climb: 1, lookAt: JAWP.clone().setY(3) });
@@ -558,7 +619,7 @@ export default function act3(E) {
     },
     // 44 "It snapped shut right where my feet had just been." The snap (shake); then Daniel sprawled on deck, the jaws sinking.
     44: (u, t, d) => {
-      base('dusk', JAWP);
+      base('a3storm', JAWP);
       const ts = wd('snapped') - 0.02, sh = clamp((t - ts) / 0.12), tw = wd('where'), sink = clamp((t - tw - 0.15) / (wd('been') - tw + 0.2));
       jaws(1 - 0.95 * ease(sink), lerp(0.62, 0.03, ease(sh)));
       white(t, { ring: [8, 0.85 - 0.4 * sink], spray: [ts, 0.9, 3.6] });
@@ -577,28 +638,53 @@ export default function act3(E) {
       }
     },
     // 45 "Mia grabbed Dad's fishing knife and cut the rope that tied the boat to the dock."
+    //     45a MCU Mia (low, the gold sun breaking behind her): she snatches the knife up beside her face on "grabbed".
+    //     45b on "cut": its own ECU (QA: was a camera behind her arm, a giant block hand over the cut): the bare blade sawing
+    //     on the stern line from the outboard side, her fist small behind the handle; on "boat" the line parts and both ends
+    //     spring apart and drop away (the bollard end into the gap, the cleat end down the hull), held to the end of the line.
     45: (u, t, d) => {
-      base('dusk', CLEAT);
+      base('a3gold', CLEAT);
       const tg = wd('grabbed'), tc = wd('cut'), tb = wd('boat'), kn = SP('knife');
       const ms = CLEAT.clone().add(v3(0.85, 0, -0.3)); ms.y = BOAT.spots.deck(-3.9);
-      const saw = t > tc && t < tb ? Math.sin((t - tc) * 22) : 0;
-      if (tagIs('grab')) { const mp = SP('stern', 0.6, 0, 0.5); S('mia', mp, faceTo(mp, kn), { t, face: 'f_c_brave', reach: 0.15 + 0.45 * pop(t - tg), lookAt: kn, lookW: 0.45 }); }
-      else S('mia', ms, faceTo(ms, CLEAT), { t, face: 'f_c_brave', reach: 0.5 + 0.06 * saw, lookAt: CLEAT });
+      const cl = SP('cleat'), mb = MOORB.clone().add(v3(0, 0.45, 0));
+      if (tagIs('grab')) {
+        const mp = SP('stern', 0.6, 0, 0.5), up = pop(t - tg, 5, 0.42);
+        S('mia', mp, faceTo(mp, kn), { t, face: t > tg + 0.15 ? 'f_c_angry_open' : 'f_c_brave', point: t > tg ? 1.35 * up : 0, reach: t < tg ? 0.15 : 0, lookAt: t > tg + 0.2 ? 'cam' : kn, lookW: 0.45 });
+        if (!SET.moorLine || !SET.moorLine.visible) rope('moor', cl, mb, 0.3);
+        if (t > tg + 0.06) { const ch = CH.mia, hr = hand('mia'), mh = headW('mia'), bd = mh.clone().sub(hr).setY(0).normalize().multiplyScalar(-0.35).add(v3(0, 1, 0)).normalize();
+          knifeAt(hr.addScaledVector(bd, 0.04), bd, flat(mh.clone().sub(hr)).negate()); }
+        faceCam('mia', -25, -10, 2.5, [0, 0.0, 0]);
+        warm.position.copy(E.camera.position).add(v3(0, 1.2, 0)).lerp(headW('mia'), 0.5); warm.intensity = 3.2;
+        return;
+      }
+      // the cut: Mia at the stern lifts the line in her left fist and saws just outboard of it with the knife in her right
+      const saw = t > tc && t < tb ? Math.sin((t - tc) * 21) : 0;
+      S('mia', ms, faceTo(ms, CLEAT), { t, face: 'f_c_angry_open', reach: 0.5 + 0.05 * saw, lookAt: CLEAT });
       const dn = SP('tiller', 0.4, 0, 0.6); S('dan', dn, faceTo(dn, CLEAT), { t, face: 'f_c_worried', lookAt: CLEAT, calm: true });
-      if (t > tg + 0.08) holdIn(KNIFE, 'mia', 'ArmR', 0.3 + 0.25 * saw);
-      const free = clamp((t - tb) / 0.25), cl = SP('cleat'), mb = MOORB.clone().add(v3(0, 0.45, 0));
-      if (tagIs('grab')) { if (!SET.moorLine) rope('moor', cl, mb, 0.3); }
-      else if (t < tb) { const hl = hand('mia', 'ArmL'); rope('moor', mb, hl, 0.12); rope('moorB', cl, hl, 0.05); } // she lifts the line and saws
-      else { const hl = hand('mia', 'ArmL');
-        rope('moor', mb, mb.clone().lerp(hl, 1 - free).add(v3(-0.3 * free, -1.3 * free, 0.25 * Math.sin((t - tb) * 9) * (1 - free))), 0.08 + 0.3 * free);
-        rope('moorB', cl, hl.clone().lerp(cl.clone().add(v3(-0.25, -0.75, 0.2)), free), 0.04); }
-      if (tagIs('grab')) faceCam('mia', -25, -12, 2.6, [0, -0.15, 0]);
-      else if (tagIs('cut')) { const fw = flat(CLEAT.clone().sub(ms)), sd = v3(0, 1, 0).cross(fw); camAt(KNIFE.position.clone().add(v3(-1.15, 0.55, -1.5)), KNIFE.position.clone().lerp(headW('mia'), 0.22).add(v3(0, -0.1, 0))); } // QA_STORY: closer (was -1.75, 0.75, -2.3): the blade on the rope is the shot // QA_LOOK: from her right-front, high: the bare blade on the line, her face above (the old outboard camera saw the knife hidden behind her arm). The boat is still moored here, so the world offset is fixed // outboard over the gap: the knife on the line, her face above
-      else cam();
+      const hr = hand('mia'), hl = hand('mia', 'ArmL');
+      const lift = hl.clone().add(v3(0, 0.02, 0));                                        // the line runs over her left fist
+      const toB = mb.clone().sub(lift).normalize();                                       // along the line, toward the bollard
+      const C = lift.clone().addScaledVector(toB, 0.8);                                   // the cut: outboard of her fist, over the gap
+      const across = v3(0, 1, 0).cross(toB).normalize(); if (across.dot(hr.clone().sub(C)) > 0) across.negate(); // blade points away from her right hand
+      const down = v3(0, -1, 0).addScaledVector(toB, toB.y).normalize();
+      const edge = down.clone().addScaledVector(toB, -0.9).normalize();                     // the blade tipped toward the lens (its flat reads, not its spine)
+      const free = t < tb ? 0 : clamp((t - tb) / 0.9), dropT = Math.max(0, t - tb);
+      // the knife: edge down on the line, blade across it, sawing along its own length; on "boat" it drops through
+      const kc = C.clone().addScaledVector(edge, -0.07 + 0.11 * ease(clamp(dropT / 0.12))).addScaledVector(across, 0.035 * saw - 0.02);
+      knifeAt(kc.clone().addScaledVector(across, -0.3), across, edge);
+      if (t < tb) { rope('moor', mb, C, 0.12); rope('moorB', cl, lift, 0.05); rope('moorC', lift, C, 0.0); }
+      else { // two free ends: the bollard end swings down into the gap and falls, the boat end drops down the hull
+        const g = 4.9 * dropT * dropT, e1 = C.clone().addScaledVector(toB, 0.25 * ease(free)).add(v3(0, -Math.min(g, 3.2), 0)).add(across.clone().multiplyScalar(0.08 * Math.sin(dropT * 9) * (1 - free)));
+        const e2 = C.clone().addScaledVector(toB, -0.1 - 0.3 * ease(free)).add(v3(0, -Math.min(g * 0.8, 1.6), 0));
+        rope('moor', mb, e1, 0.1 + 0.35 * free); rope('moorB', cl, lift, 0.05); rope('moorC', lift, e2, 0.02 + 0.05 * free); }
+      if (tagIs('cut')) { // ECU from above and behind her fist: the blade's flat across the line, the water of the gap below
+        camAt(C.clone().addScaledVector(toB, -1.35).addScaledVector(across, 0.62).add(v3(0, 0.85, 0)), C.clone().addScaledVector(toB, 0.1).addScaledVector(across, 0.08).add(v3(0, -0.12, 0)));
+        warm.position.copy(C).addScaledVector(toB, -0.3).addScaledVector(across, 0.6).add(v3(0, 0.7, 0)); warm.intensity = 5.0; // a hot glint on the steel
+      } else cam();
     },
     // 46 "The wind filled the sail, and we started moving." Low up the mast: the sail cracks full; Daniel at the tiller, the pier sliding away.
     46: (u, t, d) => {
-      base('dusk', boatState.pos);
+      base('a3gold', boatState.pos);
       onDeck('dan', 'tiller', 0, { face: 'f_c_brave', hold: 0.75, lookAt: SP('fore', 0, 1.5) });
       onDeck('mia', 'fore', PI * 0.9, { face: 'f_c_brave', lookAt: SP('sailMid') }, 0.3, -1.2);
       const cl = SP('cleat'); rope('moorB', cl, cl.clone().add(v3(-0.25, -0.75, 0.2)), 0.04);
@@ -614,17 +700,22 @@ export default function act3(E) {
       walk('guard', GUARDR[0], GUARDR[1], ease(ru), t, { speed: 14, face: 'f_c_angry_open' });
       walk('fish1', FISHR[0], FISHR[1], ease(ru), t, { speed: 14 });
       ['c3', 'c5', 'c8', 'c11'].forEach((c, k) => S(c, v3(-1.5 + k * 1.3, DECK, -40.6 + (k % 2) * 0.6), faceTo(v3(-1.5 + k * 1.3, 0, -40.6), tb), { t, face: 'f_c_shock', lookAt: tb.clone().setY(2) }));
-      onDeck('dan', 'tiller', 0, { face: 'f_c_brave', hold: 0.75 }); onDeck('mia', 'stern', PI, { face: 'f_c_brave', lookAt: MAYOR.clone().setY(3.5) }, 0.4, 0.3);
+      onDeck('dan', 'tiller', 0, { face: 'f_c_brave', hold: 0.75 }); { const mp = SP('stern', 0.4, 0, 0.3); S('mia', mp, faceTo(mp, MAYOR) - 0.35, { t, face: 'f_c_brave', lookAt: MAYOR.clone().setY(3.5), lookW: 0.8 }); } // her body turned to the mayor
       rope('moor', MOORB.clone().add(v3(0, 0.45, 0)), MOORB.clone().add(v3(0.4, -0.75, -0.2)), 0.05);
-      if (tagIs('ots')) { const mh = headW('mayor'), fw = flat(tb.clone().sub(mh)), rt = fw.clone().cross(v3(0, 1, 0)); { const ih = headW('mia'), to = headW('mayor').sub(ih).setY(0).normalize(), sd = v3(0, 1, 0).cross(to); camAt(ih.clone().addScaledVector(to, 2.3).addScaledVector(sd, 0.45).add(v3(0, -0.35, 0)), ih.clone().add(v3(0, -0.05, 0))); } } // QA_LOOK: every OTS behind the mayor read as a black backlit mass (he is 1-2 m from the boat here); now Mia at the stern, defiant, looking back at him
+      // QA_LOOK: every OTS behind the mayor read as a black backlit mass (he is 1-2 m from the boat here); now Mia at the stern,
+      // defiant, looking back at him. QA (fix list): the low camera put her near arm (a block) over her mouth; now 3/4 from her
+      // other side, just under her eyes, so both arms hang clear below the face
+      if (tagIs('ots')) { const ih = headW('mia'), to = headW('mayor').sub(ih).setY(0).normalize(), sd = v3(0, 1, 0).cross(to);
+        camAt(ih.clone().addScaledVector(to, 1.75).addScaledVector(sd, -0.7).add(v3(0, -0.2, 0)), ih.clone().add(v3(0, -0.12, 0)));
+        warm.position.copy(ih).addScaledVector(to, 1.4).addScaledVector(sd, -0.4).add(v3(0, 0.8, 0)); warm.intensity = 3.0; }
       else faceCam('mayor', 22, -12, 2.8, [0, 0.05, 0]);
     },
     // 48 "Dad ran down the dock, yelling." Low and frontal: Dad runs into the lens down the lamp-lit pier, skids on "yelling".
     48: (u, t, d) => {
       base('dusk', DADRUN[1]);
       const ty = wd('yelling'), k = clamp(t / (ty + 0.1));
-      if (t < ty + 0.1) walk('dad', DADRUN[0], DADRUN[1], k, t, { speed: 15, face: 'f_c_angry_open', lookAt: boatState.pos.clone().setY(2) });
-      else S('dad', DADRUN[1], faceTo(DADRUN[1], boatState.pos), { t, face: 'f_c_angry_open', talk: true, reach: 0.6 * spr(t - ty, 5, 0.45), lookAt: boatState.pos.clone().setY(2) });
+      if (t < ty + 0.1) walk('dad', DADRUN[0], DADRUN[1], k, t, { speed: 15, amp: 0.55, face: 'f_c_angry_open', lookAt: 'cam' }); // QA verify: amp 1 swung a fist box over his mouth; the boat is behind the lens
+      else S('dad', DADRUN[1], faceTo(DADRUN[1], boatState.pos), { t, face: 'f_c_angry_open', talk: true, point: 0.9 * spr(t - ty, 5, 0.45), lookAt: boatState.pos.clone().setY(2) });
       S('mayor', MAYOR.clone().add(v3(-1.2, 0, 1.4)), faceTo(MAYOR, boatState.pos), { t, face: 'f_c_angry_open', point: 0.6 });
       cam();
     },
@@ -643,15 +734,21 @@ export default function act3(E) {
     50: (u, t, d) => {
       base('dusk', DADE);
       const bp = boatState.pos;
-      S('dad', DADE, faceTo(DADE, bp), { t, face: 'f_c_angry_open', talk: true, reach: 0.85 + 0.08 * Math.sin(t * 5), lookAt: SP('nameP') });
+      S('dad', DADE, faceTo(DADE, bp), { t, face: 'f_c_angry_open', talk: true, point: 0.95 + 0.06 * Math.sin(t * 5), lookAt: SP('nameP') }); // one arm out (the key in it): both reaching put a block over the lens
       KEY.visible = true; holdIn(KEY, 'dad', 'ArmR', 0.4 * Math.sin(t * 6));
       onDeck('dan', 'stern', PI, { face: 'f_c_worried', calm: true, lookAt: head('dad') }, 0.25, 0.3); onDeck('mia', 'tiller', 0.4, { face: 'f_c_worried', hold: 0.6 }, -0.3, 0.2);
       rope('moor', MOORB.clone().add(v3(0, 0.45, 0)), MOORB.clone().add(v3(0.4, -0.75, -0.2)), 0.05);
       const dh = headW('dad'), nm = SP('nameP'), fw = flat(nm.clone().sub(dh)), rt = fw.clone().cross(v3(0, 1, 0));
       // QA_LOOK: the OTS camera sat 2 m behind his back, so his yellow coat filled half the frame and the boat was a speck; now
-      // 50a his yelling face, low and 3/4 (the key in his raised hand), 50b on 'his' the OTS, wider, the hull with DANIEL beyond
-      if (tagIs('ots')) camAt(dh.clone().addScaledVector(fw, -3.4).addScaledVector(rt, 1.7).add(v3(0, 0.25, 0)), nm.clone().add(v3(0, 0.9, 0)));
-      else faceCam('dad', 30, -14, 2.5, [0, 0.0, 0]);
+      // 50a his yelling face, low and 3/4 (the key in his raised hand). QA (fix list): 50b's OTS had his arm as a block over the
+      // left of frame; now an insert on the hull: DANIEL sliding past low over the water, the pier and Dad small beyond it
+      if (tagIs('name')) {
+        const nc = BB.getObjectByName('NameCenterF'), N = nc ? nc.getWorldPosition(v3(0, 0, 0)) : SP('nameP');
+        const q = BB.getWorldQuaternion(new THREE.Quaternion()), out = v3(0, 0, -1).applyQuaternion(q).setY(0).normalize(), aft = v3(-1, 0, 0).applyQuaternion(q).setY(0).normalize();
+        if (!nc) { out.copy(BOAT.Rl).negate().applyQuaternion(q); aft.copy(BOAT.Fl).negate().applyQuaternion(q); }
+        camAt(N.clone().addScaledVector(out, 7.2).addScaledVector(aft, 4.6).setY(0.75), N.clone().addScaledVector(aft, 0.4).add(v3(0, -0.15, 0)));
+        warm.position.copy(N).addScaledVector(out, 1.6).add(v3(0, 1.2, 0)); warm.intensity = 3.5;
+      } else faceCam('dad', -28, -12, 2.6, [0, 0.0, 0]);
     },
     // 51 "Mom just stood there and cried." Low MCU under the pier-head lamp, warm light on her face, the crowd soft behind.
     51: (u, t, d) => {
@@ -674,7 +771,7 @@ export default function act3(E) {
     },
     // 53 "I promised I'd save Mia," CU Daniel at the tiller, the sunset behind him; he looks across at Mia on "save".
     53: (u, t, d) => {
-      base('dusk', boatState.pos);
+      base('a3blue', boatState.pos);
       const ts = wd('save');
       onDeck('mia', 'aft', -PI / 2, { face: 'f_c_grin', calm: true, lookAt: SP('fore', 0, 1.6) });
       onDeck('dan', 'tiller', 0.2, { face: 'f_c_worried', hold: 0.6, calm: true, lookAt: t > ts - 0.1 ? head('mia') : SP('fore', 0, 1.6) });
@@ -683,26 +780,29 @@ export default function act3(E) {
     },
     // 54 "but she saved me first." CU Mia in the cockpit, grinning, the knife held up on "saved".
     54: (u, t, d) => {
-      base('dusk', boatState.pos);
+      base('a3blue', boatState.pos);
       const tv = wd('saved'), lift = pop(t - tv + 0.08); // the knife goes up on "saved"
       onDeck('mia', 'aft', -PI / 2, { face: 'f_c_grin', point: 0.9 * lift, lookAt: 'cam', lookW: 0.8 });
       onDeck('dan', 'tiller', 0.2, { face: 'f_c_brave', hold: 0.6, calm: true, lookAt: head('mia') });
       holdIn(KNIFE, 'mia', 'ArmR', -0.6);
       faceCam('mia', 25, -12, 2.3, [0, -0.1, 0]);
     },
-    // 55 "Now it's just me and Mia," two kids alone on the sea, low over the water with their reflection (pull-out).
+    // 55 "Now it's just me and Mia," over Mia's shoulder onto Daniel, the empty sea at blue hour behind him (pull-out).
     55: (u, t, d) => {
-      base('dusk', boatState.pos);
-      onDeck('dan', 'tiller', -0.5, { face: 'f_c_neutral', hold: 0.6, calm: true, lookAt: head('mia') });
-      onDeck('mia', 'aft', -0.95, { face: 'f_c_grin', calm: true, lookAt: head('dan'), lookW: 0.45 }); // QA_LOOK: turned to the lens side (was -PI/2 - 0.3: her back to the camera)
+      base('a3blue', boatState.pos);
+      onDeck('mia', 'aft', -0.95, { face: 'f_c_grin', calm: true, lookAt: head('dan'), lookW: 0.45 }, 0.35, 0.35);
+      { const dp = SP('tiller'); S('dan', dp, faceTo(dp, CH.mia.g.position) - 0.25, { t: CUR.lt, face: 'f_c_neutral', hold: 0.5, calm: true, lookAt: head('mia') }); } // turned to her (and so to the lens) // QA_LOOK: turned to the lens side (was -PI/2 - 0.3: her back to the camera); QA: moved clear of the deck box that hid her
       const mid = headW('dan').lerp(headW('mia'), 0.5), port = v3(0, 0, 0).sub(SP('mid', 1, 0, 0)).add(SP('mid')).setY(0).normalize(), fwd = SP('mid', 0, 0, 1).sub(SP('mid')).setY(0).normalize();
       // QA_LOOK: was 9.5 m off at y 1.5 (two small dark silhouettes); now 5 m off, under their eyes, a warm bounce on the faces
-      camAt(mid.clone().addScaledVector(port, -5.2).addScaledVector(fwd, 2.4).add(v3(0, -0.75, 0)), mid.clone().add(v3(0, -0.35, 0)));
-      warm.position.copy(mid).addScaledVector(port, -2.2).add(v3(0, 0.6, 0)); warm.intensity = 5;
+      // QA (fix list): Daniel's face was small (two figures side by side, 5 m off); now over Mia's shoulder onto Daniel: his face
+      // and glasses big, her hair soft in the corner, the empty sea and the last light behind him (the pull-out opens it up)
+      { const dh = headW('dan'), mh = headW('mia'), ax = flat(mh.clone().sub(dh)), sd = v3(0, 1, 0).cross(ax);
+        camAt(mh.clone().addScaledVector(ax, 0.95).addScaledVector(sd, -0.55).add(v3(0, 0.05, 0)), dh.clone().lerp(mh, 0.22).add(v3(0, -0.05, 0)));
+        warm.position.copy(dh).addScaledVector(ax, 1.4).add(v3(0, 0.7, 0)); warm.intensity = 4.0; }
     },
     // 56 "and Mia is eight." The slow dread push on Mia; her smile fades on "eight".
     56: (u, t, d) => {
-      base('dusk', boatState.pos);
+      base('a3blue', boatState.pos);
       const te = wd('eight');
       onDeck('mia', 'aft', -PI / 2, { face: t > te ? 'f_c_neutral' : 'f_c_grin', calm: true, lookAt: SP('mid', -12, 2.5, 10), lookW: 0.6 });
       onDeck('dan', 'tiller', 0.2, { face: 'f_c_worried', hold: 0.6, calm: true });
@@ -739,11 +839,11 @@ export default function act3(E) {
   // ======================================================================================================================
   const D = (a, b) => a.clone().sub(b);
   const sub = {
-    40: [{ P: [0, 0, 0], L: [0, 0, 0], push: 0.1, fov: 42 }],                                    // (dynamic) OTS Mia -> Daniel in the water
+    40: [{ P: [0, 0, 0], L: [0, 0, 0], push: 0.08, fov: 44 }],                                    // (dynamic) low on the water: Daniel's face, the rope up to Mia
     41: [{ P: [0, 0, 0], L: [0, 0, 0], push: 0.12, fov: 38, roll: [0, -1.5] },                   // (dynamic) LOW from the water: Mia screams over the rail
       { at: 'she', tag: 'dan', P: [0, 0, 0], L: [0, 0, 0], push: 0.10, fov: 38 }],                 // (dynamic) Daniel's wet face, looking up at her
     42: [
-      { P: [0, 0, 0], L: [0, 0, 0], push: 0.08, fov: 44 },                                     // (dynamic) side-on up the hull, the swell behind
+      { P: [0, 0, 0], L: [0, 0, 0], push: 0.08, fov: 44 },                                     // (dynamic) up along the hull, wider: his face up, the swell below
       { at: 'fast', tag: 'top', P: [0, 0, 0], L: [0, 0, 0], push: 0.12, fov: 40 },               // (dynamic) from over the rail, his face up
     ],
     43: [
@@ -755,9 +855,8 @@ export default function act3(E) {
       { at: 'where', P: [0, 0, 0], L: [0, 0, 0], push: 0.08, fov: 42 },                                                                  // (dynamic) Daniel on deck
     ],
     45: [
-      { tag: 'grab', P: [0, 0, 0], L: [0, 0, 0], push: 0.1, fov: 40 },                                                                   // (dynamic) MCU Mia, low
-      { at: 'knife', tag: 'cut', P: [0, 0, 0], L: [0, 0, 0], push: 0.1, fov: 36 },                                                       // (dynamic) the knife on the rope
-      { at: 'boat', L: arr(CLEAT.clone().lerp(MOORB, 0.3).add(v3(0, 0.5, 0))), a: 232, e: 7, r: 5.5, push: 0.06, fov: 44 },               // the gap opens
+      { tag: 'grab', P: [0, 0, 0], L: [0, 0, 0], push: 0.1, fov: 40 },                                                                   // (dynamic) MCU Mia, low: the knife snatched up
+      { at: 'cut', tag: 'cut', P: [0, 0, 0], L: [0, 0, 0], push: 0.07, fov: 30 },                                                        // (dynamic) ECU the blade on the line; it parts on "boat"
     ],
     46: [
       { P: [0, 0, 0], L: [0, 0, 0], push: 0.08, fov: 44, roll: [0, 2] },                                                                      // (dynamic) low up the mast: the sail fills                             // up the mast: the sail fills
@@ -768,11 +867,11 @@ export default function act3(E) {
       { at: 'the', tag: 'ots', P: [0, 0, 0], L: [0, 0, 0], push: 0.06, fov: 44 },                                                               // (dynamic) OTS -> the boat       // OTS -> the boat
     ],
     48: [
-      { L: [0, 0, 0], trk: ['dad', [0, 1.9, 0], 1], a: 180, e: -8, r: 5.0, push: 0.36, fov: 40 },                                              // Dad runs into the lens
+      { L: [0, 0, 0], trk: ['dad', [0, 1.9, 0], 1], a: 150, e: -5, r: 5.0, push: 0.36, fov: 40 },                                              // Dad runs into the lens (QA verify: his swinging arm boxed over his mouth; now a smaller arm swing, his face up to the lens)
     ],
     49: [{ P: [0, 0, 0], L: [0, 0, 0], push: -0.08, fov: 42 }],                                                                                           // (dynamic: profile + far Dad)
     50: [{ P: [0, 0, 0], L: [0, 0, 0], push: 0.1, fov: 38 },                                     // (dynamic) Dad yelling, low 3/4
-      { at: 'his', tag: 'ots', P: [0, 0, 0], L: [0, 0, 0], push: 0.08, fov: 34 }],                   // (dynamic) OTS Dad -> the name
+      { at: 'his', tag: 'name', P: [0, 0, 0], L: [0, 0, 0], push: 0.06, fov: 36 }],                  // (dynamic) insert: DANIEL on the hull, Dad far beyond
     51: [
       { L: arr(MOM.clone().add(v3(0, HD.mom, 0))), a: 146, e: -12, r: 3.4, push: 0.08, fov: 40 },                                            // Mom under the lamp
     ],

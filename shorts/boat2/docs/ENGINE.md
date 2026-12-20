@@ -129,7 +129,7 @@ Write `const { v3, PI, S, walk, look, cam, CH, SET, wd, snap } = E;` at the top 
 - Lamp glow: the GLB names listed in `E.LAMP_FX` get halos and ground pools at night. Add new lamp models there before they are placed.
 
 **Characters.**
-- `makeChar(id, { av, face, fmap, pale, reflOnly })`. The cast is: `dan` (av2_daniel, the narrator, must stay readable), `mia` (av2_sophie), `mom`, `dad`, `mayor`, `fish1`, `fish2`, `guard`, and the townsfolk `c0`–`c35` (`crowdAv(i)`, the lake's order).
+- `makeChar(id, { av, face, fmap, pale, reflOnly, glasses })`. `glasses: true` (Daniel) swaps every face for its `faces/dg_<file>.png` version, so he wears his round glasses on EVERY expression (the round-eye faces get a bridge, the dot-eye `f_c_*` faces and the blink get the same lenses drawn in). Rebuild them with `python3 src/faces_glasses.py` after changing `faces/`. The cast is: `dan` (av2_daniel, the narrator, must stay readable), `mia` (av2_sophie), `mom`, `dad`, `mayor`, `fish1`, `fish2`, `guard`, and the townsfolk `c0`–`c35` (`crowdAv(i)`, the lake's order).
 - `S(id, pos, ry, pose)` shows a character this frame. `ry = 0` faces -Z, and `face2(from, to)` gives a heading toward a point.
 - `walk(id, a, b, u, t, { speed, ...pose })` keeps the stride locked to the ground, and the sound dry run hears its footsteps.
 - Pose options: `t talk hold reach point waveR waveL armsUp ring knock scared cower fall climb cheer clap sit lie float look sad run sneak headX headY calm lookAt ('cam' | 'near' | Vector3) lookW face noRefl pedal kick drag walker carry ride act emote`.

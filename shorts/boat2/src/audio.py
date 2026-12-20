@@ -45,7 +45,7 @@ def wav(name):
     return _W[name]
 def loop(x, d, off=None):  # a long bed from a loop, starting at a random point, crossfaded at the seam
     n = int(d * SR); off = int(rng.uniform(0, len(x)) if off is None else off) % len(x)
-    xf = int(0.5 * SR); out = x[off:].copy()
+    xf = int(0.5 * SR); off = min(off, max(0, len(x) - 2 * xf)); out = x[off:].copy()  # a start too near the end left less than one crossfade
     while len(out) < n:
         r = np.linspace(0, 1, xf); out = np.concatenate([out[:-xf], out[-xf:] * np.cos(r * np.pi / 2) + x[:xf] * np.sin(r * np.pi / 2), x[xf:]])
     return out[:n]

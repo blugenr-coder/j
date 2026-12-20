@@ -253,7 +253,7 @@ export function build(E) {
 
 export function cast(E) {
   const { makeChar, crowdAv } = E;
-  makeChar('dan', { av: 'av2_daniel' });                         // Daniel: glasses, blue hoodie, the narrator
+  makeChar('dan', { av: 'av2_daniel', glasses: true });          // Daniel: glasses (on EVERY face: faces/dg_*, src/faces_glasses.py), blue hoodie, the narrator
   makeChar('mia', { av: 'av2_sophie' });                         // Mia, 8 (the lake's Sophie avatar)
   makeChar('mom', { av: 'av2_mom' });
   makeChar('dad', { av: 'av2_dad' });
