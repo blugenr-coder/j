@@ -1,0 +1,31 @@
+{
+ "asset": "bt_monster_jaws",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "246fbfad33b6c5d16f533d4df7c90b82e204c6be",
+ "fails": [],
+ "stats": {
+  "tris": 4176,
+  "parts": 6,
+  "materials": 3,
+  "size": [
+   3.817,
+   5.762,
+   4.664
+  ],
+  "size_in_avatars": [
+   1.68,
+   2.53,
+   2.05
+  ],
+  "min": [
+   -1.909,
+   -3.019,
+   -2.332
+  ],
+  "coplanar_pairs_checked": 112,
+  "pieces": 26,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

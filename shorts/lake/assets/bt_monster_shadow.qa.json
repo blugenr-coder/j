@@ -1,0 +1,31 @@
+{
+ "asset": "bt_monster_shadow",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "aec3f9e5d0e9f2ab89689075c612092395111dfa",
+ "fails": [],
+ "stats": {
+  "tris": 236,
+  "parts": 2,
+  "materials": 2,
+  "size": [
+   17.6,
+   0.03,
+   5.2
+  ],
+  "size_in_avatars": [
+   7.73,
+   0.01,
+   2.29
+  ],
+  "min": [
+   -9.6,
+   0.015,
+   -2.6
+  ],
+  "coplanar_pairs_checked": 56,
+  "pieces": 3,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

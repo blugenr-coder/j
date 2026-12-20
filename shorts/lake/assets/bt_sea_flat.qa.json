@@ -1,0 +1,31 @@
+{
+ "asset": "bt_sea_flat",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "d17f05ef75a02e86de2c39f3f643a49832d80e37",
+ "fails": [],
+ "stats": {
+  "tris": 2,
+  "parts": 1,
+  "materials": 1,
+  "size": [
+   800,
+   0,
+   760
+  ],
+  "size_in_avatars": [
+   351.55,
+   0,
+   333.98
+  ],
+  "min": [
+   -400,
+   0,
+   -60
+  ],
+  "coplanar_pairs_checked": 0,
+  "pieces": 1,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

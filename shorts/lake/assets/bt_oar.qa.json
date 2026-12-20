@@ -1,0 +1,31 @@
+{
+ "asset": "bt_oar",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "0d2414c50cb41436bbf7dddafffc1a311376649b",
+ "fails": [],
+ "stats": {
+  "tris": 216,
+  "parts": 3,
+  "materials": 3,
+  "size": [
+   0.28,
+   2.29,
+   0.11
+  ],
+  "size_in_avatars": [
+   0.12,
+   1.01,
+   0.05
+  ],
+  "min": [
+   -0.14,
+   0.01,
+   -0.055
+  ],
+  "coplanar_pairs_checked": 20,
+  "pieces": 4,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

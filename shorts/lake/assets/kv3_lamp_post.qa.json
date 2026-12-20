@@ -1,0 +1,31 @@
+{
+ "asset": "kv3_lamp_post",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "a38b6d5b0b7c76799547749f1ea351985ef6528f",
+ "fails": [],
+ "stats": {
+  "tris": 348,
+  "parts": 3,
+  "materials": 3,
+  "size": [
+   0.5,
+   5.219,
+   0.5
+  ],
+  "size_in_avatars": [
+   0.22,
+   2.29,
+   0.22
+  ],
+  "min": [
+   -0.25,
+   0.001,
+   -0.25
+  ],
+  "coplanar_pairs_checked": 109,
+  "pieces": 10,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

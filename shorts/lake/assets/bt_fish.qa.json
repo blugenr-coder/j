@@ -1,0 +1,31 @@
+{
+ "asset": "bt_fish",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "0a0fa6c4506ad302aeb72f11fc88c321d2fb4309",
+ "fails": [],
+ "stats": {
+  "tris": 256,
+  "parts": 5,
+  "materials": 5,
+  "size": [
+   0.22,
+   0.52,
+   0.09
+  ],
+  "size_in_avatars": [
+   0.1,
+   0.23,
+   0.04
+  ],
+  "min": [
+   0.2,
+   0.001,
+   -0.045
+  ],
+  "coplanar_pairs_checked": 36,
+  "pieces": 6,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

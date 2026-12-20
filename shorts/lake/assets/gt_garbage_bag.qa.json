@@ -1,0 +1,33 @@
+{
+ "asset": "gt_garbage_bag",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "1b4d89ef851f75f7531993f3b50660ee997a67bd",
+ "fails": [
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 476,
+  "parts": 1,
+  "materials": 1,
+  "size": [
+   0.875,
+   0.879,
+   0.745
+  ],
+  "size_in_avatars": [
+   0.38,
+   0.39,
+   0.33
+  ],
+  "min": [
+   -0.421,
+   -0.009,
+   -0.384
+  ],
+  "coplanar_pairs_checked": 2,
+  "pieces": 4,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

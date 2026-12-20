@@ -1,0 +1,81 @@
+{
+ "asset": "gt_guard_booth",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "42f16a4692fe0593d3762dd3f54b26a3aea588e3",
+ "fails": [
+  "low-poly-round",
+  "z-fighting",
+  "floating-unnamed",
+  "gate-metal",
+  "gate-double-sided",
+  "gate-texel",
+  "gate-grunge"
+ ],
+ "stats": {
+  "tris": 808,
+  "parts": 16,
+  "materials": 9,
+  "size": [
+   16.75,
+   3.62,
+   3.095
+  ],
+  "size_in_avatars": [
+   7.36,
+   1.59,
+   1.36
+  ],
+  "min": [
+   -1.65,
+   0,
+   -1.45
+  ],
+  "coplanar_pairs_checked": 306,
+  "pieces": 43,
+  "px_per_stud": {
+   "BoomStripes": 93,
+   "BoothBase": 26,
+   "Hazard": 20.8,
+   "BoothPaint": 26,
+   "BoothDesk": 104.2
+  },
+  "textures": {
+   "BoomStripes": {
+    "w": 128,
+    "h": 128,
+    "blotch": 0.277,
+    "detail": 0.129,
+    "sat": 0.465
+   },
+   "BoothBase": {
+    "w": 128,
+    "h": 128,
+    "blotch": 0.011,
+    "detail": 0.012,
+    "sat": 0.083
+   },
+   "Hazard": {
+    "w": 128,
+    "h": 128,
+    "blotch": 0.31,
+    "detail": 0.253,
+    "sat": 0.528
+   },
+   "BoothPaint": {
+    "w": 128,
+    "h": 128,
+    "blotch": 0.013,
+    "detail": 0.014,
+    "sat": 0.086
+   },
+   "BoothDesk": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.053,
+    "detail": 0.028,
+    "sat": 0.512
+   }
+  }
+ }
+}

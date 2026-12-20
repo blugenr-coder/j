@@ -1,0 +1,47 @@
+{
+ "asset": "gt_fire_ext",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "dce93f9ebb909540677679437566cf7181e5d89d",
+ "fails": [
+  "low-poly-round",
+  "floating-unnamed",
+  "gate-metal",
+  "gate-double-sided",
+  "gate-grunge"
+ ],
+ "stats": {
+  "tris": 1332,
+  "parts": 5,
+  "materials": 5,
+  "size": [
+   0.201,
+   0.738,
+   0.291
+  ],
+  "size_in_avatars": [
+   0.09,
+   0.32,
+   0.13
+  ],
+  "min": [
+   -0.1,
+   -0.683,
+   -0.164
+  ],
+  "coplanar_pairs_checked": 57,
+  "pieces": 10,
+  "px_per_stud": {
+   "ExtLabel": 772.5
+  },
+  "textures": {
+   "ExtLabel": {
+    "w": 256,
+    "h": 384,
+    "blotch": 0.375,
+    "detail": 0.245,
+    "sat": 0.038
+   }
+  }
+ }
+}

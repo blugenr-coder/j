@@ -1,0 +1,31 @@
+{
+ "asset": "bt_lantern",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "84dd92d1e7aca402ce46d7f9d6350ccd9d567bfe",
+ "fails": [],
+ "stats": {
+  "tris": 1308,
+  "parts": 3,
+  "materials": 3,
+  "size": [
+   0.26,
+   0.562,
+   0.26
+  ],
+  "size_in_avatars": [
+   0.11,
+   0.25,
+   0.11
+  ],
+  "min": [
+   -0.13,
+   0,
+   -0.13
+  ],
+  "coplanar_pairs_checked": 10,
+  "pieces": 10,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

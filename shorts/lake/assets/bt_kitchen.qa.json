@@ -1,0 +1,49 @@
+{
+ "asset": "bt_kitchen",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "20170ab50a0e85bb12d7a16998733909f92aca0e",
+ "fails": [],
+ "stats": {
+  "tris": 7444,
+  "parts": 58,
+  "materials": 41,
+  "size": [
+   240,
+   73,
+   91.5
+  ],
+  "size_in_avatars": [
+   105.47,
+   32.08,
+   40.21
+  ],
+  "min": [
+   -120,
+   -3,
+   -86.75
+  ],
+  "coplanar_pairs_checked": 1648,
+  "pieces": 140,
+  "px_per_stud": {
+   "KitchenFloor": 36.6,
+   "QuayCobble": 64
+  },
+  "textures": {
+   "KitchenFloor": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.017,
+    "detail": 0.012,
+    "sat": 0.73
+   },
+   "QuayCobble": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.03,
+    "detail": 0.041,
+    "sat": 0.104
+   }
+  }
+ }
+}

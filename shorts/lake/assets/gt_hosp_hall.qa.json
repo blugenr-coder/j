@@ -1,0 +1,46 @@
+{
+ "asset": "gt_hosp_hall",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "84370341c45b1173e570d1a28f9091d4439854b6",
+ "fails": [
+  "low-poly-round",
+  "z-fighting",
+  "gate-metal",
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 2460,
+  "parts": 43,
+  "materials": 14,
+  "size": [
+   28.4,
+   3.85,
+   4.8
+  ],
+  "size_in_avatars": [
+   12.48,
+   1.69,
+   2.11
+  ],
+  "min": [
+   -14.2,
+   -0.1,
+   -2.4
+  ],
+  "coplanar_pairs_checked": 2936,
+  "pieces": 92,
+  "px_per_stud": {
+   "HospTiles": 52.1
+  },
+  "textures": {
+   "HospTiles": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.002,
+    "detail": 0.023,
+    "sat": 0.041
+   }
+  }
+ }
+}

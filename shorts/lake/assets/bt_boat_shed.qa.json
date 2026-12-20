@@ -1,0 +1,57 @@
+{
+ "asset": "bt_boat_shed",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "72af8993184f1f19a473e8d7e4d30df87723e38a",
+ "fails": [],
+ "stats": {
+  "tris": 8844,
+  "parts": 32,
+  "materials": 23,
+  "size": [
+   13.1,
+   20.935,
+   25.75
+  ],
+  "size_in_avatars": [
+   5.76,
+   9.2,
+   11.32
+  ],
+  "min": [
+   -6.55,
+   -10.25,
+   -14.6
+  ],
+  "coplanar_pairs_checked": 571,
+  "pieces": 102,
+  "px_per_stud": {
+   "ShedConcrete": 64,
+   "QuayStone": 64,
+   "ShedBoards": 64
+  },
+  "textures": {
+   "ShedConcrete": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.002,
+    "detail": 0.009,
+    "sat": 0.067
+   },
+   "QuayStone": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.024,
+    "detail": 0.022,
+    "sat": 0.106
+   },
+   "ShedBoards": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.015,
+    "detail": 0.009,
+    "sat": 0.699
+   }
+  }
+ }
+}

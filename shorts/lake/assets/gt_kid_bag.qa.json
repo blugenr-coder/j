@@ -1,0 +1,37 @@
+{
+ "asset": "gt_kid_bag",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "ca36c7e9a83aa0df078ae0ed1c1514861bf41658",
+ "fails": [
+  "degenerate",
+  "low-poly-round",
+  "gate-metal",
+  "gate-double-sided",
+  "gate-degenerate"
+ ],
+ "stats": {
+  "tris": 784,
+  "parts": 5,
+  "materials": 4,
+  "size": [
+   0.678,
+   0.873,
+   0.596
+  ],
+  "size_in_avatars": [
+   0.3,
+   0.38,
+   0.26
+  ],
+  "min": [
+   -0.403,
+   -0.43,
+   -0.237
+  ],
+  "coplanar_pairs_checked": 26,
+  "pieces": 16,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "asset": "bt_fish_crate",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "c8150b4548dd59ef7600487614901a8d24537897",
+ "fails": [],
+ "stats": {
+  "tris": 2336,
+  "parts": 9,
+  "materials": 9,
+  "size": [
+   1.168,
+   0.575,
+   0.709
+  ],
+  "size_in_avatars": [
+   0.51,
+   0.25,
+   0.31
+  ],
+  "min": [
+   -0.574,
+   0.001,
+   -0.354
+  ],
+  "coplanar_pairs_checked": 810,
+  "pieces": 72,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

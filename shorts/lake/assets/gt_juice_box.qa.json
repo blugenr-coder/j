@@ -1,0 +1,44 @@
+{
+ "asset": "gt_juice_box",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "5d4e38fa6c8bbfa65a29a9082be429e0196461f3",
+ "fails": [
+  "low-poly-round",
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 708,
+  "parts": 3,
+  "materials": 3,
+  "size": [
+   0.174,
+   0.417,
+   0.102
+  ],
+  "size_in_avatars": [
+   0.08,
+   0.18,
+   0.04
+  ],
+  "min": [
+   -0.08,
+   0,
+   -0.051
+  ],
+  "coplanar_pairs_checked": 14,
+  "pieces": 5,
+  "px_per_stud": {
+   "JuiceLabel": 1374
+  },
+  "textures": {
+   "JuiceLabel": {
+    "w": 512,
+    "h": 768,
+    "blotch": 0.132,
+    "detail": 0.104,
+    "sat": 0.697
+   }
+  }
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "asset": "bt_boat_broken",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "13b092d899311f56efc01ee8a4c301c1cc4e85cb",
+ "fails": [],
+ "stats": {
+  "tris": 5016,
+  "parts": 22,
+  "materials": 15,
+  "size": [
+   5.378,
+   3.232,
+   2.795
+  ],
+  "size_in_avatars": [
+   2.36,
+   1.42,
+   1.23
+  ],
+  "min": [
+   -2.896,
+   -0.114,
+   -1.453
+  ],
+  "coplanar_pairs_checked": 41,
+  "pieces": 52,
+  "px_per_stud": {
+   "DeckOld": 63.8
+  },
+  "textures": {
+   "DeckOld": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.017,
+    "detail": 0.011,
+    "sat": 0.598
+   }
+  }
+ }
+}

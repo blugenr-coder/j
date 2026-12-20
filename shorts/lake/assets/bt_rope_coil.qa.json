@@ -1,0 +1,31 @@
+{
+ "asset": "bt_rope_coil",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "43bbc4ffdc1bb7ede1f90a91f8173ff92e508a7b",
+ "fails": [],
+ "stats": {
+  "tris": 5916,
+  "parts": 1,
+  "materials": 1,
+  "size": [
+   1.46,
+   0.388,
+   0.891
+  ],
+  "size_in_avatars": [
+   0.64,
+   0.17,
+   0.39
+  ],
+  "min": [
+   -0.4,
+   0.001,
+   -0.4
+  ],
+  "coplanar_pairs_checked": 2,
+  "pieces": 6,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

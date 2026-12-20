@@ -1,0 +1,31 @@
+{
+ "asset": "bt_paint_can",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "b79d79975ff4a27685ade8bfe9cb01d9d7467910",
+ "fails": [],
+ "stats": {
+  "tris": 3024,
+  "parts": 5,
+  "materials": 5,
+  "size": [
+   0.356,
+   0.375,
+   0.319
+  ],
+  "size_in_avatars": [
+   0.16,
+   0.16,
+   0.14
+  ],
+  "min": [
+   -0.178,
+   0.001,
+   -0.161
+  ],
+  "coplanar_pairs_checked": 232,
+  "pieces": 11,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

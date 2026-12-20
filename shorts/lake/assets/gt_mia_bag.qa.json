@@ -1,0 +1,36 @@
+{
+ "asset": "gt_mia_bag",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "3c915bf44a1f98758b1786c9528024675424c61e",
+ "fails": [
+  "low-poly-round",
+  "gate-metal",
+  "gate-double-sided",
+  "gate-degenerate"
+ ],
+ "stats": {
+  "tris": 3456,
+  "parts": 3,
+  "materials": 3,
+  "size": [
+   0.617,
+   0.773,
+   0.817
+  ],
+  "size_in_avatars": [
+   0.27,
+   0.34,
+   0.36
+  ],
+  "min": [
+   -0.308,
+   -0.698,
+   -0.551
+  ],
+  "coplanar_pairs_checked": 24,
+  "pieces": 8,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

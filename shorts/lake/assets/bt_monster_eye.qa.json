@@ -1,0 +1,31 @@
+{
+ "asset": "bt_monster_eye",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "b639ad9ce94d9c044970e6934c4d8873509bfee0",
+ "fails": [],
+ "stats": {
+  "tris": 7340,
+  "parts": 6,
+  "materials": 5,
+  "size": [
+   3,
+   2.04,
+   2.421
+  ],
+  "size_in_avatars": [
+   1.32,
+   0.9,
+   1.06
+  ],
+  "min": [
+   -1.5,
+   -1.02,
+   -1.08
+  ],
+  "coplanar_pairs_checked": 0,
+  "pieces": 5,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

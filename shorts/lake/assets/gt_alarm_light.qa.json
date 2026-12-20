@@ -1,0 +1,31 @@
+{
+ "asset": "gt_alarm_light",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "b8f9fa2d821b4275777a0aff0f5f6d93623ad941",
+ "fails": [],
+ "stats": {
+  "tris": 1604,
+  "parts": 7,
+  "materials": 6,
+  "size": [
+   0.34,
+   0.239,
+   0.34
+  ],
+  "size_in_avatars": [
+   0.15,
+   0.11,
+   0.15
+  ],
+  "min": [
+   -3.04,
+   -0.42,
+   -0.6
+  ],
+  "coplanar_pairs_checked": 120,
+  "pieces": 8,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

@@ -1,0 +1,56 @@
+{
+ "asset": "gt_rich_street",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "af0d94c8ba091b1a57ab73483815fbdd70c4e727",
+ "fails": [
+  "low-poly-round",
+  "z-fighting",
+  "gate-metal",
+  "gate-alpha",
+  "gate-double-sided",
+  "gate-texel"
+ ],
+ "stats": {
+  "tris": 9388,
+  "parts": 31,
+  "materials": 14,
+  "size": [
+   80.348,
+   4.26,
+   52
+  ],
+  "size_in_avatars": [
+   35.31,
+   1.87,
+   22.85
+  ],
+  "min": [
+   -40.174,
+   -0.05,
+   -40
+  ],
+  "coplanar_pairs_checked": 5126,
+  "pieces": 323,
+  "px_per_stud": {
+   "RichAsphalt": 26,
+   "Pavers": 52.1
+  },
+  "textures": {
+   "RichAsphalt": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.009,
+    "detail": 0.012,
+    "sat": 0.035
+   },
+   "Pavers": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.019,
+    "detail": 0.02,
+    "sat": 0.113
+   }
+  }
+ }
+}

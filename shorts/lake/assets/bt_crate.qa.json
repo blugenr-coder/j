@@ -1,0 +1,31 @@
+{
+ "asset": "bt_crate",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "ab9bc4561efde188a7899cc59f9049e1ab0d60a7",
+ "fails": [],
+ "stats": {
+  "tris": 348,
+  "parts": 3,
+  "materials": 3,
+  "size": [
+   1.125,
+   0.62,
+   0.8
+  ],
+  "size_in_avatars": [
+   0.49,
+   0.27,
+   0.35
+  ],
+  "min": [
+   -0.562,
+   0.001,
+   -0.4
+  ],
+  "coplanar_pairs_checked": 168,
+  "pieces": 29,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "asset": "gt_playground",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "76ae0ae45e808f311a8607904f4f31589895a4d7",
+ "fails": [
+  "low-poly-round",
+  "z-fighting",
+  "gate-metal",
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 668,
+  "parts": 9,
+  "materials": 6,
+  "size": [
+   9.825,
+   3.299,
+   6.65
+  ],
+  "size_in_avatars": [
+   4.32,
+   1.45,
+   2.92
+  ],
+  "min": [
+   -4.425,
+   -0.019,
+   -3.325
+  ],
+  "coplanar_pairs_checked": 175,
+  "pieces": 32,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

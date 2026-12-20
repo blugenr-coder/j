@@ -1,0 +1,57 @@
+{
+ "asset": "gt_wall_seg",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "d7811deadb7271b14791821cf4bdc23da9a23e78",
+ "fails": [],
+ "stats": {
+  "tris": 21612,
+  "parts": 9,
+  "materials": 9,
+  "size": [
+   40,
+   32.15,
+   8.85
+  ],
+  "size_in_avatars": [
+   17.58,
+   14.13,
+   3.89
+  ],
+  "min": [
+   -20,
+   -0.3,
+   -4
+  ],
+  "coplanar_pairs_checked": 601,
+  "pieces": 293,
+  "px_per_stud": {
+   "WallConcrete": 64,
+   "WallRichStone": 64,
+   "Walkway": 64
+  },
+  "textures": {
+   "WallConcrete": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.001,
+    "detail": 0.008,
+    "sat": 0.042
+   },
+   "WallRichStone": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.017,
+    "detail": 0.028,
+    "sat": 0.173
+   },
+   "Walkway": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.024,
+    "detail": 0.03,
+    "sat": 0.134
+   }
+  }
+ }
+}

@@ -1,0 +1,47 @@
+{
+ "asset": "gt_garbage_pile",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "f7a430490b8c79124554371c275d706f05353c91",
+ "fails": [
+  "low-poly-round",
+  "gate-metal",
+  "gate-alpha",
+  "gate-double-sided",
+  "gate-uv-stretch"
+ ],
+ "stats": {
+  "tris": 32960,
+  "parts": 9,
+  "materials": 9,
+  "size": [
+   4.529,
+   2.158,
+   3.804
+  ],
+  "size_in_avatars": [
+   1.99,
+   0.95,
+   1.67
+  ],
+  "min": [
+   -2.347,
+   -0.944,
+   -1.848
+  ],
+  "coplanar_pairs_checked": 33,
+  "pieces": 251,
+  "px_per_stud": {
+   "BananaPeel": 517.4
+  },
+  "textures": {
+   "BananaPeel": {
+    "w": 512,
+    "h": 128,
+    "blotch": 0.158,
+    "detail": 0.096,
+    "sat": 0.815
+   }
+  }
+ }
+}

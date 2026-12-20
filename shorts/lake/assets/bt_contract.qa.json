@@ -1,0 +1,41 @@
+{
+ "asset": "bt_contract",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "a49c2c22c4485dc0057e9cae1c3d26912aed0ac6",
+ "fails": [],
+ "stats": {
+  "tris": 14,
+  "parts": 2,
+  "materials": 2,
+  "size": [
+   0.44,
+   0.605,
+   0.008
+  ],
+  "size_in_avatars": [
+   0.19,
+   0.27,
+   0
+  ],
+  "min": [
+   -0.22,
+   0,
+   -0.003
+  ],
+  "coplanar_pairs_checked": 0,
+  "pieces": 2,
+  "px_per_stud": {
+   "ContractText": 477.3
+  },
+  "textures": {
+   "ContractText": {
+    "w": 512,
+    "h": 704,
+    "blotch": 0.07,
+    "detail": 0.148,
+    "sat": 0.118
+   }
+  }
+ }
+}

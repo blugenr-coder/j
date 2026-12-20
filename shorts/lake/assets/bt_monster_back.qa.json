@@ -1,0 +1,31 @@
+{
+ "asset": "bt_monster_back",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "517385a12d79a5827000353a694cab1680a26c3f",
+ "fails": [],
+ "stats": {
+  "tris": 4036,
+  "parts": 3,
+  "materials": 3,
+  "size": [
+   14,
+   6.15,
+   5.2
+  ],
+  "size_in_avatars": [
+   6.15,
+   2.7,
+   2.29
+  ],
+  "min": [
+   -7,
+   -1.7,
+   -2.6
+  ],
+  "coplanar_pairs_checked": 110,
+  "pieces": 7,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

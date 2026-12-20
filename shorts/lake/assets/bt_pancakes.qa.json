@@ -1,0 +1,31 @@
+{
+ "asset": "bt_pancakes",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "26628135d5be40a17c19abbb25b67481b69300ce",
+ "fails": [],
+ "stats": {
+  "tris": 1544,
+  "parts": 5,
+  "materials": 5,
+  "size": [
+   0.66,
+   0.368,
+   0.66
+  ],
+  "size_in_avatars": [
+   0.29,
+   0.16,
+   0.29
+  ],
+  "min": [
+   -0.33,
+   0,
+   -0.33
+  ],
+  "coplanar_pairs_checked": 514,
+  "pieces": 15,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

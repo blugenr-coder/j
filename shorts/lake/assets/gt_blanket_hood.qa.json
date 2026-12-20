@@ -1,0 +1,45 @@
+{
+ "asset": "gt_blanket_hood",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "ff9ea13ab42f3a234e70eb6d1f2a80756bc89887",
+ "fails": [
+  "low-poly-round",
+  "gate-double-sided",
+  "gate-uv-stretch"
+ ],
+ "stats": {
+  "tris": 9880,
+  "parts": 4,
+  "materials": 2,
+  "size": [
+   2.029,
+   1.839,
+   1
+  ],
+  "size_in_avatars": [
+   0.89,
+   0.81,
+   0.44
+  ],
+  "min": [
+   -1.017,
+   -1.218,
+   -0.511
+  ],
+  "coplanar_pairs_checked": 335,
+  "pieces": 6,
+  "px_per_stud": {
+   "Blanket": 106.5
+  },
+  "textures": {
+   "Blanket": {
+    "w": 512,
+    "h": 512,
+    "blotch": 0.012,
+    "detail": 0.027,
+    "sat": 0.04
+   }
+  }
+ }
+}

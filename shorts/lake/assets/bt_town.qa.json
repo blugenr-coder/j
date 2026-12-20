@@ -1,0 +1,81 @@
+{
+ "asset": "bt_town",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "cf0cc17798289c18e460713a344e2469d6d6eb6a",
+ "fails": [],
+ "stats": {
+  "tris": 57396,
+  "parts": 47,
+  "materials": 46,
+  "size": [
+   560,
+   67.055,
+   212.425
+  ],
+  "size_in_avatars": [
+   246.09,
+   29.47,
+   93.35
+  ],
+  "min": [
+   -280,
+   -10.3,
+   -151.5
+  ],
+  "coplanar_pairs_checked": 18056,
+  "pieces": 1685,
+  "px_per_stud": {
+   "ChimneyBrick": 64,
+   "QuayStone": 64,
+   "QuayCobble": 64,
+   "CliffSlate": 64,
+   "Grass": 64,
+   "StairStone": 64
+  },
+  "textures": {
+   "ChimneyBrick": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.017,
+    "detail": 0.015,
+    "sat": 0.61
+   },
+   "QuayStone": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.024,
+    "detail": 0.022,
+    "sat": 0.106
+   },
+   "QuayCobble": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.03,
+    "detail": 0.041,
+    "sat": 0.104
+   },
+   "CliffSlate": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.024,
+    "detail": 0.02,
+    "sat": 0.138
+   },
+   "Grass": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.003,
+    "detail": 0.008,
+    "sat": 0.567
+   },
+   "StairStone": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.002,
+    "detail": 0.009,
+    "sat": 0.099
+   }
+  }
+ }
+}

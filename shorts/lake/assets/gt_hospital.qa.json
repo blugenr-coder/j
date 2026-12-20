@@ -1,0 +1,64 @@
+{
+ "asset": "gt_hospital",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "55a61a3e432f8bf58685de34f52df5cf6b61c7e1",
+ "fails": [
+  "z-fighting",
+  "gate-metal",
+  "gate-double-sided",
+  "gate-texel",
+  "gate-grunge",
+  "gate-uv-stretch"
+ ],
+ "stats": {
+  "tris": 8326,
+  "parts": 32,
+  "materials": 21,
+  "size": [
+   72,
+   31.25,
+   77.85
+  ],
+  "size_in_avatars": [
+   31.64,
+   13.73,
+   34.21
+  ],
+  "min": [
+   -36,
+   -0.05,
+   -35.4
+  ],
+  "coplanar_pairs_checked": 1737,
+  "pieces": 631,
+  "px_per_stud": {
+   "HospSign": 42.3,
+   "Pavers": 52.1,
+   "RichAsphalt": 31.3
+  },
+  "textures": {
+   "HospSign": {
+    "w": 1536,
+    "h": 256,
+    "blotch": 0.373,
+    "detail": 0.121,
+    "sat": 0.168
+   },
+   "Pavers": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.02,
+    "detail": 0.019,
+    "sat": 0.114
+   },
+   "RichAsphalt": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.009,
+    "detail": 0.012,
+    "sat": 0.035
+   }
+  }
+ }
+}

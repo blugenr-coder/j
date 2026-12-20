@@ -1,0 +1,34 @@
+{
+ "asset": "gt_banana_peel",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "d4f6322a76556373e58625b8e1faaead9d66d3a4",
+ "fails": [
+  "low-poly-round",
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 856,
+  "parts": 3,
+  "materials": 3,
+  "size": [
+   0.489,
+   0.203,
+   0.444
+  ],
+  "size_in_avatars": [
+   0.21,
+   0.09,
+   0.2
+  ],
+  "min": [
+   -0.224,
+   -0.038,
+   -0.213
+  ],
+  "coplanar_pairs_checked": 0,
+  "pieces": 14,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

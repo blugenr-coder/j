@@ -1,0 +1,31 @@
+{
+ "asset": "gt_stethoscope_hand",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "f6fbf3765a72759e5dcc4afb1ce81e34ab1e90ad",
+ "fails": [],
+ "stats": {
+  "tris": 3616,
+  "parts": 4,
+  "materials": 4,
+  "size": [
+   0.292,
+   0.516,
+   0.139
+  ],
+  "size_in_avatars": [
+   0.13,
+   0.23,
+   0.06
+  ],
+  "min": [
+   -0.106,
+   -0.458,
+   -0.086
+  ],
+  "coplanar_pairs_checked": 354,
+  "pieces": 9,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

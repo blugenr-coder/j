@@ -1,0 +1,35 @@
+{
+ "asset": "gt_rich_house_b",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "ee3eddccd3ea43c5f7fe7d99dc525c9dc9245574",
+ "fails": [
+  "z-fighting",
+  "gate-metal",
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 2082,
+  "parts": 9,
+  "materials": 8,
+  "size": [
+   27.3,
+   13.12,
+   15.05
+  ],
+  "size_in_avatars": [
+   12,
+   5.77,
+   6.61
+  ],
+  "min": [
+   -13.65,
+   0,
+   -6.15
+  ],
+  "coplanar_pairs_checked": 1364,
+  "pieces": 159,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

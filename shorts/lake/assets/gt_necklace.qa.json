@@ -1,0 +1,35 @@
+{
+ "asset": "gt_necklace",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "2e72712b3cba3c558da061c02ac9e97e22d14ef0",
+ "fails": [
+  "low-poly-round",
+  "gate-metal",
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 1996,
+  "parts": 21,
+  "materials": 3,
+  "size": [
+   0.382,
+   0.3,
+   0.472
+  ],
+  "size_in_avatars": [
+   0.17,
+   0.13,
+   0.21
+  ],
+  "min": [
+   -0.191,
+   0.139,
+   -0.21
+  ],
+  "coplanar_pairs_checked": 21,
+  "pieces": 21,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

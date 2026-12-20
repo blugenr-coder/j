@@ -426,6 +426,20 @@ EXPECT = {
     'kv3_padlock': {'h': (0.12, 0.3), 'grip': True}, 'kv3_crate': {'h': (0.35, 0.6)}, 'kv3_stethoscope': {'max': (0.2, 0.45), 'grip': True},
     'kv3_lamp_post': {'h': (1.7, 2.6)},
 }
+# boat video props and vehicles (src/models/bt_props.py, docs/bt_assets_props.md)
+EXPECT.update({
+    'bt_boat_new': {'h': (2.4, 3.0), 'max': (2.6, 3.2)}, 'bt_boat_tarp': {'h': (1.0, 1.4), 'max': (2.5, 3.0)},
+    'bt_boat_old': {'h': (1.1, 1.5), 'max': (2.0, 2.5)}, 'bt_boat_broken': {'max': (2.0, 2.7)},
+    'bt_oar': {'h': (0.8, 1.2), 'grip': True}, 'bt_anchor': {'max': (0.7, 1.0)}, 'bt_rope_coil': {'max': (0.5, 0.8)},
+    'bt_rope_throw': {'h': (1.4, 1.9), 'grip': True}, 'bt_rope_moor': {'max': (1.1, 1.5)}, 'bt_knife': {'h': (0.2, 0.35), 'grip': True},
+    'bt_name_bowl': {'max': (0.3, 0.45), 'grip': True}, 'bt_pancakes': {'max': (0.25, 0.35)}, 'bt_paint_can': {'h': (0.12, 0.2)},
+    'bt_paint_brush': {'h': (0.12, 0.22), 'grip': True}, 'bt_monster_back': {'max': (5.5, 7.0)}, 'bt_monster_eye': {'max': (1.1, 1.6)},
+    'bt_monster_jaws': {'h': (2.2, 3.0)}, 'bt_monster_shadow': {'max': (7.0, 8.5)}, 'bt_fish_crate': {'max': (0.45, 0.6)},
+    'bt_crate': {'max': (0.45, 0.6)}, 'bt_fish': {'max': (0.18, 0.3), 'grip': True}, 'bt_lantern': {'h': (0.2, 0.3), 'grip': True},
+    'bt_lantern_post': {'h': (1.0, 1.4)}, 'bt_ladder': {'h': (1.1, 1.4)}, 'bt_boat_key': {'max': (0.25, 0.35), 'grip': True},
+    'bt_contract': {'max': (0.22, 0.32), 'grip': True}, 'bt_glasses': {'w': (0.18, 0.26)}, 'bt_wallet': {'max': (0.12, 0.2), 'grip': True},
+    'bt_sign_deal': {'h': (1.2, 1.5)},
+})
 
 def avatar_height(path, av_scale):
     parts, _ = instances(path); P = np.concatenate([p['P'] for p in parts])

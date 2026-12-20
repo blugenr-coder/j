@@ -1,0 +1,36 @@
+{
+ "asset": "gt_guard_cap",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "ace9665a6ec7e7e5311f2af421b92036efeeafe5",
+ "fails": [
+  "low-poly-round",
+  "scale",
+  "gate-metal",
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 1564,
+  "parts": 5,
+  "materials": 2,
+  "size": [
+   0.608,
+   0.2,
+   0.796
+  ],
+  "size_in_avatars": [
+   0.27,
+   0.09,
+   0.35
+  ],
+  "min": [
+   -0.304,
+   0.343,
+   -0.314
+  ],
+  "coplanar_pairs_checked": 88,
+  "pieces": 5,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "asset": "kv3_stethoscope",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "2208fda679f26e29bfc18c3821b2a1aeb1e8efb4",
+ "fails": [],
+ "stats": {
+  "tris": 3308,
+  "parts": 3,
+  "materials": 3,
+  "size": [
+   0.644,
+   0.655,
+   0.107
+  ],
+  "size_in_avatars": [
+   0.28,
+   0.29,
+   0.05
+  ],
+  "min": [
+   -0.322,
+   0.002,
+   -0.022
+  ],
+  "coplanar_pairs_checked": 169,
+  "pieces": 6,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

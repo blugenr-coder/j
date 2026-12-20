@@ -1,0 +1,2222 @@
+[
+ {
+  "i": 1,
+  "ln": 1,
+  "cw": "In",
+  "t0": 0.0,
+  "fr": "WIDE aerial, high 3/4: grey cliff town, toy houses, the harbor and its boats, dark sea",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[harbor], a:-25, e:30, r:26}",
+  "act": "boats bob at their moorings; tiny townsfolk walk the quay (crowd walk 4.6 u/s); gulls cross",
+  "faces": "-",
+  "set": "TOWN",
+  "snd": "gulls, water slap (boats)",
+  "fl": [
+   "M"
+  ],
+  "t1": 1.106,
+  "d": 1.106
+ },
+ {
+  "i": 2,
+  "ln": 1,
+  "cw": "every",
+  "t0": 1.106,
+  "fr": "MS-FULL, eye level: the Picking-Day bell post on the quay, an old fisherman beside it",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[bell chest], a:20, e:6, r:4.6, pan:+8, roll:+6}",
+  "act": "the old fisherman (fishers crowd, av_crowd_15) PULLS the bell rope twice (0.3 s snaps); townsfolk WALK past behind toward the dock",
+  "faces": "fisherman c_stern",
+  "set": "TOWN",
+  "snd": "bell clang x2 (bell in frame)",
+  "fl": [
+   "M"
+  ],
+  "t1": 2.295,
+  "d": 1.189
+ },
+ {
+  "i": 3,
+  "ln": 1,
+  "cw": "throw",
+  "t0": 2.295,
+  "fr": "MS, eye level from the dock end: fish1 + fish2 side by side, arms out over the edge (Daniel NOT shown)",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mid chest], a:-15, e:6, r:4.4, push:.08}",
+  "act": "fish1 + fish2 SWING their arms forward and release (one 0.27 s linear swing, then hold), an empty dock edge in front of them",
+  "faces": "fish1 c_stern, fish2 c_stern",
+  "set": "DOCK",
+  "snd": "whoosh (arms)",
+  "fl": [
+   "M"
+  ],
+  "t1": 2.999,
+  "d": 0.704
+ },
+ {
+  "i": 4,
+  "ln": 1,
+  "cw": "into",
+  "t0": 2.999,
+  "fr": "WIDE high (e 40) over the black water off the dock end",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[splash], a:0, e:40, r:7, push:.07}",
+  "act": "a white splash ring opens on the black water; far below, the giant dark shape slides past (low contrast)",
+  "faces": "-",
+  "set": "WATER",
+  "snd": "splash (in frame)",
+  "fl": [
+   "M"
+  ],
+  "t1": 3.852,
+  "d": 0.853
+ },
+ {
+  "i": 5,
+  "ln": 2,
+  "cw": "That",
+  "t0": 3.852,
+  "fr": "OVERHEAD top-down: four little fishing boats on dark water",
+  "cls": "orbit",
+  "cam": "{mv:'orbit', L:[boats], e:84, r:16, pan:10}",
+  "act": "a dark shape BIGGER than the boats glides under them, left to right (1.5 u/s)",
+  "faces": "-",
+  "set": "TOWN",
+  "snd": "low drone layer enters",
+  "fl": [
+   "M"
+  ],
+  "t1": 4.822,
+  "d": 0.97
+ },
+ {
+  "i": 6,
+  "ln": 2,
+  "cw": "monster",
+  "t0": 4.822,
+  "fr": "WIDE at water level (e 3), the shape rising under the lens",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[shape], a:30, e:3, r:5, push:.08, fg:'threat', low:true}",
+  "act": "the creature back slides past just under the surface; foam strips part",
+  "faces": "-",
+  "set": "WATER",
+  "snd": "deep whoomp (the shape)",
+  "fl": [
+   "M",
+   "L"
+  ],
+  "t1": 5.641,
+  "d": 0.819
+ },
+ {
+  "i": 7,
+  "ln": 2,
+  "cw": "boats",
+  "t0": 5.641,
+  "fr": "MS 3/4 front: an old fisherman in a rowboat",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[fisher chest], a:-25, e:8, r:4.2, pan:-8, roll:-6}",
+  "act": "the rowboat rocks once as the shape passes; on \"alone\" he lets his shoulders drop and goes back to his net (one 0.25 s pose change)",
+  "faces": "fisherman c_shock -> c_neutral on \"alone\"",
+  "set": "TOWN",
+  "snd": "creak (rowboat)",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 6.591,
+  "d": 0.95
+ },
+ {
+  "i": 8,
+  "ln": 3,
+  "cw": "This",
+  "t0": 6.591,
+  "fr": "WIDE, high 3/4: the dock on Picking Day, crowd packed, bunting",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[dan], a:15, e:18, r:11}",
+  "act": "the crowd STEPS BACK in one ring (crowd part, 0.4 s): a gap opens around one small blue figure",
+  "faces": "crowd c_neutral",
+  "set": "DOCK",
+  "snd": "crowd shuffle",
+  "fl": [
+   "M",
+   "H"
+  ],
+  "t1": 7.375,
+  "d": 0.784
+ },
+ {
+  "i": 9,
+  "ln": 3,
+  "cw": "it",
+  "t0": 7.375,
+  "fr": "MS knees-up -> MCU, Daniel 3/4 front, crowd heads soft behind",
+  "cls": "dolly",
+  "cam": "{mv:'dolly', L:[dan neck], a:-15, e:5, r:4.2, push:.45, who:'dan'}",
+  "act": "Daniel stands alone, ARMS DOWN, looks left then right (two 1-frame head snaps <=0.4 rad)",
+  "faces": "Daniel dn_worried, snap dn_c_shock on \"me\"",
+  "set": "DOCK",
+  "snd": "bed drops a layer",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 8.076,
+  "d": 0.701
+ },
+ {
+  "i": 10,
+  "ln": 4,
+  "cw": "And",
+  "t0": 8.076,
+  "fr": "MS knees-up, Daniel 3/4 front at his bedroom window (night), the window frame at the edge",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dan neck], a:-30, e:6, r:4.0, push:.07}",
+  "act": "Daniel KNEELS on the bed under the window and looks down and out (one 0.3 s tween, hold)",
+  "faces": "Daniel dn_worried",
+  "set": "HOME-bed",
+  "snd": "night crickets / far waves",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 9.23,
+  "d": 1.154
+ },
+ {
+  "i": 11,
+  "ln": 4,
+  "cw": "who",
+  "t0": 9.23,
+  "fr": "WIDE from the window height: the harbor at night, one lamp pool on the slip",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[tarp boat], a:180, e:22, r:12}",
+  "act": "below, the boat under the big tarp; Dad (yellow coat) CLIMBS the ladder with a lantern (climb cycle)",
+  "faces": "-",
+  "set": "HARBOR",
+  "snd": "ladder creak (far)",
+  "fl": [
+   "M"
+  ],
+  "t1": 10.567,
+  "d": 1.337
+ },
+ {
+  "i": 12,
+  "ln": 5,
+  "cw": "Everybody",
+  "t0": 10.567,
+  "fr": "WIDE, eye level, the quay in the morning: boats, nets, crates",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[quay], a:20, e:10, r:10}",
+  "act": "fishermen (fishers crowd) WALK the quay carrying crates; boats rock",
+  "faces": "-",
+  "set": "HARBOR",
+  "snd": "gulls, footsteps",
+  "fl": [
+   "M"
+  ],
+  "t1": 11.19,
+  "d": 0.623
+ },
+ {
+  "i": 13,
+  "ln": 5,
+  "cw": "fishes",
+  "t0": 11.19,
+  "fr": "MS-FULL 3/4: one fisherman on a boat deck",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[fisher chest], a:25, e:8, r:4.5, push:.08}",
+  "act": "he HAULS a net up hand over hand (arm cycle 0.4 s), fish flop in it",
+  "faces": "fisherman c_grin",
+  "set": "HARBOR",
+  "snd": "net drip, fish flop",
+  "fl": [
+   "M"
+  ],
+  "t1": 12.024,
+  "d": 0.834
+ },
+ {
+  "i": 14,
+  "ln": 5,
+  "cw": "My",
+  "t0": 12.024,
+  "fr": "MS knees-up, Dad 3/4 front on his OLD wooden boat (patched, brown)",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[dad neck], a:-20, e:6, r:4.6, pan:+8, roll:+6}",
+  "act": "Dad WAVES at the lens (arm raise 0.2 s, 2 waves at 0.5 s)",
+  "faces": "Dad c_joy",
+  "set": "HARBOR",
+  "snd": "boat creak",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 13.091,
+  "d": 1.067
+ },
+ {
+  "i": 15,
+  "ln": 6,
+  "cw": "But",
+  "t0": 13.091,
+  "fr": "WIDE, winter storm (cold look): the old boat pitching toward black rocks",
+  "cls": "follow",
+  "cam": "{mv:'truck', path:boatPath, a:-90, r:9}",
+  "act": "the old boat PITCHES through waves (hull roll 0.25 rad at 1 Hz); Dad at the tiller leans",
+  "faces": "Dad c_worried",
+  "set": "HARBOR",
+  "snd": "wind, waves (sea in frame)",
+  "fl": [
+   "M"
+  ],
+  "t1": 14.557,
+  "d": 1.466
+ },
+ {
+  "i": 16,
+  "ln": 6,
+  "cw": "hit",
+  "t0": 14.557,
+  "fr": "WIDE, eye level from the rocks",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[bow], a:30, e:6, r:9, push:.09, shake:.6}",
+  "act": "the bow SLAMS the rocks: the boat stops dead and tips 20 deg in 0.15 s, Dad jolts forward",
+  "faces": "Dad c_worried (too small to read a swap)",
+  "set": "HARBOR",
+  "snd": "crack + crunch (hull on rocks)",
+  "fl": [
+   "M",
+   "S"
+  ],
+  "t1": 15.342,
+  "d": 0.785
+ },
+ {
+  "i": 17,
+  "ln": 6,
+  "cw": "broke",
+  "t0": 15.342,
+  "fr": "FULL, Dad standing in the surf beside the two halves",
+  "cls": "pull",
+  "cam": "{mv:'pull', L:[dad chest], a:-10, e:8, r:5, push:-.10}",
+  "act": "the two halves sit split on the rocks; Dad stands in the surf, arms hanging, then drops his head (0.2 s)",
+  "faces": "Dad c_sad",
+  "set": "HARBOR",
+  "snd": "surf",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 16.417,
+  "d": 1.075
+ },
+ {
+  "i": 18,
+  "ln": 7,
+  "cw": "We",
+  "t0": 16.417,
+  "fr": "MS two-shot, kitchen (night): Dad seated 3/4 front, Mom standing behind him",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dad neck], a:-20, e:8, r:4.0, push:.07}",
+  "act": "Dad SHAKES his head once (0.25 s each way) and talks; ONE held gesture: both hands open on the table",
+  "faces": "Dad c_sad (flaps c_sad/c_sad_open on the quote); Mom sad",
+  "set": "HOME-kitchen",
+  "snd": "-",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 18.405,
+  "d": 1.988
+ },
+ {
+  "i": 19,
+  "ln": 7,
+  "cw": "And",
+  "t0": 18.405,
+  "fr": "MS two-shot reversed, Dad 3/4 front, Mom behind his shoulder",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[dad neck], a:20, e:8, r:4.2, pan:-8, roll:-6}",
+  "act": "Dad flips an empty wallet open toward Mom (0.2 s, hold); Mom looks DOWN (head 0.3 rad)",
+  "faces": "Dad c_sad (flaps); Mom c_sad",
+  "set": "HOME-kitchen",
+  "snd": "wallet flap",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 19.896,
+  "d": 1.491
+ },
+ {
+  "i": 20,
+  "ln": 8,
+  "cw": "The",
+  "t0": 19.896,
+  "fr": "WIDE, night (navy, warm lamps): the dock being dressed for Picking Day",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[dock], a:-30, e:12, r:12}",
+  "act": "two townsfolk HANG bunting on the banner poles (arms up, step along); the empty mayor crate in the middle",
+  "faces": "-",
+  "set": "HARBOR",
+  "snd": "hammer taps (in frame)",
+  "fl": [
+   "M"
+  ],
+  "t1": 21.408,
+  "d": 1.512
+ },
+ {
+  "i": 21,
+  "ln": 8,
+  "cw": "my",
+  "t0": 21.408,
+  "fr": "FULL, Daniel's bedroom (night): the door at frame right, bed at left",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mia chest], a:-25, e:10, r:4.6, push:.08}",
+  "act": "the door swings open (0.3 s); Mia (pyjamas) WALKS in on tiptoe toward the bed (walk 4.6 x 0.7)",
+  "faces": "Mia worried",
+  "set": "HOME-bed",
+  "snd": "door creak (door in frame)",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 22.308,
+  "d": 0.9
+ },
+ {
+  "i": 22,
+  "ln": 8,
+  "cw": "climbed",
+  "t0": 22.308,
+  "fr": "MS high 3/4 (e 22) over the bed",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[bed head], a:30, e:22, r:4.4, pan:+8, roll:+6}",
+  "act": "Mia CLIMBS onto the bed (knee up, 0.3 s) and slides under the blanket beside Daniel; Daniel, lying, turns his head to her",
+  "faces": "Mia worried; Daniel dn_c_neutral -> dn_worried on \"bed\"",
+  "set": "HOME-bed",
+  "snd": "blanket rustle",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 23.651,
+  "d": 1.343
+ },
+ {
+  "i": 23,
+  "ln": 9,
+  "cw": "She's",
+  "t0": 23.651,
+  "fr": "MS, Mia 3/4 front in bed, holding the blanket edge",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mia neck], a:-15, e:10, r:3.8, push:.07}",
+  "act": "Mia pulls the blanket up to her chin (0.25 s, hold)",
+  "faces": "Mia worried",
+  "set": "HOME-bed",
+  "snd": "-",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 24.47,
+  "d": 0.819
+ },
+ {
+  "i": 24,
+  "ln": 9,
+  "cw": "and",
+  "t0": 24.47,
+  "fr": "MS tighter (head ~13%), Mia front",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[mia neck], a:-5, e:8, r:3.4}",
+  "act": "Mia SHIVERS (torso yaw +/-0.03 rad at 8 Hz, the only layer)",
+  "faces": "Mia c_worried_open on \"shaking\"",
+  "set": "HOME-bed",
+  "snd": "wind on the window",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 25.493,
+  "d": 1.023
+ },
+ {
+  "i": 25,
+  "ln": 10,
+  "cw": "What",
+  "t0": 25.493,
+  "fr": "OTS: Daniel's shoulder at frame left edge, Mia 3/4 front, moonlight from the window",
+  "cls": "creep",
+  "cam": "{mv:'ots', fg:[dan head], L:[mia face], push:.07}",
+  "act": "Mia whispers; one held gesture: she grips Daniel's sleeve",
+  "faces": "Mia c_worried (flaps c_worried/c_worried_open on the quote)",
+  "set": "HOME-bed",
+  "snd": "-",
+  "fl": [
+   "F",
+   "H"
+  ],
+  "t1": 27.296,
+  "d": 1.803
+ },
+ {
+  "i": 26,
+  "ln": 11,
+  "cw": "Then",
+  "t0": 27.296,
+  "fr": "MS two-shot, high 3/4 (e 20), both in bed",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[pair], a:-30, e:20, r:4.4, pan:-8, roll:-6}",
+  "act": "Daniel puts his arm round Mia's shoulder (reach 0.25 s, hand ON her shoulder box), talks; Mia leans in (0.25 s)",
+  "faces": "Daniel dn_happy (flaps dn_happy/dn_grin on the quote); Mia worried -> c_neutral on \"you\"",
+  "set": "HOME-bed",
+  "snd": "-",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 29.118,
+  "d": 1.822
+ },
+ {
+  "i": 27,
+  "ln": 12,
+  "cw": "In",
+  "t0": 29.118,
+  "fr": "WIDE, kitchen morning (interiorDay): table, window on the harbor, stove",
+  "cls": "follow",
+  "cam": "{mv:'truck', path:danKitchen, a:90, e:10, r:5.5}",
+  "act": "Daniel WALKS in from the hall and SITS at the table (walk, then sit 0.3 s)",
+  "faces": "Daniel dn_c_neutral",
+  "set": "HOME-kitchen",
+  "snd": "chair scrape",
+  "fl": [
+   "M",
+   "H"
+  ],
+  "t1": 29.88,
+  "d": 0.762
+ },
+ {
+  "i": 28,
+  "ln": 12,
+  "cw": "Mom",
+  "t0": 29.88,
+  "fr": "MS 3/4, Mom at the stove, her back half to Daniel",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mom neck], a:35, e:8, r:4.2, push:.07}",
+  "act": "Mom FLIPS a pancake (pan jerk 0.15 s, the pancake flips in the air, lands)",
+  "faces": "Mom c_sad",
+  "set": "HOME-kitchen",
+  "snd": "sizzle (pan in frame)",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 30.78,
+  "d": 0.9
+ },
+ {
+  "i": 29,
+  "ln": 12,
+  "cw": "pancakes",
+  "t0": 30.78,
+  "fr": "MS, Daniel at the table 3/4 front, the plate low in frame",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dan neck], a:-15, e:12, r:4.0, push:.07}",
+  "act": "Mom's arm SLIDES a tall pancake stack in front of him (0.3 s); he sits up",
+  "faces": "Daniel dn_happy",
+  "set": "HOME-kitchen",
+  "snd": "plate on wood",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 31.771,
+  "d": 0.991
+ },
+ {
+  "i": 30,
+  "ln": 13,
+  "cw": "But",
+  "t0": 31.771,
+  "fr": "LOCKED two-shot (the planted framing, reused in line 34): Daniel seated left, Mom standing right, window behind her",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mid], a:0, e:10, r:5.2, push:.06}",
+  "act": "Daniel looks UP at Mom (head 0.3 rad); on \"look\" Mom TURNS her whole body to the window (0.4 s linear)",
+  "faces": "Daniel dn_c_neutral; Mom c_sad",
+  "set": "HOME-kitchen",
+  "snd": "-",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 33.077,
+  "d": 1.306
+ },
+ {
+  "i": 31,
+  "ln": 13,
+  "cw": "Not",
+  "t0": 33.077,
+  "fr": "MCU Mom at the window, face 3/4 to the lens (key MCU, fov 55)",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mom face], a:-35, e:5, r:2.6, fov:55, push:.06}",
+  "act": "Mom stands still, eyes down; she does not turn back",
+  "faces": "Mom c_sad",
+  "set": "HOME-kitchen",
+  "snd": "-",
+  "fl": [
+   "F",
+   "K"
+  ],
+  "t1": 33.993,
+  "d": 0.916
+ },
+ {
+  "i": 32,
+  "ln": 14,
+  "cw": "Dad",
+  "t0": 33.993,
+  "fr": "MS, Daniel 3/4 front at the table, Dad's empty chair and empty coat hook in the foreground edge",
+  "cls": "pull",
+  "cam": "{mv:'pull', L:[dan neck], a:20, e:10, r:4.4, push:-.08}",
+  "act": "Daniel turns his head to the empty chair (1 frame)",
+  "faces": "Daniel dn_worried",
+  "set": "HOME-kitchen",
+  "snd": "clock tick (clock in frame)",
+  "fl": [
+   "F",
+   "H"
+  ],
+  "t1": 35.266,
+  "d": 1.273
+ },
+ {
+  "i": 33,
+  "ln": 15,
+  "cw": "I",
+  "t0": 35.266,
+  "fr": "FULL, Daniel walking down the harbor slip toward the lens (morning, grey)",
+  "cls": "follow",
+  "cam": "{mv:'follow', path:danSlip, a:180, e:8, r:5.5, lead:true}",
+  "act": "Daniel WALKS (4.6 x 0.8 u/s) down the slip, the boat yard behind",
+  "faces": "Daniel dn_c_neutral",
+  "set": "HARBOR",
+  "snd": "footsteps on planks",
+  "fl": [
+   "M",
+   "H"
+  ],
+  "t1": 36.859,
+  "d": 1.593
+ },
+ {
+  "i": 34,
+  "ln": 15,
+  "cw": "painting",
+  "t0": 36.859,
+  "fr": "MS, Dad 3/4 front on the ladder at chest height, brush in his fist",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dad neck], a:-30, e:5, r:4.2, push:.08}",
+  "act": "Dad PAINTS (two brush strokes, 0.3 s each); paint can hooked on the ladder",
+  "faces": "Dad c_joy",
+  "set": "HARBOR",
+  "snd": "brush strokes",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 37.747,
+  "d": 0.888
+ },
+ {
+  "i": 35,
+  "ln": 15,
+  "cw": "big",
+  "t0": 37.747,
+  "fr": "WIDE: the new boat under a huge blue tarp (dull mid-blue, not Daniel's), ladder, paint can",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[tarp], a:25, e:12, r:11}",
+  "act": "the tarp corners flap in the wind (Cloth tarp, 2 corners at 1.2 Hz); Dad small on the ladder",
+  "faces": "-",
+  "set": "HARBOR",
+  "snd": "tarp flap (in frame)",
+  "fl": [
+   "M"
+  ],
+  "t1": 38.879,
+  "d": 1.132
+ },
+ {
+  "i": 36,
+  "ln": 16,
+  "cw": "When",
+  "t0": 38.879,
+  "fr": "MS, Dad on the ladder 3/4 front, Daniel small at frame left foot",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dad neck], a:-20, e:5, r:4.6, push:.08}",
+  "act": "Dad TURNS his upper body to Daniel (0.3 s) and freezes mid-stroke",
+  "faces": "Dad c_joy -> c_shock on \"saw\"; Daniel dn_c_neutral",
+  "set": "HARBOR",
+  "snd": "-",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 39.733,
+  "d": 0.854
+ },
+ {
+  "i": 37,
+  "ln": 16,
+  "cw": "he#1",
+  "t0": 39.733,
+  "fr": "FULL, the boat side, Dad + ladder whole in frame",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[dad chest], a:25, e:8, r:6, pan:+8, roll:+6}",
+  "act": "Dad YANKS the tarp down over the fresh paint (arm pull 0.15 s, tarp drop 0.3 s), climbs down two rungs and stands in front of it, arms out",
+  "faces": "Dad c_worried -> c_neutral (fake calm) on \"fast\"",
+  "set": "HARBOR",
+  "snd": "tarp whump",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 41.5,
+  "d": 1.767
+ },
+ {
+  "i": 38,
+  "ln": 17,
+  "cw": "At",
+  "t0": 41.5,
+  "fr": "MS-FULL: the bell post (same framing as shot 2)",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[bell chest], a:20, e:6, r:4.6, pan:-8, roll:-6}",
+  "act": "the old fisherman PULLS the bell rope twice",
+  "faces": "fisherman c_stern",
+  "set": "HARBOR",
+  "snd": "bell clang x2",
+  "fl": [
+   "M"
+  ],
+  "t1": 42.193,
+  "d": 0.693
+ },
+ {
+  "i": 39,
+  "ln": 17,
+  "cw": "whole",
+  "t0": 42.193,
+  "fr": "WIDE high: the dock filling with the whole town, bunting overhead, dark sea behind",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[dock mid], a:15, e:30, r:14}",
+  "act": "the crowd WALKS onto the dock (4.6 u/s, one direction) and fills it",
+  "faces": "crowd c_neutral",
+  "set": "DOCK",
+  "snd": "crowd footsteps, murmur",
+  "fl": [
+   "M"
+  ],
+  "t1": 43.751,
+  "d": 1.558
+ },
+ {
+  "i": 40,
+  "ln": 18,
+  "cw": "The",
+  "t0": 43.751,
+  "fr": "MS knees-up, the mayor on his crate, 3/4 front, eye level to his chest",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mayor neck], a:-15, e:4, r:4.6, push:.08}",
+  "act": "the mayor RAISES the bowl over his head with both arms (0.25 s, hold)",
+  "faces": "mayor c_stern",
+  "set": "DOCK",
+  "snd": "crowd hush",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 44.836,
+  "d": 1.085
+ },
+ {
+  "i": 41,
+  "ln": 18,
+  "cw": "bowl",
+  "t0": 44.836,
+  "fr": "INSERT, high (e 35): the wide silver-plastic bowl heaped with folded white paper names",
+  "cls": "insert",
+  "cam": "{mv:'insert', prop:'bowl', a:0, e:35}",
+  "act": "the bowl turns slightly in his hands (0.1 rad)",
+  "faces": "-",
+  "set": "DOCK",
+  "snd": "paper rustle",
+  "fl": [
+   "M"
+  ],
+  "t1": 46.142,
+  "d": 1.306
+ },
+ {
+  "i": 42,
+  "ln": 19,
+  "cw": "But",
+  "t0": 46.142,
+  "fr": "MS, the mayor 3/4 front, bowl at his chest in the left arm, right hand down",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mayor neck], a:20, e:5, r:4.4, push:.07}",
+  "act": "the mayor scans the crowd (body turn 0.4 s, 25 deg); his right hand stays down",
+  "faces": "mayor c_sus",
+  "set": "DOCK",
+  "snd": "-",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 47.158,
+  "d": 1.016
+ },
+ {
+  "i": 43,
+  "ln": 19,
+  "cw": "hand",
+  "t0": 47.158,
+  "fr": "INSERT (planted framing, reused in 32): the bowl rim and the mayor's hand beside it",
+  "cls": "insert",
+  "cam": "{mv:'insert', prop:'bowl+hand', a:-20, e:20}",
+  "act": "the hand hovers by the rim, then drops away (0.2 s); the papers are untouched",
+  "faces": "-",
+  "set": "DOCK",
+  "snd": "-",
+  "fl": [
+   "M"
+  ],
+  "t1": 47.954,
+  "d": 0.796
+ },
+ {
+  "i": 44,
+  "ln": 20,
+  "cw": "He",
+  "t0": 47.954,
+  "fr": "MS, the mayor 3/4 front",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mayor neck], a:-10, e:4, r:4.2, push:.07}",
+  "act": "the mayor's head SNAPS to the lens-side (1 frame), then his body follows (0.3 s)",
+  "faces": "mayor c_stern",
+  "set": "DOCK",
+  "snd": "-",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 48.508,
+  "d": 0.554
+ },
+ {
+  "i": 45,
+  "ln": 20,
+  "cw": "right",
+  "t0": 48.508,
+  "fr": "MS knees-up, Daniel 3/4 front in the crowd gap",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[dan neck], a:15, e:5, r:4.4}",
+  "act": "Daniel FREEZES (one 0.1 s flinch, then dead still)",
+  "faces": "Daniel dn_c_neutral -> dn_c_shock on \"me\"",
+  "set": "DOCK",
+  "snd": "-",
+  "fl": [
+   "F",
+   "H"
+  ],
+  "t1": 49.283,
+  "d": 0.775
+ },
+ {
+  "i": 46,
+  "ln": 20,
+  "cw": "Daniel",
+  "t0": 49.283,
+  "fr": "MS, the mayor 3/4 front, crowd behind him",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[mayor neck], a:-20, e:5, r:4.6, pan:+8, roll:+6}",
+  "act": "the mayor POINTS (0.15 s, held) and says the name; the crowd behind TURNS to look (crowd look, 1 frame each, +/-0.1 s)",
+  "faces": "mayor c_stern (flaps c_stern/c_angry_open on \"Daniel\"); crowd c_shock",
+  "set": "DOCK",
+  "snd": "crowd gasp",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 50.606,
+  "d": 1.323
+ },
+ {
+  "i": 47,
+  "ln": 21,
+  "cw": "Mia",
+  "t0": 50.606,
+  "fr": "MS, Mia (coral jacket) 3/4 front at the crowd edge",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[mia neck], a:-15, e:6, r:3.6}",
+  "act": "Mia SCREAMS, arms straight down at her sides, rising on her toes (0.1 s)",
+  "faces": "Mia c_scream on \"screamed\"",
+  "set": "DOCK",
+  "snd": "scream (Mia)",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 51.659,
+  "d": 1.053
+ },
+ {
+  "i": 48,
+  "ln": 21,
+  "cw": "She",
+  "t0": 51.659,
+  "fr": "MS three-shot 3/4 high: the guard holding Daniel's arm, Mia at the guard",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[guard arm], a:25, e:12, r:4.6, pan:-8, roll:-6}",
+  "act": "the guard GRABS Daniel's arm (IX grab); Mia lunges and BITES the guard's forearm (head to the arm in 0.12 s)",
+  "faces": "guard c_stern -> c_squeeze_open on \"bit\"; Mia c_furious; Daniel dn_c_terror",
+  "set": "DOCK",
+  "snd": "yelp (guard)",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 52.467,
+  "d": 0.808
+ },
+ {
+  "i": 49,
+  "ln": 21,
+  "cw": "who",
+  "t0": 52.467,
+  "fr": "MS, the guard 3/4 front, Daniel in his grip",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[guard neck], a:-20, e:6, r:4.4, push:.08}",
+  "act": "the guard SHAKES the bitten hand (2 shakes) but keeps the other hand locked on Daniel; Mia is pulled back by a townsman",
+  "faces": "guard c_angry; Daniel dn_c_terror",
+  "set": "DOCK",
+  "snd": "scuffle",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 53.38,
+  "d": 0.913
+ },
+ {
+  "i": 50,
+  "ln": 22,
+  "cw": "I",
+  "t0": 53.38,
+  "fr": "MS knees-up, Daniel 3/4 front, held by the arm",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dan neck], a:15, e:5, r:4.2, push:.08}",
+  "act": "Daniel TURNS his whole body toward Mom (0.4 s linear)",
+  "faces": "Daniel dn_c_terror -> dn_worried on \"Mom\"",
+  "set": "DOCK",
+  "snd": "-",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 54.389,
+  "d": 1.009
+ },
+ {
+  "i": 51,
+  "ln": 23,
+  "cw": "I'm",
+  "t0": 54.389,
+  "fr": "MCU Mom in the crowd, eyes down (key MCU, fov 55); Dad beside her, looking away at the boat",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mom face], a:-10, e:4, r:2.6, fov:55, push:.06}",
+  "act": "Mom says it without lifting her eyes; one held gesture: hands clasped",
+  "faces": "Mom c_sad (flaps c_sad/c_sad_open); Dad c_neutral",
+  "set": "DOCK",
+  "snd": "bed thins",
+  "fl": [
+   "F",
+   "K"
+  ],
+  "t1": 55.802,
+  "d": 1.413
+ },
+ {
+  "i": 52,
+  "ln": 24,
+  "cw": "Two",
+  "t0": 55.802,
+  "fr": "MS 3/4 high (e 15): fish1 + fish2 step in on both sides of Daniel",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[dan chest], a:-30, e:15, r:4.8, pan:+8, roll:+6}",
+  "act": "fish1 GRABS his arms, fish2 GRABS his legs (two IX grabs, 0.15 s apart)",
+  "faces": "fish1 + fish2 c_stern; Daniel dn_c_terror",
+  "set": "DOCK",
+  "snd": "boots on planks",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 56.91,
+  "d": 1.108
+ },
+ {
+  "i": 53,
+  "ln": 24,
+  "cw": "arms",
+  "t0": 56.91,
+  "fr": "FULL, side 3/4: the two men lift Daniel flat between them",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dan chest], a:70, e:10, r:5.4, push:.08}",
+  "act": "they LIFT him to waist height (0.3 s): fish1 at the shoulders, fish2 at the knees, Daniel horizontal and kicking (legs 3 Hz)",
+  "faces": "Daniel dn_scream",
+  "set": "DOCK",
+  "snd": "grunt",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 57.811,
+  "d": 0.901
+ },
+ {
+  "i": 54,
+  "ln": 24,
+  "cw": "swung",
+  "t0": 57.811,
+  "fr": "WIDE from a moored boat, eye level: the dock edge, the black water in front",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[dan], a:-150, e:6, r:7}",
+  "act": "the men SWING him back and forth over the edge (0.5 s period), the crowd behind watching",
+  "faces": "Daniel dn_scream; crowd c_neutral",
+  "set": "DOCK",
+  "snd": "whoosh x2",
+  "fl": [
+   "M",
+   "H"
+  ],
+  "t1": 59.208,
+  "d": 1.397
+ },
+ {
+  "i": 55,
+  "ln": 25,
+  "cw": "One",
+  "t0": 59.208,
+  "fr": "MS, the two fishermen 3/4 front, Daniel between them",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[pair heads], a:-20, e:8, r:4.8, push:.10}",
+  "act": "swing one, swing two (0.37 s each)",
+  "faces": "fish1 c_stern (flaps on the count: c_stern/c_angry_open); fish2 c_stern held (his beard covers the mouth: no flaps)",
+  "set": "DOCK",
+  "snd": "whoosh",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 59.785,
+  "d": 0.577
+ },
+ {
+  "i": 56,
+  "ln": 25,
+  "cw": "three",
+  "t0": 59.785,
+  "fr": "WIDE from the water: the dock edge, the crowd above",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dan], a:180, e:8, r:7, push:.09}",
+  "act": "they LET GO: Daniel flies off the edge (0.27 s linear flight, T arms), crowd still",
+  "faces": "Daniel dn_scream",
+  "set": "DOCK",
+  "snd": "whoosh",
+  "fl": [
+   "M",
+   "H"
+  ],
+  "t1": 60.468,
+  "d": 0.683
+ },
+ {
+  "i": 57,
+  "ln": 26,
+  "cw": "My",
+  "t0": 60.468,
+  "fr": "MS mid-air against the grey sky, the camera falling with him",
+  "cls": "follow",
+  "cam": "{mv:'follow', path:danFall, a:20, e:5, r:4.6}",
+  "act": "Daniel FALLS (MV.fall, arms up); on \"glasses\" the 3D glasses (bt_glasses) fly off his face and tumble out of frame; from here his face set has NO glasses",
+  "faces": "Daniel dn_scream -> c_scream on \"flew\" (glasses gone)",
+  "set": "WATER",
+  "snd": "wind rush",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 62.084,
+  "d": 1.616
+ },
+ {
+  "i": 58,
+  "ln": 26,
+  "cw": "hit",
+  "t0": 62.084,
+  "fr": "WIDE high (e 40), same framing as shot 4",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[splash], a:0, e:40, r:7, push:.07}",
+  "act": "Daniel HITS the black water: a big white splash ring",
+  "faces": "-",
+  "set": "WATER",
+  "snd": "splash (in frame)",
+  "fl": [
+   "M",
+   "H"
+  ],
+  "t1": 63.657,
+  "d": 1.573
+ },
+ {
+  "i": 59,
+  "ln": 27,
+  "cw": "I",
+  "t0": 63.657,
+  "fr": "MS at water level (e 4), Daniel 3/4 front, hair wet",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dan neck], a:-15, e:4, r:4.0, push:.08}",
+  "act": "Daniel BURSTS up (rise 0.3 s), coughs (torso jerks x2), arms sweep the water (treading, 1 Hz)",
+  "faces": "Daniel c_squeeze_open on \"came\", c_squeeze/c_squeeze_open cycling on \"coughing\"",
+  "set": "WATER",
+  "snd": "splash, cough",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 65.101,
+  "d": 1.444
+ },
+ {
+  "i": 60,
+  "ln": 28,
+  "cw": "And",
+  "t0": 65.101,
+  "fr": "WIDE, low from the water: the dock, the bunting, the tarp boat moored at the end",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[boat], a:-30, e:6, r:12}",
+  "act": "a GUST: the bunting snaps sideways, hats lift, the tarp balloons (0.3 s)",
+  "faces": "crowd c_neutral",
+  "set": "BOAT",
+  "snd": "wind gust",
+  "fl": [
+   "M"
+  ],
+  "t1": 66.059,
+  "d": 0.958
+ },
+ {
+  "i": 61,
+  "ln": 28,
+  "cw": "wind",
+  "t0": 66.059,
+  "fr": "MS-FULL: the boat side with the tarp",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[tarp], a:30, e:8, r:6, pan:-8, roll:-6}",
+  "act": "the tarp RIPS off and flies out of frame right (0.5 s, linear, tumbling)",
+  "faces": "-",
+  "set": "BOAT",
+  "snd": "rip + flap",
+  "fl": [
+   "M"
+  ],
+  "t1": 67.028,
+  "d": 0.969
+ },
+ {
+  "i": 62,
+  "ln": 28,
+  "cw": "Dad's",
+  "t0": 67.028,
+  "fr": "MS at water level, Daniel 3/4 front looking up",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dan neck], a:25, e:4, r:4.0, push:.08}",
+  "act": "Daniel stops treading and looks UP at the boat (head 0.3 rad)",
+  "faces": "Daniel c_neutral -> c_shock on \"boat\"",
+  "set": "WATER",
+  "snd": "-",
+  "fl": [
+   "F",
+   "H"
+  ],
+  "t1": 68.149,
+  "d": 1.121
+ },
+ {
+  "i": 63,
+  "ln": 29,
+  "cw": "On",
+  "t0": 68.149,
+  "fr": "WIDE: the bare hull, tarp gone, painted side away from us",
+  "cls": "pull",
+  "cam": "{mv:'pull', L:[hull], a:40, e:8, r:9, push:-.08}",
+  "act": "the torn tarp slides off the stern into the water",
+  "faces": "-",
+  "set": "BOAT",
+  "snd": "water lap",
+  "fl": [
+   "M"
+  ],
+  "t1": 69.096,
+  "d": 0.947
+ },
+ {
+  "i": 64,
+  "ln": 29,
+  "cw": "fresh",
+  "t0": 69.096,
+  "fr": "INSERT: the white paint can on the dock, brush across it, a white drip",
+  "cls": "insert",
+  "cam": "{mv:'insert', prop:'paintcan', a:-20, e:25}",
+  "act": "a white drip runs down the can (0.6 s)",
+  "faces": "-",
+  "set": "BOAT",
+  "snd": "drip",
+  "fl": [
+   "M"
+  ],
+  "t1": 70.042,
+  "d": 0.946
+ },
+ {
+  "i": 65,
+  "ln": 29,
+  "cw": "it",
+  "t0": 70.042,
+  "fr": "MS at water level, Daniel front",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dan neck], a:-5, e:4, r:3.8, push:.08}",
+  "act": "Daniel stares, mouth open, still",
+  "faces": "Daniel c_shock",
+  "set": "WATER",
+  "snd": "music drops out (0.7 s pause follows)",
+  "fl": [
+   "F",
+   "H"
+  ],
+  "t1": 71.176,
+  "d": 1.134
+ },
+ {
+  "i": 66,
+  "ln": 29,
+  "cw": "DANIEL",
+  "t0": 71.176,
+  "fr": "INSERT -> the hull letters DANIEL in big white paint, whole word inside the frame with a 10% margin",
+  "cls": "dolly",
+  "cam": "{mv:'dolly', L:[letters], a:0, e:4, r:9, push:.5, ecu:true}  # TEXT 1",
+  "act": "the letters still wet (one drip runs from the L)",
+  "faces": "-",
+  "set": "BOAT",
+  "snd": "one low boom",
+  "fl": [
+   "T"
+  ],
+  "t1": 72.445,
+  "d": 1.269
+ },
+ {
+  "i": 67,
+  "ln": 30,
+  "cw": "That's",
+  "t0": 72.445,
+  "fr": "MS two-shot 3/4 at the new boat's mooring (dock end, hull behind): the mayor hands Dad a big brass key",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[hands], a:-25, e:6, r:4.6, pan:+8, roll:+6}",
+  "act": "the mayor gives Dad the key; they SHAKE hands (2 pumps, 0.25 s); the crowd behind CLAPS (cheer clip, 0.5 s period)",
+  "faces": "Dad c_joy; mayor c_smug",
+  "set": "BOAT",
+  "snd": "polite applause (crowd in frame)",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 73.924,
+  "d": 1.479
+ },
+ {
+  "i": 68,
+  "ln": 31,
+  "cw": "Give",
+  "t0": 73.924,
+  "fr": "OVERHEAD top-down: Daniel small in the black water beside the dock edge",
+  "cls": "orbit",
+  "cam": "{mv:'orbit', L:[dan], e:82, r:9, pan:10}",
+  "act": "Daniel treads water (arms 1 Hz); far below, the dark shape circles",
+  "faces": "Daniel c_worried",
+  "set": "WATER",
+  "snd": "-",
+  "fl": [
+   "M",
+   "H"
+  ],
+  "t1": 75.02,
+  "d": 1.096
+ },
+ {
+  "i": 69,
+  "ln": 31,
+  "cw": "and",
+  "t0": 75.02,
+  "fr": "MS, Dad 3/4 front holding the key up, Mom beside him",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dad neck], a:15, e:5, r:4.4, push:.08}",
+  "act": "Dad holds the key up to the light (0.2 s, hold)",
+  "faces": "Dad c_joy; Mom c_sad",
+  "set": "BOAT",
+  "snd": "key jingle",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 75.805,
+  "d": 0.785
+ },
+ {
+  "i": 70,
+  "ln": 31,
+  "cw": "brand",
+  "t0": 75.805,
+  "fr": "WIDE 3/4 from the dock: the DANIEL boat, new and shiny, sail furled",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[boat], a:30, e:10, r:11}",
+  "act": "the boat rocks gently (0.08 rad at 0.6 Hz); gulls land on the mast",
+  "faces": "-",
+  "set": "BOAT",
+  "snd": "gulls",
+  "fl": [
+   "M"
+  ],
+  "t1": 76.861,
+  "d": 1.056
+ },
+ {
+  "i": 71,
+  "ln": 32,
+  "cw": "The",
+  "t0": 76.861,
+  "fr": "INSERT, the planted framing of shot 43: the bowl on the crate, the mayor's hand beside it",
+  "cls": "insert",
+  "cam": "{mv:'insert', prop:'bowl+hand', a:-20, e:20}",
+  "act": "the mayor SETS the full bowl down on the crate (0.2 s); his hand lifts away",
+  "faces": "-",
+  "set": "DOCK",
+  "snd": "clunk",
+  "fl": [
+   "M"
+  ],
+  "t1": 78.178,
+  "d": 1.317
+ },
+ {
+  "i": 72,
+  "ln": 33,
+  "cw": "My",
+  "t0": 78.178,
+  "fr": "MS two-shot, symmetric: Dad and Mom side by side in front of the DANIEL hull, facing the lens",
+  "cls": "dolly",
+  "cam": "{mv:'dolly', L:[pair necks], a:0, e:5, r:6, push:.45}",
+  "act": "both stand still; Dad holds the key; Mom does not look up",
+  "faces": "Dad c_neutral; Mom c_sad",
+  "set": "BOAT",
+  "snd": "-",
+  "fl": [
+   "F"
+  ],
+  "t1": 79.334,
+  "d": 1.156
+ },
+ {
+  "i": 73,
+  "ln": 33,
+  "cw": "They",
+  "t0": 79.334,
+  "fr": "MS, Dad 3/4 front at the new hull",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dad neck], a:-30, e:5, r:4.4, push:.07}",
+  "act": "Dad PATS the new hull with his free hand (2 pats, hand ON the hull), not looking at the water",
+  "faces": "Dad c_joy",
+  "set": "BOAT",
+  "snd": "pat on wood (0.6 s pause follows)",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 81.181,
+  "d": 1.847
+ },
+ {
+  "i": 74,
+  "ln": 34,
+  "cw": "That's",
+  "t0": 81.181,
+  "fr": "MS, Mom 3/4 front beside the hull (the line-13 move mirrored)",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mom neck], a:20, e:6, r:4.2, push:.07}",
+  "act": "Mom TURNS her whole body away from the water (0.4 s, as in shot 30) and cries",
+  "faces": "Mom c_sad -> c_tears on \"look\"",
+  "set": "BOAT",
+  "snd": "-",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 82.699,
+  "d": 1.518
+ },
+ {
+  "i": 75,
+  "ln": 35,
+  "cw": "That's",
+  "t0": 82.699,
+  "fr": "MS, the mayor 3/4 front beside the crate",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mayor neck], a:-15, e:5, r:4.4, push:.08}",
+  "act": "the mayor glances at the bowl (head 0.3 rad) and smirks",
+  "faces": "mayor c_smug",
+  "set": "DOCK",
+  "snd": "-",
+  "fl": [
+   "F"
+  ],
+  "t1": 83.449,
+  "d": 0.75
+ },
+ {
+  "i": 76,
+  "ln": 35,
+  "cw": "didn't",
+  "t0": 83.449,
+  "fr": "INSERT high: the bowl on the crate",
+  "cls": "insert",
+  "cam": "{mv:'insert', prop:'bowl', a:20, e:35}",
+  "act": "his hand PUSHES the bowl over the crate edge: it tips and the paper names spill and flutter onto the planks (FXS.chips paper)",
+  "faces": "-",
+  "set": "DOCK",
+  "snd": "bowl clatter, paper",
+  "fl": [
+   "M"
+  ],
+  "t1": 84.57,
+  "d": 1.121
+ },
+ {
+  "i": 77,
+  "ln": 36,
+  "cw": "Then",
+  "t0": 84.57,
+  "fr": "MS at water level, Daniel 3/4 front (suspense look begins)",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dan neck], a:20, e:4, r:4.0, push:.09}",
+  "act": "Daniel stops dead, looks DOWN (head 0.3 rad down)",
+  "faces": "Daniel c_worried -> c_terror on \"moved\"",
+  "set": "WATER",
+  "snd": "deep rumble (the shape)",
+  "fl": [
+   "F",
+   "H"
+  ],
+  "t1": 85.551,
+  "d": 0.981
+ },
+ {
+  "i": 78,
+  "ln": 36,
+  "cw": "moved",
+  "t0": 85.551,
+  "fr": "UNDERWATER, low (threat): Daniel's legs kicking at the top of frame, a huge dark shape below",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[shape], a:10, e:-25, r:8, low:true, fg:'threat'}",
+  "act": "Daniel's legs KICK (2 Hz); the shape glides under him, its two white eyes open (1 frame)",
+  "faces": "-",
+  "set": "WATER",
+  "snd": "muffled rumble",
+  "fl": [
+   "M",
+   "L",
+   "H"
+  ],
+  "t1": 86.853,
+  "d": 1.302
+ },
+ {
+  "i": 79,
+  "ln": 37,
+  "cw": "It",
+  "t0": 86.853,
+  "fr": "OVERHEAD high: the dock, the boat and Daniel; a shadow WIDER than the dock slides beneath",
+  "cls": "bigpull",
+  "cam": "{mv:'crane', L:[dan], a:0, r:6}",
+  "act": "the shadow slides under the whole dock (2 u/s); Daniel a small blue dot",
+  "faces": "-",
+  "set": "WATER",
+  "snd": "rumble grows",
+  "fl": [
+   "M",
+   "H"
+  ],
+  "t1": 87.592,
+  "d": 0.739
+ },
+ {
+  "i": 80,
+  "ln": 37,
+  "cw": "whole",
+  "t0": 87.592,
+  "fr": "WIDE from the water: the dock crowd",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[crowd], a:170, e:6, r:9, push:.08}",
+  "act": "the crowd STEPS BACK from the edge as one (crowd freeze -> part, 0.3 s)",
+  "faces": "crowd c_shock",
+  "set": "DOCK",
+  "snd": "crowd gasp",
+  "fl": [
+   "M"
+  ],
+  "t1": 88.503,
+  "d": 0.911
+ },
+ {
+  "i": 81,
+  "ln": 38,
+  "cw": "And",
+  "t0": 88.503,
+  "fr": "MS at water level, Daniel front, bubbles rising round him",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[dan neck], a:-10, e:4, r:3.8, shake:.4}",
+  "act": "bubbles RISE round Daniel (FXS.motes, white); he paddles backward (arms 2 Hz)",
+  "faces": "Daniel c_terror",
+  "set": "WATER",
+  "snd": "bubbling",
+  "fl": [
+   "M",
+   "F",
+   "H",
+   "S"
+  ],
+  "t1": 89.862,
+  "d": 1.359
+ },
+ {
+  "i": 82,
+  "ln": 39,
+  "cw": "Then",
+  "t0": 89.862,
+  "fr": "WIDE from the water: the boat rail above, the sky",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[rail], a:-40, e:10, r:8, push:.10}",
+  "act": "a coiled rope FLIES out over the rail and arcs down (0.5 s)",
+  "faces": "-",
+  "set": "BOAT",
+  "snd": "rope whip",
+  "fl": [
+   "M"
+  ],
+  "t1": 90.37,
+  "d": 0.508
+ },
+ {
+  "i": 83,
+  "ln": 39,
+  "cw": "splashed",
+  "t0": 90.37,
+  "fr": "MS at water level, Daniel 3/4 front, the rope landing beside him",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dan neck], a:25, e:4, r:4.0, push:.09}",
+  "act": "the rope SMACKS the water at his right (splash); he turns his whole body to it (0.3 s)",
+  "faces": "Daniel c_terror -> c_shock on \"next\"",
+  "set": "WATER",
+  "snd": "rope slap",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 91.965,
+  "d": 1.595
+ },
+ {
+  "i": 84,
+  "ln": 40,
+  "cw": "While",
+  "t0": 91.965,
+  "fr": "WIDE low from the water: the crowd on the dock staring down",
+  "cls": "pull",
+  "cam": "{mv:'pull', L:[crowd faces], a:160, e:4, r:9, push:-.08}",
+  "act": "the whole crowd stands frozen, leaning to look down at the water (crowd look)",
+  "faces": "crowd c_shock",
+  "set": "DOCK",
+  "snd": "-",
+  "fl": [
+   "M"
+  ],
+  "t1": 93.234,
+  "d": 1.269
+ },
+ {
+  "i": 85,
+  "ln": 40,
+  "cw": "Mia",
+  "t0": 93.234,
+  "fr": "FULL, the DANIEL boat's rail from the dock side",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mia chest], a:-35, e:8, r:5.2, push:.08}",
+  "act": "Mia CLIMBS over the rail onto the deck (knee up, swing over, 0.5 s)",
+  "faces": "Mia c_brave",
+  "set": "BOAT",
+  "snd": "boots on wood",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 94.031,
+  "d": 0.797
+ },
+ {
+  "i": 86,
+  "ln": 40,
+  "cw": "onto",
+  "t0": 94.031,
+  "fr": "FULL, running along the deck",
+  "cls": "follow",
+  "cam": "{mv:'follow', path:miaDeck, a:-30, e:8, r:5.6}",
+  "act": "Mia RUNS along the deck (9 x 0.7 u/s, run cycle 0.44 s) to the rope coil",
+  "faces": "Mia c_brave",
+  "set": "BOAT",
+  "snd": "running steps",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 95.346,
+  "d": 1.315
+ },
+ {
+  "i": 87,
+  "ln": 41,
+  "cw": "She",
+  "t0": 95.346,
+  "fr": "MS, Mia at the rail 3/4 front",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mia neck], a:20, e:6, r:4.0, push:.10}",
+  "act": "Mia THROWS the rope overarm (wind-free snap 0.12 s, hold the follow-through)",
+  "faces": "Mia c_brave",
+  "set": "BOAT",
+  "snd": "rope whip",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 96.027,
+  "d": 0.681
+ },
+ {
+  "i": 88,
+  "ln": 41,
+  "cw": "rope",
+  "t0": 96.027,
+  "fr": "MS at water level, Daniel 3/4 front",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dan neck], a:-20, e:4, r:4.0, push:.10}",
+  "act": "Daniel GRABS the rope with both hands (reach 0.15 s, the rope welded in both fists)",
+  "faces": "Daniel c_brave",
+  "set": "WATER",
+  "snd": "grab",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 96.661,
+  "d": 0.634
+ },
+ {
+  "i": 89,
+  "ln": 42,
+  "cw": "Climb",
+  "t0": 96.661,
+  "fr": "MS, Mia over the rail, camera on the hull at her chest height",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[mia neck], a:-10, e:3, r:4.0}",
+  "act": "Mia shouts down, one held gesture: both hands hauling the rope",
+  "faces": "Mia c_furious (flaps c_furious/c_angry_open on the quote)",
+  "set": "BOAT",
+  "snd": "shout (Mia)",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 98.576,
+  "d": 1.915
+ },
+ {
+  "i": 90,
+  "ln": 43,
+  "cw": "I",
+  "t0": 98.576,
+  "fr": "MS side 3/4, Daniel on the hull",
+  "cls": "follow",
+  "cam": "{mv:'follow', path:danClimb, a:60, e:6, r:4.6}",
+  "act": "Daniel CLIMBS hand over hand (arm cycle 0.3 s, feet on the hull)",
+  "faces": "Daniel c_brave",
+  "set": "BOAT",
+  "snd": "rope creak",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 99.222,
+  "d": 0.646
+ },
+ {
+  "i": 91,
+  "ln": 43,
+  "cw": "fast",
+  "t0": 99.222,
+  "fr": "WIDE side: the hull, Daniel halfway up, Mia hauling, the water below darkening",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[dan], a:80, e:5, r:9}",
+  "act": "Daniel climbs; Mia leans back hauling; the black water bulges under him",
+  "faces": "Daniel c_terror; Mia c_brave",
+  "set": "BOAT",
+  "snd": "water churn",
+  "fl": [
+   "M",
+   "H"
+  ],
+  "t1": 100.396,
+  "d": 1.174
+ },
+ {
+  "i": 92,
+  "ln": 44,
+  "cw": "A",
+  "t0": 100.396,
+  "fr": "WIDE low over the surface below the hull (threat)",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[water below], a:20, e:-8, r:6, push:.10, low:true}",
+  "act": "the water BULGES and turns black, foam strips spread",
+  "faces": "-",
+  "set": "WATER",
+  "snd": "deep swell",
+  "fl": [
+   "M",
+   "L"
+  ],
+  "t1": 101.18,
+  "d": 0.784
+ },
+ {
+  "i": 93,
+  "ln": 44,
+  "cw": "came",
+  "t0": 101.18,
+  "fr": "SCALE, low: giant jaws rising out of the water, Daniel small on the hull at the top of frame",
+  "cls": "scale",
+  "cam": "{mv:'scale', kid:'dan', top:[jaws top], r:9, az:20, push:-.35, low:true}",
+  "act": "the jaws RISE out of the water (slow linear lift 1.0 s): dark smooth shape, cream teeth, no gore",
+  "faces": "Daniel c_terror (small)",
+  "set": "WATER",
+  "snd": "roar swell (no stinger)",
+  "fl": [
+   "M",
+   "L",
+   "H"
+  ],
+  "t1": 102.468,
+  "d": 1.288
+ },
+ {
+  "i": 94,
+  "ln": 45,
+  "cw": "It",
+  "t0": 102.468,
+  "fr": "MS: Daniel's dangling feet at the top, the jaws closing below",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[feet], a:30, e:2, r:5, push:.10, shake:.6, fg:'threat'}",
+  "act": "the jaws SNAP shut (0.35 s) on empty water just under his feet; Daniel yanks his knees up (0.1 s)",
+  "faces": "-",
+  "set": "WATER",
+  "snd": "SNAP (jaws in frame)",
+  "fl": [
+   "M",
+   "S",
+   "H"
+  ],
+  "t1": 103.23,
+  "d": 0.762
+ },
+ {
+  "i": 95,
+  "ln": 45,
+  "cw": "right",
+  "t0": 103.23,
+  "fr": "FULL, high 3/4 over the deck",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[deck], a:-30, e:20, r:5.4, pan:-8, roll:-6}",
+  "act": "Daniel TUMBLES over the rail onto the deck (MV.fall land back); Mia pulls him by the hoodie",
+  "faces": "Daniel c_terror -> c_shock on \"been\"; Mia c_brave",
+  "set": "BOAT",
+  "snd": "thud on deck",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 104.895,
+  "d": 1.665
+ },
+ {
+  "i": 96,
+  "ln": 46,
+  "cw": "Mia",
+  "t0": 104.895,
+  "fr": "FULL, Mia running to the tackle box at the mast",
+  "cls": "follow",
+  "cam": "{mv:'follow', path:miaBox, a:30, e:8, r:5.2}",
+  "act": "Mia RUNS 3 steps (run cycle) and snatches Dad's fishing knife from the tackle box",
+  "faces": "Mia c_brave",
+  "set": "BOAT",
+  "snd": "box lid bang",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 106.141,
+  "d": 1.246
+ },
+ {
+  "i": 97,
+  "ln": 46,
+  "cw": "knife",
+  "t0": 106.141,
+  "fr": "INSERT: the knife (bt_fishing_knife) in Mia's fist, held up",
+  "cls": "insert",
+  "cam": "{mv:'insert', prop:'knife', a:-15, e:6}",
+  "act": "the fist raises the knife into frame (0.15 s, hold)",
+  "faces": "-",
+  "set": "BOAT",
+  "snd": "metal tick",
+  "fl": [
+   "M"
+  ],
+  "t1": 106.649,
+  "d": 0.508
+ },
+ {
+  "i": 98,
+  "ln": 46,
+  "cw": "cut",
+  "t0": 106.649,
+  "fr": "MS high 3/4: Mia at the bow cleat, the dock rope taut to the dock",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mia chest], a:35, e:18, r:4.4, push:.08}",
+  "act": "Mia SAWS the rope (arm 4 Hz)",
+  "faces": "Mia c_furious",
+  "set": "BOAT",
+  "snd": "rope sawing",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 107.722,
+  "d": 1.073
+ },
+ {
+  "i": 99,
+  "ln": 46,
+  "cw": "boat",
+  "t0": 107.722,
+  "fr": "WIDE: the bow, the snapping rope, the dock",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[bow], a:-40, e:10, r:9}",
+  "act": "the rope SNAPS (end whips 0.2 s); a gap of black water opens between boat and dock",
+  "faces": "-",
+  "set": "BOAT",
+  "snd": "snap",
+  "fl": [
+   "M"
+  ],
+  "t1": 108.827,
+  "d": 1.105
+ },
+ {
+  "i": 100,
+  "ln": 47,
+  "cw": "The",
+  "t0": 108.827,
+  "fr": "MS low 3/4 on the deck, the sail above",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[dan chest], a:25, e:6, r:4.8, pan:+8, roll:+6}",
+  "act": "the sail DROPS and FILLS (Cloth sail scales out in 0.3 s); Daniel hauls the sheet line",
+  "faces": "Daniel c_brave; Mia c_brave",
+  "set": "BOAT",
+  "snd": "sail whump",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 110.119,
+  "d": 1.292
+ },
+ {
+  "i": 101,
+  "ln": 47,
+  "cw": "and",
+  "t0": 110.119,
+  "fr": "WIDE: the boat pulling away from the dock, the crowd behind",
+  "cls": "follow",
+  "cam": "{mv:'truck', path:boatAway, a:-90, r:12}",
+  "act": "the boat moves off (3 u/s); the crowd on the dock surges to the edge (crowd walk)",
+  "faces": "crowd c_shock",
+  "set": "SEA",
+  "snd": "water rush",
+  "fl": [
+   "M",
+   "H"
+  ],
+  "t1": 111.301,
+  "d": 1.182
+ },
+ {
+  "i": 102,
+  "ln": 48,
+  "cw": "Stop",
+  "t0": 111.301,
+  "fr": "MS, the mayor 3/4 front on the dock",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[mayor neck], a:-15, e:5, r:4.2}",
+  "act": "the mayor POINTS and YELLS (pointShout 0.15 s, held); the guard runs past behind him",
+  "faces": "mayor c_furious (flaps c_furious/c_angry_open)",
+  "set": "DOCK",
+  "snd": "yell",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 113.035,
+  "d": 1.734
+ },
+ {
+  "i": 103,
+  "ln": 49,
+  "cw": "Dad",
+  "t0": 113.035,
+  "fr": "FULL, Dad running down the dock toward the lens",
+  "cls": "follow",
+  "cam": "{mv:'follow', path:dadRun, a:180, e:8, r:6.5, lead:true}",
+  "act": "Dad RUNS (9 u/s, run cycle 0.44 s, arms pumping) down the dock",
+  "faces": "Dad c_furious",
+  "set": "DOCK",
+  "snd": "boots pounding",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 114.42,
+  "d": 1.385
+ },
+ {
+  "i": 104,
+  "ln": 49,
+  "cw": "yelling",
+  "t0": 114.42,
+  "fr": "MS, Dad at the dock end, 3/4 front",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[dad neck], a:15, e:5, r:4.2, push:.10}",
+  "act": "Dad stops at the edge (legs together), arms out, yelling (mouth flaps, no words)",
+  "faces": "Dad c_furious (flaps)",
+  "set": "DOCK",
+  "snd": "yell (Dad)",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 115.024,
+  "d": 0.604
+ },
+ {
+  "i": 105,
+  "ln": 50,
+  "cw": "But",
+  "t0": 115.024,
+  "fr": "MS two-shot at the stern, Daniel and Mia 3/4 front looking back",
+  "cls": "pull",
+  "cam": "{mv:'pull', L:[pair necks], a:-15, e:6, r:4.6, push:-.08}",
+  "act": "Daniel and Mia stand at the stern rail looking back (still)",
+  "faces": "Daniel c_neutral -> c_sad on \"name\"; Mia c_worried",
+  "set": "SEA",
+  "snd": "-",
+  "fl": [
+   "F",
+   "H"
+  ],
+  "t1": 116.567,
+  "d": 1.543
+ },
+ {
+  "i": 106,
+  "ln": 51,
+  "cw": "He",
+  "t0": 116.567,
+  "fr": "MS, Dad 3/4 front, arms out past them",
+  "cls": "npush",
+  "cam": "{mv:'npush', L:[dad neck], a:20, e:5, r:4.2}",
+  "act": "Dad REACHES both arms toward the hull (0.2 s, hold), yelling",
+  "faces": "Dad c_furious (flaps)",
+  "set": "DOCK",
+  "snd": "yell (Dad)",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 117.444,
+  "d": 0.877
+ },
+ {
+  "i": 107,
+  "ln": 51,
+  "cw": "boat",
+  "t0": 117.444,
+  "fr": "INSERT: the DANIEL letters on the departing hull, whole word in frame, Dad small on the dock behind",
+  "cls": "insert",
+  "cam": "{mv:'insert', prop:'letters', a:-25, e:6}  # TEXT 2 (same word)",
+  "act": "the hull slides past (2 u/s)",
+  "faces": "-",
+  "set": "SEA",
+  "snd": "water rush",
+  "fl": [
+   "M",
+   "T"
+  ],
+  "t1": 118.075,
+  "d": 0.631
+ },
+ {
+  "i": 108,
+  "ln": 52,
+  "cw": "Mom",
+  "t0": 118.075,
+  "fr": "MS, Mom standing at the dock end, crowd around her",
+  "cls": "pull",
+  "cam": "{mv:'pull', L:[mom neck], a:-10, e:5, r:4.4, push:-.10}",
+  "act": "Mom stands still and cries (the only motion: crowd heads turning to follow the boat)",
+  "faces": "Mom c_cry",
+  "set": "DOCK",
+  "snd": "bed swells",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 119.807,
+  "d": 1.732
+ },
+ {
+  "i": 109,
+  "ln": 53,
+  "cw": "We",
+  "t0": 119.807,
+  "fr": "WIDE, sunset (dusk look): the boat sailing past the black rocks with the old boat's two halves still on them",
+  "cls": "follow",
+  "cam": "{mv:'truck', path:boatSea, a:-90, r:14}",
+  "act": "the DANIEL boat sails past the rocks (3 u/s), sail full",
+  "faces": "-",
+  "set": "SEA",
+  "snd": "waves, wind",
+  "fl": [
+   "M",
+   "H"
+  ],
+  "t1": 121.411,
+  "d": 1.604
+ },
+ {
+  "i": 110,
+  "ln": 53,
+  "cw": "and",
+  "t0": 121.411,
+  "fr": "WIDE, behind the boat: the town on its cliff shrinking",
+  "cls": "bigpull",
+  "cam": "{mv:'pull', L:[boat], a:160, e:12, r:10, push:-.45}",
+  "act": "the little boat sails on; the town gets small",
+  "faces": "-",
+  "set": "SEA",
+  "snd": "bed thins",
+  "fl": [
+   "M",
+   "H"
+  ],
+  "t1": 122.911,
+  "d": 1.5
+ },
+ {
+  "i": 111,
+  "ln": 54,
+  "cw": "I",
+  "t0": 122.911,
+  "fr": "MS high 3/4, Daniel and Mia sitting on the deck against the mast",
+  "cls": "arc",
+  "cam": "{mv:'arc', L:[pair necks], a:30, e:15, r:4.4, pan:-8, roll:-6}",
+  "act": "Mia LEANS her head on Daniel's shoulder (0.25 s, head ON the shoulder box)",
+  "faces": "Daniel c_neutral; Mia c_neutral",
+  "set": "SEA",
+  "snd": "-",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 124.494,
+  "d": 1.583
+ },
+ {
+  "i": 112,
+  "ln": 55,
+  "cw": "But",
+  "t0": 124.494,
+  "fr": "MS two-shot 3/4 front",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[pair necks], a:-20, e:8, r:4.2, push:.08}",
+  "act": "Mia sits up and grins, holding up the cut rope end; Daniel LAUGHS (shoulders 2 bounces)",
+  "faces": "Mia c_grin on \"saved\"; Daniel c_happy on \"first\"",
+  "set": "SEA",
+  "snd": "laugh",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 126.011,
+  "d": 1.517
+ },
+ {
+  "i": 113,
+  "ln": 56,
+  "cw": "Now",
+  "t0": 126.011,
+  "fr": "WIDE high, slow: two kids alone on the open sea, Daniel at the tiller",
+  "cls": "bigpull",
+  "cam": "{mv:'crane', L:[boat], a:20, r:6}",
+  "act": "Daniel steers (tiller 0.1 rad sway), Mia at the bow",
+  "faces": "-",
+  "set": "SEA",
+  "snd": "open-sea wind",
+  "fl": [
+   "M",
+   "H"
+  ],
+  "t1": 127.445,
+  "d": 1.434
+ },
+ {
+  "i": 114,
+  "ln": 57,
+  "cw": "And",
+  "t0": 127.445,
+  "fr": "MCU Mia, eight, looking up at Daniel (key MCU, fov 55)",
+  "cls": "creep",
+  "cam": "{mv:'push', L:[mia face], a:-15, e:6, r:2.4, fov:55, push:.06}",
+  "act": "Mia looks up (head 0.2 rad up), still",
+  "faces": "Mia c_neutral -> happy on \"eight\"",
+  "set": "SEA",
+  "snd": "-",
+  "fl": [
+   "F",
+   "K"
+  ],
+  "t1": 128.959,
+  "d": 1.514
+ },
+ {
+  "i": 115,
+  "ln": 58,
+  "cw": "In",
+  "t0": 128.959,
+  "fr": "MS, Dad alone at the empty slip where he built the boat, dusk, 3/4 front",
+  "cls": "pull",
+  "cam": "{mv:'pull', L:[dad neck], a:20, e:5, r:4.4, push:-.10}",
+  "act": "Dad stares at the empty water, the cut rope at his feet; he lets the key drop (0.3 s fall)",
+  "faces": "Dad c_stern",
+  "set": "HARBOR",
+  "snd": "key clink",
+  "fl": [
+   "M",
+   "F"
+  ],
+  "t1": 129.974,
+  "d": 1.015
+ },
+ {
+  "i": 116,
+  "ln": 58,
+  "cw": "Dad",
+  "t0": 129.974,
+  "fr": "INSERT, night: Mia's empty bed at home, her pillow, moonlight",
+  "cls": "insert",
+  "cam": "{mv:'insert', prop:'bed', a:15, e:30}",
+  "act": "the curtain moves in the draft (one sway)",
+  "faces": "-",
+  "set": "HOME-bed",
+  "snd": "wind",
+  "fl": [
+   "M"
+  ],
+  "t1": 131.519,
+  "d": 1.545
+ },
+ {
+  "i": 117,
+  "ln": 59,
+  "cw": "So",
+  "t0": 131.519,
+  "fr": "WIDE behind the boat, low sun: the DANIEL boat heading into the horizon",
+  "cls": "follow",
+  "cam": "{mv:'follow', path:boatSea, a:200, e:10, r:9, lead:true}  # ends on the 4-frame whip into shot 1 (loop seam)",
+  "act": "Daniel and Mia at the stern look back at the lens and grin, then turn forward (0.4 s)",
+  "faces": "Daniel c_grin; Mia c_grin",
+  "set": "SEA",
+  "snd": "whoosh on the whip",
+  "fl": [
+   "M",
+   "F",
+   "H"
+  ],
+  "t1": 133.56,
+  "d": 2.041
+ }
+]

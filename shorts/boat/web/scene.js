@@ -940,6 +940,12 @@ function lookPass() {
     if (!moving && !ch._lie && Math.abs(yaw) > mx + 0.02) { ch.g.rotation.y += (yaw - hy) * w; ch.g.updateMatrixWorld(true); } // turn the body
     ch.P.Head.quaternion.slerp(_q.setFromEuler(_e.set(pit, hy, 0)), w);
   }
+  // B3 hard limit: whatever a shot authored, the head never turns more than LOOK_YAW + 0.05 from the torso (a body turn is the
+  // shot's job); skipped near a 90 degree pitch, where yaw is undefined
+  for (const ch of allChars) {
+    if (!ch.g.userData.active) continue; const hq = ch.P.Head.quaternion; _eh.setFromQuaternion(hq, 'YXZ');
+    const lim = LOOK_YAW + 0.05; if (Math.abs(_eh.y) > lim && Math.abs(_eh.x) < 1.2) { _eh.y = clamp(_eh.y, -lim, lim); hq.setFromEuler(_eh); }
+  }
   weldPass();
   if (Q.get('lab') && !window.ANIMLAB) window.ANIMLAB = { CH, allChars, CLIPS, MV, camera, THREE, CUR, CROWDS, welds: LAST_WELDS, // src/lint_anim.js
     poseAt: t => { stage(t); lifePass(); lookPass(); return curT; } };
@@ -955,6 +961,7 @@ function gripPos(id, side = 'R', out = v3(0, 0, 0), off = null) {
   const ch = CH[id], J = ch.P['Arm' + side]; ch.g.updateMatrixWorld(true);
   const c = ARM_C[side]; return J.localToWorld(out.set(c[0] + (off ? off[0] : 0), c[1] - 1 + (off ? off[1] : 0), c[2] + (off ? off[2] : 0)));
 }
+const _eh = new THREE.Euler(0, 0, 0, 'YXZ'); // lookPass's head limit
 const LAST_WELDS = []; // the last frame's welds with their errors (lab / lint): { id, side, name, pre (u: where the story had put it), post }
 function weldPass() {
   const L = MV.weldList(); LAST_WELDS.length = 0; if (!L.length) return;

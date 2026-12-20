@@ -1,0 +1,35 @@
+{
+ "asset": "gt_nurse_cap",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "a0f438c884e96714f8a18bfde04201b4c28339cc",
+ "fails": [
+  "low-poly-round",
+  "gate-metal",
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 564,
+  "parts": 3,
+  "materials": 2,
+  "size": [
+   0.42,
+   0.16,
+   0.25
+  ],
+  "size_in_avatars": [
+   0.18,
+   0.07,
+   0.11
+  ],
+  "min": [
+   -0.21,
+   0.513,
+   -0.08
+  ],
+  "coplanar_pairs_checked": 8,
+  "pieces": 3,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

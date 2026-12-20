@@ -1,0 +1,73 @@
+{
+ "asset": "gt_wall_gate",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "144683db832a40669238994e3ec4418adf9508aa",
+ "fails": [],
+ "stats": {
+  "tris": 45778,
+  "parts": 27,
+  "materials": 19,
+  "size": [
+   60,
+   34.194,
+   30
+  ],
+  "size_in_avatars": [
+   26.37,
+   15.03,
+   13.18
+  ],
+  "min": [
+   -30,
+   -0.3,
+   -13
+  ],
+  "coplanar_pairs_checked": 1844,
+  "pieces": 581,
+  "px_per_stud": {
+   "WallConcrete": 64,
+   "WallRichStone": 64,
+   "Walkway": 64,
+   "Hazard": 52.1,
+   "Asphalt": 64
+  },
+  "textures": {
+   "WallConcrete": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.001,
+    "detail": 0.008,
+    "sat": 0.042
+   },
+   "WallRichStone": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.017,
+    "detail": 0.028,
+    "sat": 0.173
+   },
+   "Walkway": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.024,
+    "detail": 0.03,
+    "sat": 0.134
+   },
+   "Hazard": {
+    "w": 512,
+    "h": 512,
+    "blotch": 0.002,
+    "detail": 0.244,
+    "sat": 0.591
+   },
+   "Asphalt": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.001,
+    "detail": 0.004,
+    "sat": 0.062
+   }
+  }
+ }
+}

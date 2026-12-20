@@ -156,7 +156,7 @@ export function defaultMove(i, seed = 0) {
 export const MV_DEFAULT = { // per-class defaults (CAMERA_DIAG §4): push = subject growth over the shot
   push: { push: 0.08 }, npush: { push: 0.13 }, pull: { push: -0.10 }, dolly: { push: 0.6 },
   arc: { push: 0.08, pan: 8, roll: 6 }, fly: { push: 3.0, ez: 'fly' }, reveal: { push: 0.7, ez: 'snap' },
-  crane: { push: -0.9, ez: 'out', de: 50 }, orbit: { push: 0.12, pan: 10, e: 84 },
+  crane: { push: -0.73, ez: 'out', de: 50 }, orbit: { push: 0.12, pan: 10, e: 84 },
   follow: { push: 0.04 }, truck: { push: 0.04 }, panf: { push: 0.04 }, ots: { push: 0.07 }, scale: { push: -0.4 },
   insert: { push: 0.05, fov: 55, margin: 0.1 }, whip: { pan: 35, ez: 'in' }, static: { push: 0 },
 };
@@ -306,6 +306,12 @@ export function shotCam(spec, lt, dur, ctx = {}) {
     const [sx, sy] = shake(ctx.t ?? lt, s.shake, s.seed || 0), dist = len(sub(target, pos)), vh = 2 * Math.tan(fov * D2R / 2) * dist;
     const right = norm(cross(fwd, up)), upv = cross(right, fwd);
     target = add(target, add(mul(right, sx * vh), mul(upv, sy * vh)));
+  }
+  // the camera never goes under the ground (integration fix): a pull along an upward view line (scale) or a low crane start
+  // descends; lift camera, target and look together, so the framing is kept and only the height changes
+  if (ctx.ground) {
+    const g = ctx.ground(pos[0], pos[2]), floor = (Number.isFinite(g) ? g : 0) + (s.floor ?? 0.15);
+    if (pos[1] < floor) { const dy = floor - pos[1]; pos = [pos[0], floor, pos[2]]; target = [target[0], target[1] + dy, target[2]]; look[1] += dy; }
   }
   return { pos, target, up, fov, roll, look, mv };
 }

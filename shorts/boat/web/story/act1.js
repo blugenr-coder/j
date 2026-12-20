@@ -1,601 +1,497 @@
-// Video #4 "The Golden Ticket" - Act 1 (lines 0-19): the wall, the rule, ticket day, the heart check, the pale girl, the night before.
-// Contract (docs/gt_scaffold.md): FIRST / LAST, install(E, C) fills E.SUB[i], E.SHOTS[i], E.SPK[i] for i in FIRST..LAST only;
-// events(E, C) returns sound cues (absolute s) whose source is on screen. Shot list: docs/gt_shotlist.md (shots 1-41).
-// Every sub-shot moves (camera v2), most have a body verb (walk / run / jump / hug / kneel / point / grab / spin / cheer).
-import { GT_CAST, gtDress } from '../lib/gt_cast.js';
-export const FIRST = 0, LAST = 19;
+// Video #5 "Dad's New Boat" - Act 1 (lines 0-15): the rule, "it was me", the hook, the broken boat, Mia's fear and the promise,
+// the pancakes Mom made without looking at him, Dad painting something under the tarp and pulling it down.
+// Contract (docs/bt_scaffold.md): FIRST / LAST, install(E, C) fills E.SUB[i], E.SHOTS[i], E.SPK[i] for i in FIRST..LAST only;
+// events(E, C) returns sound cues (absolute s) whose source is on screen. Shot list: docs/bt_shotlist.md (shots 1-37).
+// Style (REFERENCE_V2 §11-§14, FIX_PLAN): lens 70, one idea per shot, linear moves already moving on frame 1, faces 3/4-front
+// on every beat, Roblox speeds (walk 4.6 u/s x size), pose-to-pose snaps of 0.07-0.3 s then a dead hold, props welded.
+// Deviations from the shot list (assets): no bell post exists, so shot 2 is the two fishermen walking to the dock end; the
+// pancake flip has no pan, so Mom turns from the stove with the stack; Dad paints under the tarp's Lift flap standing on the
+// shed floor (the flap is at hull-top height, no ladder needed).
+export const FIRST = 0, LAST = 15;
 
 export function install(E, C) {
-  const { THREE, PI, v3, clamp, lerp, ease, seg, spr, SUB, SHOTS, SPK, CH, CUR, S, M_, walkPath, wd, MV, IX, FXS, crowd, handPos, armTo, gy, world, std, addBox, STAGE_RESET } = E;
-  const own = i => { if (i < FIRST || i > LAST) throw new Error(`act line ${i} outside ${FIRST}-${LAST}`); return i; };
-  const subStart = () => CUR.lt - CUR.st;                                      // shot-local time of the current sub-shot's cut
-  const hd = (a, b) => Math.atan2(b.x - a.x, b.z - a.z) + PI;                  // heading for S(): face from a toward b
-  const P3 = (x, y, z) => v3(x, y, z);
-  const head = (id, dy = 0) => { const c = CH[id]; c.g.updateMatrixWorld(true); return c.P.Head.getWorldPosition(v3(0, 0, 0)).add(v3(0, dy, 0)); };
-  // sun override: the morning look puts the sun behind the wall (rich side); ticket-day shots get a high front sun instead
-  const sunAt = (f, d = [-30, 78, 58]) => { E.sun.position.copy(f).add(v3(...d).setLength(80)); E.sun.target.position.copy(f); };
-  const lifted = () => { C.node('booth', 'Boom').rotation.z = 1.3; };           // the boom barrier up: it crosses every gate-front frame
-  const gateOpen = k => { C.node('gate', 'GateL').rotation.y = 1.25 * k; C.node('gate', 'GateR').rotation.y = -1.25 * k; };
+  const { PI, v3, clamp, lerp, SUB, SHOTS, SPK, CH, CUR, S, walkPath, wd, MV, FXS, crowd, handPos, armTo, faceTo, sitY } = E;
+  const A = C.A;
+  const own = i => { if (i < FIRST || i > LAST) throw new Error(`act1: line ${i} outside ${FIRST}-${LAST}`); return i; };
+  const F = (id, i = 0) => C.FACE(id, i);
+  const at = (p, dx = 0, dy = 0, dz = 0) => v3(p.x + dx, p.y + dy, p.z + dz);
+  const tw = MV.tw, keys = MV.keys;
+  const subStart = () => CUR.lt - CUR.st;                    // shot-local time of the current sub-shot's cut
+  const DEG = 180 / PI;
+  const azF = (ry, d = 0) => (ry + PI) * DEG + d;           // the camera azimuth that sees the face of someone with heading ry
+  const HT = id => 2.28 * CH[id].sc / 0.407;                 // standing height (R6 with hair)
+  const NK = (p, id, k = 0.74) => [p.x, p.y + HT(id) * k, p.z]; // a point on the body at k of the height: the look-at for a MS
+  const MID = (a, b, dy = 0) => [(a.x + b.x) / 2, (a.y + b.y) / 2 + dy, (a.z + b.z) / 2];
+  const V3 = a => v3(a[0], a[1], a[2]);
+  // one held arm pose (aim targets, radians: x = forward / up; z = sideways: + raises the RIGHT arm out, - the LEFT) at weight w
+  const arms = (w, R, L, extra = {}) => ({ aim: [...(R ? [['ArmR', R[0], R[1], R[2], w]] : []), ...(L ? [['ArmL', L[0], L[1], L[2], w]] : [])], verb: 'gesture', ...extra });
+  // a seated / in-bed look: the head turns (clamped by lookPass), the body stays put (a body turn swung legs out through the bed side)
+  const headOnly = id => { const c = CH[id]; if (c && c._lk) c._lk.noBody = true; };
+  const head = id => { const c = CH[id]; c.g.updateMatrixWorld(true); return c.P.Head.getWorldPosition(v3(0, 0, 0)); };
 
-  // ------------------------------------------------------------------ extras (act-local people, crowd avatars, no blue cloth)
-  const DD = { THREE, G: E.G, AV_SCALE: E.AV_SCALE, AVMETA: E.AVMETA };
-  const extra = (id, av, o = {}) => {
-    GT_CAST[id] = { name: id, av, paint: null, deblue: 'all', props: o.props || [], cap: '#FFFFFF', faces: {}, skin: o.skin, hair: o.hair };
-    const ch = E.makeChar(id, { av, face: E.FC.faceKey(o.face || 'c_happy') }); gtDress(DD, ch, id);
-    if (o.s) { ch.g.children[0].scale.multiplyScalar(o.s); ch.sc *= o.s; }
-    return ch;
+  // ---------------------------------------------------------------- act-local state the reset must undo
+  const door = C.node('bedroom', 'Door'), coat = C.node('kitchen', 'DadCoat'), stepLadder = C.node('shed', 'StepLadder');
+  const fleetB = C.fleet[5]; // the red skiff on the dock's west side (line 1: the fisherman in his rowboat), bow toward -Z
+  // the tarp's TarpCloth node is a group of two primitive meshes (TarpCloth_1/_2): C.boat's morph() finds no dictionary on the
+  // group, so the tarp shape is set here on both meshes (the stage reset zeroes every morph each frame; docs/bt_requests_act1.md)
+  const TARP = []; C.MOV.tarp.traverse(n => { if (n.isMesh && n.morphTargetDictionary) { TARP.push(n); n.frustumCulled = false; } });
+  const tarpW = W => { for (const m of TARP) for (const [k, v] of Object.entries(W)) { const j = m.morphTargetDictionary[k]; if (j !== undefined) m.morphTargetInfluences[j] = v; } };
+  // Dad's avatar carries a pink bear mailman bag accessory at the hip: in act 1 it read as a dark crate at his feet (night shed)
+  // and a brown box at his knees (the shed by day). Hidden in act 1's shots only; every frame starts with it shown again.
+  const BAG = []; CH.dad.g.traverse(n => { if (/Mailman_Bag/i.test(n.name)) BAG.push(n); });
+  E.STAGE_RESET.push(() => { for (const n of BAG) n.visible = true; });
+  const noBag = () => { for (const n of BAG) n.visible = false; };
+  // line 0's splash, built from parts (LOOK_WORLD 14: effects are parts): a crisp white crown column, a flat foam ring and a few
+  // box droplets. The FXS.dust puffs read as a soft smoke cloud on the dark water.
+  const { THREE } = E, white = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.5, emissive: 0x4a5560 });
+  const SPL = new THREE.Group(); SPL.visible = false; E.scene.add(SPL);
+  const splRing = new THREE.Mesh(new THREE.RingGeometry(0.82, 1.0, 40).rotateX(-PI / 2), white);
+  const splCol = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.55, 1, 20, 1, true), white); splCol.material = white.clone(); splCol.material.side = THREE.DoubleSide;
+  const splDrops = [...Array(12)].map((_, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), white); m.userData.a = i * 2.39996; m.userData.v = 1.3 + (i % 4) * 0.35; m.userData.u = 3.2 + (i % 3) * 0.8; return m; });
+  for (const m of [splRing, splCol, ...splDrops]) { m.castShadow = false; SPL.add(m); }
+  E.STAGE_RESET.push(() => { SPL.visible = false; });
+  const splash = (p, t0, t) => {
+    const k = t - t0; if (k < 0) return; SPL.visible = true; SPL.position.set(p.x, 0.02, p.z);
+    const r = 0.5 + 1.6 * Math.min(1, k / 1.0); splRing.scale.set(r, 1, r);                   // the foam ring spreads (linear)
+    const h = k < 0.22 ? 1.7 * k / 0.22 : Math.max(0, 1.7 * (1 - (k - 0.22) / 0.5));         // the crown shoots up, then drops
+    splCol.visible = h > 0.02; splCol.scale.set(1 + 0.6 * Math.min(1, k / 0.7), h, 1 + 0.6 * Math.min(1, k / 0.7)); splCol.position.y = h / 2;
+    for (const m of splDrops) { const { a, v, u } = m.userData, y = u * k - 4.9 * k * k; m.visible = y > 0; m.position.set(Math.cos(a) * v * k, y, Math.sin(a) * v * k); m.rotation.set(k * 6, a, 0); }
   };
-  extra('a1boy', 'av_crowd_09', { s: 0.86 });                                   // last year's winner (line 1)
-  extra('a1kid', 'av_crowd_31', { s: 0.84, face: 'c_worried' });               // the boy whose heart is "wrong" (line 9)
-  extra('a1sling', 'av_crowd_17', { s: 0.84, face: 'c_sad' });                 // the kid with the arm in a sling (line 10)
-  extra('a1girl', 'av_crowd_24', { s: 0.84 });                                  // the winner girl who promises to write (line 5)
-  extra('a1gmom', 'av_crowd_08', { face: 'c_tears' });                          // her mom
-  extra('a1old', 'av_crowd_20', { props: [['gt_headband', 'Head']] });          // a very old rich jogger (lines 0, 4)
-  extra('a1old2', 'av_crowd_15', { props: [['gt_headband', 'Head']] });         // a white-haired sprinter (line 4)
+  // static points of the movable things (measured once here; the reset hides them again before the first frame)
+  const WSIDE = -1;                                           // which broadside of the wreck faces the lens (+1 / -1)
+  const OLDS = 1.6;                                           // bt_boat_old / bt_boat_broken are 1.3-1.6 avatar heights: shown 1.6x so Dad fits the deck
+  // line 5's reveal: Dad waist-deep in the surf on the wreck's broadside (the hull's local +Z turned by its ry 0.6), the two halves
+  // behind him. (DadSpot at 1.6x put him standing ON the water with a rock slab across the lens.)
+  const BS5 = WSIDE * 1, BSA = 0.6 + (BS5 > 0 ? 0 : PI), DAD5 = v3(A.wreck.x + 2.7 * Math.sin(BSA), -0.95, A.wreck.z + 2.7 * Math.cos(BSA));
+  const FLAP = v3(38.8, 2.97, -5.3);                         // the tarp's Lift flap on the hull's +Z side (measured from the morph)
 
-  // ------------------------------------------------------------------ act-local props (hidden every frame)
-  const PROPS = [];
-  const prop = g => { g.visible = false; world.add(g); PROPS.push(g); g.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return g; };
-  STAGE_RESET.push(() => { for (const g of PROPS) g.visible = false; });
-  // a patched football (line 0)
-  const ball = prop(new THREE.Group());
-  { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), std(0xf2efe6, { roughness: 0.7, flatShading: true })); ball.add(m);
-    const p = new THREE.Mesh(new THREE.IcosahedronGeometry(0.205, 0), std(0x2a2a2a, { roughness: 0.7, flatShading: true, transparent: true, opacity: 0.0 })); ball.add(p); }
-  // a row of dented poor-side mailboxes on posts along the lane by the home (line 6); each has a flap pivot
-  const MB = [-1.2, -3.4, -5.6, 1.0, 3.2].map((x, k) => {
-    const g = prop(new THREE.Group()); g.position.set(x, 0, -20.5); g.rotation.y = -PI / 2 + (k % 2 ? 0.08 : -0.06); // flap toward +Z
-    const tin = std([0x8b8f8a, 0x7f735f, 0x93806a, 0x6f7a74, 0x8a7f78][k], { roughness: 0.6, metalness: 0.35 }), post = std(0x5a4430, { roughness: 0.9 });
-    addBox(g, [0.12, 1.15, 0.12], [0, 0.575, 0], post);
-    addBox(g, [0.5, 0.42, 0.62], [0, 1.36, 0], tin);
-    addBox(g, [0.04, 0.34, 0.54], [-0.27, 1.36, 0], std(0x141414, { roughness: 1 }));      // the dark empty inside
-    const flap = new THREE.Group(); flap.position.set(-0.27, 1.15, 0); g.add(flap);         // hinged at the bottom edge (faces the lane, -X)
-    addBox(flap, [0.04, 0.42, 0.62], [-0.02, 0.21, 0], tin);
-    g.userData.flap = flap; return g;
-  });
-  // a pot and a scrub brush (line 7), a teddy (line 19), a warm window glow for the home at night (line 19)
-  const pot = prop(new THREE.Group());
-  { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.24, 14), std(0x9aa0a6, { roughness: 0.35, metalness: 0.8 })); m.position.y = 0.12; pot.add(m);
-    addBox(pot, [0.5, 0.04, 0.05], [0, 0.22, 0], std(0x333333)); }
-  const teddy = prop(new THREE.Group());
-  { const fur = std(0xa8733f, { roughness: 1 }), dk = std(0x3a2414, { roughness: 1 });
-    addBox(teddy, [0.26, 0.3, 0.18], [0, 0, 0], fur); addBox(teddy, [0.22, 0.2, 0.18], [0, 0.24, 0], fur);
-    addBox(teddy, [0.08, 0.08, 0.06], [-0.1, 0.36, 0], fur); addBox(teddy, [0.08, 0.08, 0.06], [0.1, 0.36, 0], fur);
-    addBox(teddy, [0.04, 0.04, 0.02], [-0.05, 0.27, 0.1], dk); addBox(teddy, [0.04, 0.04, 0.02], [0.05, 0.27, 0.1], dk); }
-
-  // the pale girl's hair (crowd_21 space buns) covers her eyes and her glasses sit over her mouth: in this act's shots the hair is
-  // lifted 0.12 and the glasses hidden so the paper-white face reads (restored every frame; see docs/gt_requests_act1.md)
-  let paleHair = null, paleGlasses = null; CH.pale.g.traverse(n => { if (n.isMesh && /space_buns/.test(n.name)) paleHair = n; if (n.isMesh && /Accessory_\(MeshPart\)/.test(n.name)) paleGlasses = n; });
-  const hair0 = paleHair && { p: paleHair.position.clone(), s: paleHair.scale.clone() };
-  STAGE_RESET.push(() => { if (paleHair) { paleHair.position.copy(hair0.p); paleHair.scale.copy(hair0.s); } if (paleGlasses) paleGlasses.visible = true; });
-  const paleFace = () => { if (!paleHair) return; const ws = paleHair.parent.getWorldScale(v3(0, 0, 0)).y;
-    paleHair.position.y = hair0.p.y + 0.12 / ws; paleHair.position.z = hair0.p.z + 0.03 / ws; paleHair.scale.copy(hair0.s).multiplyScalar(1.04); if (paleGlasses) paleGlasses.visible = false; };
-
-  // ------------------------------------------------------------------ places
-  const GF = { x: 0, z: -37.2 };          // the head of the line: the kid being checked stands here, facing the gate
-  const DOC = P3(0, 0, -38.5);            // the doctor's station (between the line and the gate), facing the line
-  const FAM = P3(13.2, 0, -27);           // the family beside the cheering crowd (lines 17-18)
-  const GIRL = P3(2, 28.45, -42.2);       // (on the walkway's kerb, so her face clears the railing)          // the pale girl on the wall top, at the poor-face railing
-  const KX = C.FR.K[0];                   // the kitchen's x origin
-
-  // ============================================================== 0  In this town, a giant wall splits the rich side from the poor side.
-  // shots 1-5: Daniel walks the mud lane under the grey cliff / tiny at its foot, scale pull / top-down orbit: gold roofs vs shacks /
-  // an old rich man jogging / poor kids chasing a ball with Mia
-  const D0 = [[-0.6, -9.6], [1.3, -6.5]], d0 = { speed: 1.6, t0: -0.3 };
-  const JOG0 = [[24, -84.6], [-30, -84.6]], j0 = () => ({ speed: 3.4, t0: wd('rich') - 0.6 });
-  const MIA0 = [[-0.6, -9.5], [-0.2, 2.5]], m0 = () => ({ speed: 4.2, t0: wd('poor') - 0.35 });
-  const KIDS0 = [['a1kid', -1.6, -1.2, 0.95], ['a1sling', 1.5, -0.6, 1.05], ['a1boy', 0.6, -2.3, 0.9]];
+  // ================================================================ 0  In this town, every seven years, we throw one kid into the sea.
+  // shots 1-4: the aerial over the harbor town / the two fishermen walk to the dock end / they swing their arms over the edge
+  // (no kid shown) / a splash ring on the dark water, the shape far below
+  const FX0 = -2.5, EDGE = 39.0;                             // (was -1.7: the mayor's crate sat between the lens and the pair)
+                              // the pair walks left of the mayor's crate (dock x 0)
+  const FISH0 = [[FX0 - 0.95, 30.4], [FX0 - 0.95, EDGE - 0.4]], FISH0B = [[FX0 + 0.95, 30.9], [FX0 + 0.95, EDGE - 0.4]], fo0 = { t0: 0.45 };
   SUB[own(0)] = [
-    { tag: 'walk', L: [0.4, 1.45, -7.0], a: 4, e: 4, r: 5.0, push: 0.16 },
-    { at: 'giant', tag: 'giant', mv: 'scale', kid: [0.8, 0, -33.5], top: [0.8, 29.5, -41.5], r: 6.5, az: 10, push: -0.4, zm: 0.75, camY: 1.5, roll: [0, 4] },
-    { at: 'splits', tag: 'top', mv: 'orbit', L: [0, 0, -40], a: 0, r: 150, pan: 18 },
-    { at: 'rich', tag: 'rich', mv: 'truck', path: st => { const q = MV.pathWalk(JOG0, st + subStart(), j0()); return [q.x, 0.2, q.z]; }, a: 90, e: 4, r: 5.2, off: [0, 1.2, 0] },
-    { at: 'poor', tag: 'poor', get L() { const q = MV.pathWalk(MIA0, CUR.lt, m0()); return [q.x, 1.0, q.z + 0.4]; }, a: 4, e: 8, r: 5.2, push: 0.15 },
+    { tag: 'air', mv: 'npush', L: [0, 2.5, 10], a: -28, e: 28, r: 27, push: 0.12 },
+    { at: 'every', tag: 'walk', mv: 'follow', path: st => { const q = MV.pathWalk(FISH0, st + subStart(), fo0); return [FX0, 1.55, q.z]; }, a: -16, e: 7, r: 5.6, off: [0, 1.85, 0], who: 'fish1' },
+    { at: 'throw', tag: 'throw', mv: 'push', L: [FX0, 1.55 + 1.85, EDGE], a: -16, e: 6, r: 4.6, push: 0.06, who: 'fish1' },
+    { at: 'into', tag: 'splash', mv: 'push', L: [A.splash.x - 1, 0.2, A.splash.z - 1], a: 25, e: 42, r: 8, push: 0.07, head: false },
   ];
   SHOTS[own(0)] = (u, t) => {
-    if (E.tagIs('walk')) {
-      C.LOOK.day(P3(0, 0, -2)); lifted();
-      // he walks toward us, glancing up at the wall behind him; the lane's kids stream toward the gate in the background
-      const up0 = ease(seg(t, 0.35, 1.0));
-      walkPath('dan', D0, t, { ...d0, face: 'c_worried', lookAt: P3(0.4, 1.6 + 26 * up0, -7.0 - 30 * up0), lookW: 0.25 + 0.5 * up0 });
-      crowd('line', [[0, 'walk', { dir: PI, wrap: 18, speed: 1.6 }]], E.curT());
-    } else if (E.tagIs('giant')) {
-      C.LOOK.day(P3(0, 0, -30)); sunAt(P3(0, 0, -30), [-40, 60, 70]); lifted();
-      const tg = wd('giant') - 0.08, q = MV.pathWalk([[1.0, -31.2], [0.8, -33.5]], t, { speed: 1.4, t0: tg - 1.2 });
-      S('dan', P3(q.x, 0, q.z), q.ry + 0.6 * clamp((t - tg) / 0.15), { t, walk: 0, dist: q.dist, face: 'c_worried', faces: [['giant', 'c_gasp']], headX: -0.75 * clamp(spr(t - tg, 6, 0.6), 0, 1.1) });
-    } else if (E.tagIs('top')) {
-      C.LOOK.day(P3(0, 0, -40));
-      const x = lerp(-34, 34, clamp((t - wd('splits') + 0.4) / 2.2)); C.put('car', P3(x, 0.05, -78.5), PI / 2);
-      crowd('poor', [[0, 'run', { dir: 0, wrap: 34, speed: 3.0 }]], E.curT());
-      crowd('rich', [[0, 'walk', { dir: -PI / 2, wrap: 46 }]], E.curT());
-    } else if (E.tagIs('rich')) {
-      C.LOOK.rich(P3(0, 0, -88));
-      walkPath('a1old', JOG0, t, { ...j0(), run: 1, amp: 0.7, face: 'c_grin' });
-      crowd('rich', [[0, 'run', { dir: -PI / 2, wrap: 46, speed: 2.6 }]], E.curT());
-      C.node('rich', 'Sprinkler_3').rotation.y = t * 3; C.node('rich', 'Sprinkler_2').rotation.y = -t * 3;
+    if (E.tagIs('air')) {
+      C.LOOK.grey(v3(0, 0, 6));
+      crowd('quay', [[0, 'walk', { dir: PI / 2, wrap: 40 }]], E.curT());
+      crowd('fishers', [[0, 'stand']], E.curT());               // (their walk sinks and kicks: see the report)
+    } else if (E.tagIs('walk')) {
+      C.LOOK.grey(v3(0, 0, 34));
+      walkPath('fish1', FISH0, t, { ...fo0, face: F('fish1').stern });
+      walkPath('fish2', FISH0B, t, { ...fo0, face: F('fish2').base });
+    } else if (E.tagIs('throw')) {
+      C.LOOK.grey(v3(0, 0, 38));
+      // one linear swing from low-back to forward-up (0.27 s), released, then held dead still
+      const t0 = wd('throw') - 0.08, k = clamp((t - t0) / 0.27), ax = lerp(-0.5, 1.8, k);
+      for (const [id, dx] of [['fish1', -0.95], ['fish2', 0.95]])
+        S(id, v3(FX0 + dx, 1.55, EDGE - 0.4), PI, { t, face: F(id).stern, mv: [arms(1, [ax, 0, -0.1], [ax, 0, 0.1], { rot: [['Torso', -0.14 * k, 0, 0]] })] });
     } else {
-      C.LOOK.day(P3(0, 0, 4)); lifted();
-      const q = walkPath('mia', MIA0, t, { ...m0(), run: 1, face: 'c_grin' });
-      for (const [id, dx, dz, sp] of KIDS0) walkPath(id, MIA0.map(([x, z]) => [x + dx, z + dz]), t, { ...m0(), speed: 4.2 * sp, run: 1, face: 'c_grin' });
-      const bz = q.z + 1.9 + 0.3 * Math.sin(t * 3), by = 0.2 + Math.abs(Math.sin(t * 7.5)) * 0.55;
-      ball.visible = true; ball.position.set(q.x + 0.3 * Math.sin(t * 2), by, bz); ball.rotation.set(t * 9, 0, t * 4);
+      C.LOOK.grey(v3(A.splash.x, 0, A.splash.z));
+      const t0 = wd('into') - 0.12;
+      splash(A.splash, t0, t);
+      C.put('mshadow', v3(A.splash.x - 11 + 4.5 * (t - t0), 0.02, A.splash.z + 3.0), 0, 1.25);
     }
   };
 
-  // ============================================================== 1  Once a year, one poor kid wins a golden ticket to live over there forever.
-  // shots 6-8: the line walks to the gate / last year's winner jumps, the dolly rides into the GOLDEN TICKET (text insert 1) /
-  // he walks through the opening gate into the gold light
-  const BOY = P3(0.2, 0, -34.6);
-  const TK = P3(0.62, 2.02, -34.15);       // where the boy holds the ticket up to us (the end of the dolly)
-  const BOYW = [[0.2, -34.6], [0.0, -52]], bw = () => ({ speed: 2.4, t0: wd('live') - 0.2 });
+  // ================================================================ 1  That way, the sea monster leaves our boats alone.
+  // shots 5-7: top-down over the moored boats, a shape bigger than them glides under / at water level the creature's back slides
+  // past / a fisherman in his rowboat, scared, then he lets his shoulders drop on "alone"
+  const OVER = v3(-8.2, 0, 20.5), MB0 = v3(-20, 0, 8);
+  const fishSeat = () => { fleetB.ob.updateMatrixWorld(true); return fleetB.ob.getObjectByName('Seat').getWorldPosition(v3(0, 0, 0)); };
+  const RYROW = PI; // he sits on the stern thwart facing aft (+Z), the town behind him
   SUB[own(1)] = [
-    { tag: 'line', L: [0, 5, -34], a: 18, e: 24, r: 26, push: 0.14, roll: [-3, 0] },
-    { at: 'one', tag: 'win', mv: 'dolly', L: [0.3, 1.73, -34.4], a: 8, e: 4, r: 4.6, push: 3.2 },
-    { at: 'live', tag: 'go', mv: 'follow', path: st => { const q = MV.pathWalk(BOYW, st + subStart(), bw()); return [q.x, 0, q.z]; }, a: 168, e: 14, r: 5.6, off: [0, 1.3, 0] },
+    { tag: 'over', mv: 'orbit', L: [OVER.x, 0, OVER.z], a: 0, e: 84, r: 19, pan: 9 },
+    { at: 'monster', tag: 'back', mv: 'push', get L() { return [MB0.x + 3.0 * CUR.lt, 0.6, MB0.z]; }, a: 28, e: 3, r: 7, push: 0.08, low: true, fg: 'threat', head: false },
+    { at: 'boats', tag: 'row', mv: 'arc', get L() { return NK(fishSeat(), 'fish1', 0.42); }, a: azF(RYROW, 16), e: 24, r: 4.5, pan: -8, roll: -6, who: 'fish1' } // from high: at e 9 the outboard motor (stern centre) filled a third of the frame,
   ];
   SHOTS[own(1)] = (u, t) => {
-    C.LOOK.morning(P3(0, 0, -34)); sunAt(P3(0, 0, -34)); lifted();
-    if (E.tagIs('line')) {
-      crowd('line', [[0, 'walk', { dir: PI, wrap: 18, speed: 1.2 }]], E.curT());
-      crowd('cheer', [[0, 'cheer', { at: [0, 2, -40] }]]);   // the square celebrates ticket day around the line
-    } else if (E.tagIs('win')) {
-      const tw = wd('wins') - 0.22, up = clamp(spr(t - (tw + 0.75), 5, 0.6), 0, 1.1);
-      if (t < tw + 0.75) {
-        M_('a1boy', BOY, PI, MV.jump(t, { t0: tw, h: 0.75, fwd: 0, dur: 0.6 }), { face: 'c_happy', armsUp: clamp((t - tw + 0.1) / 0.2) });
-        C.hold('ticket', 'a1boy', 'R', { flip: true });
-      } else {
-        // he thrusts the ticket at the lens and shakes it; the ticket sits on his fist, face to the lens (it used to float
-        // 0.55 away from the hand: the arm cannot reach TK, so the dolly now ends on the fist, TKH)
-        const shk = 0.05 * Math.sin(t * 17) * clamp(up), pl = IX.empty(BOY, PI);
-        pl.ik.push(IX.reach('R', TK.clone().add(v3(0.02 + shk, -0.14 + 0.6 * shk, -0.05)), up));
-        S('a1boy', BOY, PI, { t, ix: pl, face: 'c_grin', waveL: 0.9 + 0.15 * Math.sin(t * 9) });
-        const hp = handPos('a1boy', 'R');
-        if (up < 0.6) C.hold('ticket', 'a1boy', 'R', { flip: true });
-        else C.put('ticket', hp.add(v3(0.08, 0.12, 0.06)), 0.03 * Math.sin(t * 17), 1.0, { rz: 0.06 * Math.sin(t * 11) });
-      }
-      crowd('cheer', [[0, 'cheer', { at: [0, 2, -34] }]]);
+    if (E.tagIs('over')) {
+      C.LOOK.grey(OVER);
+      C.put('mshadow', v3(OVER.x - 16 + 7.5 * t, 0.02, OVER.z + 0.5), 0, 1.15);
+    } else if (E.tagIs('back')) {
+      C.LOOK.grey(MB0);
+      C.put('mback', v3(MB0.x + 3.0 * t, -2.7, MB0.z), PI / 2, 1);
     } else {
-      const k = ease(seg(t, wd('live') - 0.5, wd('live') + 0.5)); gateOpen(k);
-      walkPath('a1boy', BOYW, t, { ...bw(), face: 'c_happy' });
+      C.LOOK.grey(fishSeat());
+      // the skiff rocks once as the shape passes under it (on top of the harbor bob), then settles
+      const k = clamp((t - (wd('boats') - 0.1)) / 0.9), rock = 0.08 * Math.sin(k * PI * 2) * (1 - k);
+      fleetB.ob.rotation.z += rock;
+      const seat = fishSeat(), relax = tw(t, wd('alone') - 0.05, 0.25);
+      S('fish1', v3(seat.x, seat.y + 0.1 + sitY('fish1'), seat.z), RYROW, { t, sit: 1, face: F('fish1').shock, faces: [['alone', 'c_neutral']],
+        mv: [arms(1, [lerp(0.35, 0.45, relax), 0, lerp(0.55, -0.05, relax)], [lerp(0.35, 0.45, relax), 0, lerp(-0.55, 0.05, relax)], { rot: [['Torso', 0.08 * (1 - relax), 0, 0]] })] });
+      CH.fish1.g.rotation.z = rock;
     }
   };
 
-  // ============================================================== 2  This year, it was my little sister, Mia.
-  // shots 9-10: Mia jumps with the ticket over her head, the crowd behind / two-shot: Daniel's head snaps to her, she spins
-  const MIA2 = P3(0.3, 0, -32.2), DAN2 = P3(1.6, 0, -31.8);
+  // ================================================================ 2  This year, it was me.
+  // shots 8-9: the dock on Picking Day, the front of the crowd steps back from one small blue figure / the big dolly onto his face
+  const DAN2 = v3(A.danDock.x, 1.55, A.danDock.z), RY2 = PI; // facing +Z (the mayor's crate), the town at his back
   SUB[own(2)] = [
-    { tag: 'jump', L: [0.3, 1.5, -32.2], a: 190, e: 7, r: 4.4, push: 0.16, roll: [0, 6] },
-    { at: 'little', tag: 'two', L: [0.95, 1.55, -32.0], a: 210, e: 6, r: 3.6, push: 0.18 },
+    { tag: 'wide', mv: 'npush', L: [DAN2.x, 2.0, DAN2.z - 1.5], a: 24, e: 14, r: 8.2, push: 0.13, who: 'dan' },
+    { at: 'it', tag: 'dolly', mv: 'dolly', L: NK(DAN2, 'dan', 0.78), a: azF(RY2, -14), e: 5, r: 4.4, push: 0.42, who: 'dan' },
   ];
   SHOTS[own(2)] = (u, t) => {
-    C.LOOK.morning(MIA2); sunAt(MIA2); lifted();
-    crowd('cheer', [[0, 'cheer', { at: [0.3, 2, -32.2] }]]);
-    if (E.tagIs('jump')) {
-      const k = Math.floor((t + 0.05) / 0.62), t0 = k * 0.62 - 0.05;
-      M_('mia', MIA2, 0.15, MV.jump(t, { t0, h: 0.5, fwd: 0, dur: 0.5, crouch: 0.1 }), { face: 'c_grin', armsUp: 1 });
-      C.hold('ticket', 'mia', 'R', { flip: true });
-      S('dan', DAN2.clone().add(v3(0.5, 0, 0.2)), -0.4, { t, clap: 1, face: 'c_happy' });
-    } else {
-      const ts = wd('mia') - 0.1;
-      M_('mia', MIA2, 0.15, MV.turn(t, { t0: ts, angle: 2 * PI, dur: 0.55 }), { face: 'c_happy', faces: [['mia', 'c_grin']], hold: 0.7 });
-      C.hold('ticket', 'mia', 'R', { flip: true });
-      S('dan', DAN2, -0.25, { t, face: 'c_neutral', faces: [['sister', 'c_gasp']], lookAt: t > wd('sister') - 0.05 ? head('mia') : null, lookW: 1 });
+    C.LOOK.day(DAN2); C.put('crate', at(A.mayor, 0, -0.85, 0), 0);
+    const look = [DAN2.x, 2.1, DAN2.z];
+    crowd('dock', [[0, 'look', { at: look }], [0.06, 'part', { a: [-6, 29.6], b: [6, 29.6], width: 1.4 }], [0.75, 'look', { at: look }]]);
+    if (E.tagIs('wide')) S('dan', DAN2, RY2, { t, face: F('dan', 2).worried });
+    else {
+      const s1 = wd('it') + 0.06, s2 = wd('me') + 0.04; // two 1-frame head snaps: left, then right (<= 0.4 rad)
+      S('dan', DAN2, RY2, { t, face: F('dan', 2).worried, faces: [['me', F('dan', 2).shock]], headY: t < s1 ? 0 : t < s2 ? 0.34 : -0.3 });
     }
   };
 
-  // ============================================================== 3  And this is how I found out what that ticket is really for.
-  // shots 11-13: Daniel walks slowly toward the gate, front-on, worried / the ticket swinging in Mia's hand as she skips to the gate
-  // (low, behind her) / the gold gate doors swing shut toward us
-  const DAN3 = [[3.4, -30.8], [3.2, -33.6]], d3 = { speed: 1.0, t0: -0.4 };
-  const MIA3 = [[0.6, -27], [0.3, -39]], m3 = () => ({ speed: 2.1, t0: wd('what') - 0.6 });
+  // ================================================================ 3  And this is how I found out who really picked me.
+  // shots 10-11: Daniel at his bedroom window at night, the night harbor behind the glass / what is out there: Dad's shed at
+  // night, the boat under the big tarp, Dad walking along it with a lantern held up
+  const DAN3 = v3(A.bWindow.x + 0.5, 0, A.bWindow.z + 0.85), RY3 = PI - 0.25, RY3OUT = 0.2; // in front of the window's right half
+  const LAMP3 = [[42.4, -2.3], [38.0, -2.35]]  /* outside the cradle chocks (z -3.0..-3.6): inside them they hid his legs */, lo3 = () => ({ t0: wd('who') - 0.4, speed: 2.2 });
   SUB[own(3)] = [
-    { tag: 'dan', L: [3.3, 1.72, -32.0], a: 186, e: 2, r: 3.2, push: 0.14 },
-    { at: 'what', tag: 'hand', mv: 'follow', path: st => { const q = MV.pathWalk(MIA3, st + subStart(), m3()); return [q.x, 0, q.z]; }, a: 30, e: -4, r: 3.0, off: [0, 0.8, 0], push: 0.12 },
-    { at: 'really', tag: 'shut', L: [0, 7, -42], a: 8, e: 4, r: 22, push: 0.18, roll: [-5, 0] },
+    { tag: 'win', mv: 'npush', L: NK(DAN3, 'dan', 0.74), a: -14, e: 8, r: 4.3, push: 0.13, who: 'dan', back: true },
+    { at: 'who', tag: 'shed', mv: 'npush', L: [39.6, 2.9, -2.6], a: -42, e: 9, r: 7.0, push: 0.13, who: 'dad' },
   ];
   SHOTS[own(3)] = (u, t) => {
-    C.LOOK.morning(P3(0, 0, -32)); sunAt(P3(0, 0, -32)); lifted();
-    if (E.tagIs('dan')) {
-      walkPath('dan', DAN3, t, { ...d3, face: 'c_worried', lookAt: P3(0, 10, -42), lookW: 0.4 });
-      crowd('cheer', [[0, 'cheer', { at: [0, 2, -40] }]]); // the square still celebrates behind him
-    } else if (E.tagIs('hand')) {
-      walkPath('mia', MIA3, t, { ...m3(), face: 'c_happy', amp: 1.0 });
-      C.hold('ticket', 'mia', 'R');
+    if (E.tagIs('win')) {
+      C.LOOK.bedroom(DAN3);
+      const st = tw(t, wd('how') - 0.12, 0.4, 'linear');          // one linear 0.4 s half-turn, then a dead hold
+      S('dan', DAN3, lerp(RY3OUT, RY3, st), { t, face: F('dan', 3).worried, headX: 0.15 * st }); // from looking out of the glass he turns to us on "how"
     } else {
-      gateOpen(1 - ease(seg(t, wd('really') - 0.1, wd('really') + 0.75)));
-      walkPath('mia', [[0.3, -40], [0.2, -50]], t, { speed: 1.8, t0: wd('really') - 1.2, face: 'c_happy' });
+      C.LOOK.night(A.cradle); stepLadder.visible = false;
+      C.boat(A.cradle, 0, { dry: true, tarp: true });
+      walkPath('dad', LAMP3, t, { ...lo3(), face: F('dad').base, mv: [arms(1, null, [1.45, 0, -0.12], { verb: 'walk' })] });  // the lantern out in front at chest height (held up, its glow covered his face)
+      C.hold('lantern', 'dad', 'L');
     }
   };
 
-  // ============================================================== 4  On the rich side, nobody ever gets sick. Nobody ever dies.
-  // shots 14-15: an old woman jogs fast across the gold-roofed lawn (truck), grandparents jumping-jack behind / a white-haired man
-  // sprints past a low camera that pans after him
-  const JOG4 = [[22, -84.4], [-24, -84.4]], j4 = () => ({ speed: 3.6, t0: -0.5 });
-  const SPR4 = [[-14, -84.0], [16, -84.8]], s4 = () => ({ speed: 6.4, t0: wd('nobody', 1) - 0.25 });
+  // ================================================================ 4  Everybody here fishes. My dad too.
+  // shots 12-14: the quay in the morning, fishermen walking / one holds up a fish / Dad on his old wooden boat, waving at us
+  const OLD4 = v3(29, 0, 3.4), OLD_RY = PI / 2;               // an empty berth east of the town boats; stern toward the sea
+  const oldPt = (lx, ly) => { C.put('old', v3(OLD4.x, -C.WL.old * OLDS, OLD4.z), OLD_RY, OLDS); C.MOV.old.updateMatrixWorld(true); return C.MOV.old.localToWorld(v3(lx, ly, 0)); };
+  const DAD4 = () => oldPt(-1.55, 0.92);                      // on the stern deck, clear of the wheelhouse
+  const RYD4 = -2.25;                                         // he turns from the stern to the quay side (+X), toward the lens
+  const FISH4 = v3(10.6, 1.5, -2.2), RYF4 = PI - 0.25;          // in the gap in front of the line of fishers (he stood inside one)
   SUB[own(4)] = [
-    { tag: 'jog', mv: 'truck', path: st => { const q = MV.pathWalk(JOG4, st + subStart(), j4()); return [q.x, 0.2, q.z]; }, a: 90, e: 5, r: 6.0, off: [0, 1.2, 0] },
-    { at: 'nobody#1', tag: 'sprint', mv: 'panf', P: [1.0, 0.6, -81.6], path: st => { const q = MV.pathWalk(SPR4, st + subStart(), s4()); return [q.x, 1.0, q.z]; }, push: 0.25 },
+    { tag: 'quay', mv: 'npush', L: [3.5, 2.4, -4.8], a: -4, e: 18, r: 7, push: 0.12 }, // on the fishers (x 1-12), clear of the bollards
+    { at: 'fishes', tag: 'fish', mv: 'push', L: NK(FISH4, 'fish1', 0.66), a: azF(RYF4, 20), e: 7, r: 4.6, push: 0.06, who: 'fish1' },
+    { at: 'my', tag: 'dad', mv: 'arc', get L() { return NK(DAD4(), 'dad', 0.7); }, a: azF(RYD4, -6), e: 9, r: 5.6, pan: 8, roll: 6, who: 'dad' },
   ];
   SHOTS[own(4)] = (u, t) => {
-    C.LOOK.rich(P3(0, 0, -86));
-    for (let k = 0; k < 8; k++) C.node('rich', 'Sprinkler_' + k).rotation.y = t * (k % 2 ? 3 : -3);
-    if (E.tagIs('jog')) {
-      walkPath('a1old', JOG4, t, { ...j4(), run: 1, amp: 0.75, face: 'c_grin' });
-      const q = MV.pathWalk(JOG4, t, j4());
-      M_('a1old2', P3(q.x + 2.6, 0.2, -88.2), PI + 0.3, MV.cheer(t, { t0: 0, ph: 0.3, hz: 2.0, jump: 1 }), { face: 'c_grin' });
-      crowd('rich', [[0, 'run', { dir: -PI / 2, wrap: 46, speed: 2.4 }]], E.curT());
-    } else {
-      walkPath('a1old2', SPR4, t, { ...s4(), run: 1, face: 'c_grin' });
-      crowd('rich', [[0, 'run', { dir: -PI / 2, wrap: 46, speed: 2.4 }]], E.curT());
+    C.LOOK.morning(v3(10, 0, -2));
+    if (E.tagIs('quay', 'fish')) crowd('fishers', [[0, 'look', { at: [-2, 1.5, 12] }]], E.curT()); // the fishermen on the quay, looking out to the boats
+    if (E.tagIs('fish')) {
+      const up = tw(t, wd('fishes') + 0.02, 0.22);
+      S('fish1', FISH4, RYF4, { t, face: F('fish1').grin, mv: [arms(up, [2.45, 0, 0.12], null)] });
+      C.hold('fish', 'fish1', 'R', { s: 1.7 });            // hand props read 1.5-2x (LOOK_WORLD 13)
+    } else if (E.tagIs('dad')) {
+      const p = DAD4();
+      S('dad', p, RYD4, { t, face: F('dad').joy, waveR: tw(t, wd('dad') - 0.1, 0.2), mv: [{ rot: [['ArmR', 0, 0, 0.35 * Math.sin((t - wd('dad')) * 2 * PI * 2.2) * tw(t, wd('dad'), 0.15)]] }] }); // waving side to side
     }
   };
 
-  // ============================================================== 5  Every winner promises to write home.
-  // shot 16: last year's winner girl hugs her mom goodbye at the gate, steps back and mimes writing in the air, the mom in tears
-  const GW = P3(-0.5, 0, -35.0), GM = P3(-0.6, 0, -36.3);
-  // the camera swings round them (an orbit pan) so the hug reads over the girl's shoulder, then her mime and the mom's
-  // tears read in profile; it used to end on the girl's back half out of frame
-  SUB[own(5)] = [{ tag: 'hug', L: [-0.5, 1.4, -35.4], a: 0, e: 8, r: 5.0, pan: -62, push: 0.1 }];
+  // ================================================================ 5  But last winter, his old boat hit the rocks and broke in half.
+  // shots 15-17: the storm, the old boat pitching toward the black rocks / the bow slams the rocks / the two halves on the rocks,
+  // Dad standing in the surf, his head drops
+  const FOAM5 = C.node('mouth', 'FloatFoam');                      // the set's flat foam strips at the rocks read as white planks floating round Dad
+  E.STAGE_RESET.push(() => { if (FOAM5) FOAM5.visible = true; });
+  const WR = A.wreck, HIT5 = () => wd('hit') - 0.04, CAM5 = BSA * DEG + 22;
+  // it comes in from the harbor side between the breakwater (z ~98) and the rocks, sailing -X at 3.2 u/s, and stops dead at "hit"
+  const boat5 = t => v3(WR.x + 2.6 + 3.2 * Math.max(0, HIT5() - t), 0, WR.z - 1.8), RYB5 = CAM5 / DEG - PI - 0.25; // Dad turned to the lens
+  SUB[own(5)] = [
+    { tag: 'storm', mv: 'truck', path: st => { const p = boat5(st + subStart()); return [p.x, 0, p.z]; }, a: 90, e: 7, r: 10, off: [0, 1.6, 0], who: 'dad' },
+    { at: 'hit', tag: 'hit', mv: 'push', L: [WR.x + 1.6, 1.9, WR.z - 1.8], a: 28, e: 7, r: 10.5, push: 0.09, shake: 0.6, head: false },
+    { at: 'broke', tag: 'broke', mv: 'pull', get L() { return [DAD5.x * 0.7 + WR.x * 0.3, 1.25, DAD5.z * 0.7 + WR.z * 0.3]; }, a: CAM5, e: 10, r: 7.0, push: -0.3, who: 'dad' }, // the reveal: Dad small beside the two halves
+  ];
   SHOTS[own(5)] = (u, t) => {
-    C.LOOK.morning(GW); sunAt(GW); lifted();
-    const tr = wd('promises') + 0.05;
-    if (t < tr) IX.run(S, CH, { kind: 'hug', a: 'a1girl', b: 'a1gmom', pa: [GW.x, 0, GW.z], pb: [GM.x, 0, GM.z], at: -0.25, sway: 1.4, faceA: 'c_happy', faceB: 'c_tears' }, t, wd);
-    else {
-      // she lets go, backs off two steps (still facing her mom, toward the gate side) and scribbles on her palm in the air
-      const q = MV.pathWalk([[GW.x, GW.z], [GW.x - 0.1, GW.z + 0.65]], t, { speed: 1.1, t0: tr }), gp = P3(q.x, 0, q.z), gry = hd(gp, GM);
-      const w = clamp(spr(t - tr - 0.15, 6, 0.6), 0, 1), pl = IX.empty(gp, gry), F = IX.fwd(gry), Rt = IX.right(gry);
-      const palm = gp.clone().add(F.clone().multiplyScalar(0.5)).add(v3(0, 1.25, 0));
-      const pen = palm.clone().add(Rt.clone().multiplyScalar(0.1 * Math.sin(t * 10))).add(v3(0, 0.08 + 0.04 * Math.sin(t * 20), 0));
-      pl.ik.push(IX.reach('L', palm, w)); pl.ik.push(IX.reach('R', pen, w));
-      S('a1girl', gp, gry, { t, ix: pl, walk: 0, dist: q.dist, face: 'c_grin' });
-      S('a1gmom', GM, hd(GM, gp), { t, face: 'c_tears', waveR: clamp(spr(t - tr - 0.35, 4, 0.6), 0, 1.1) });
+    C.LOOK.grey(WR);   // the storm look's pink sunset read cheerful and hid the black rocks; the grey overcast reads as bad weather
+    if (E.tagIs('storm', 'hit')) {
+      const p = boat5(t), th = HIT5(), after = t >= th, k = tw(t, th, 0.15, 'linear');
+      C.put('old', v3(p.x, -C.WL.old * OLDS, p.z), PI, OLDS, { rx: after ? 0.05 * k : 0.16 * Math.sin(t * 2 * PI), rz: after ? -0.35 * k : 0.06 * Math.sin(t * 5.1) });
+      C.MOV.old.updateMatrixWorld(true);
+      const d = C.MOV.old.localToWorld(v3(-1.5, 0.92, 0));
+      S('dad', d, PI / 2, { t, face: F('dad').worried, mv: [arms(1, [1.25, 0, -0.1], [1.25, 0, 0.1], { rot: [['Torso', after ? -0.35 * tw(t, th, 0.12) : 0, 0, 0]] })] });
+      CH.dad.g.rotation.z = C.MOV.old.rotation.z; CH.dad.g.rotation.x = C.MOV.old.rotation.x;
+      if (after) splash(v3(WR.x - 0.9, 0, WR.z - 1.8), th, t);   // the bow hits: the part-built splash (was a soft dust puff)
+    } else {
+      C.put('broken', WR, 0.6, OLDS); if (FOAM5) FOAM5.visible = false;
+      const drop = tw(t, wd('half') - 0.06, 0.2);
+      S('dad', DAD5, RYB5, { t, face: F('dad').sad, headX: 0.38 * drop });
     }
-    crowd('cheer', [[0, 'look', { at: [GW.x, 1.5, GW.z] }]]);
   };
 
-  // ============================================================== 6  Not one ever has.
-  // shot 17: Mom opens the dented mailbox: empty. Pull out to the whole row of empty mailboxes, every flap hanging open.
-  SUB[own(6)] = [{ tag: 'mail', mv: 'pull', L: [-1.2, 1.55, -20.2], a: 205, e: 12, r: 2.4, push: -0.6 }];
+  // ================================================================ 6  "We can't fix it," Dad said. "And we can't buy a new one."
+  // shots 18-19: the kitchen at night: Dad at the table, Mom standing behind him / the reverse: Dad flips the empty wallet open
+  SPK[own(6)] = 'dad';
+  const SD = A.seatDad, DAD6 = v3(SD.x + 0.15, SD.y + sitY('dad') - 0.09, SD.z), RY6 = faceTo(DAD6, v3(A.table.x, DAD6.y, SD.z)); // 0.09 lower and back: his thighs went through the table top
+  const MOM6 = v3(SD.x + 0.95, 0, SD.z + 1.55), RYM6 = faceTo(MOM6, v3(SD.x - 0.6, 0, SD.z));
+  SUB[own(6)] = [
+    { tag: 'a', mv: 'push', L: MID(V3(NK(DAD6, 'dad', 0.6)), V3(NK(MOM6, 'mom', 0.7)), -0.15), a: azF(RY6, -28), e: 7, r: 5.6, push: 0.07, who: 'dad' },
+    { at: 'and', tag: 'b', mv: 'arc', L: NK(DAD6, 'dad', 0.6), a: azF(RY6, 26), e: 9, r: 4.6, pan: -8, roll: -6, who: 'dad' },
+  ];
   SHOTS[own(6)] = (u, t) => {
-    C.LOOK.day(P3(-1, 0, -20)); lifted();
-    const to = wd('not') + 0.05;
-    const tn = wd('one') + 0.25;   // the neighbour's flap
-    MB.forEach((g, k) => { g.visible = true; g.userData.flap.rotation.z = k === 0 ? 1.45 * clamp(spr(t - to, 6, 0.5), 0, 1.1) : k === 3 ? 1.45 * clamp(spr(t - tn, 6, 0.5), 0, 1.1) : 1.3 + 0.1 * Math.sin(k * 2.1); });
-    const MP = P3(-1.05, 0, -19.3), pl = IX.empty(MP, 0.15), fp = MB[0].userData.flap.getWorldPosition(v3(0, 0, 0));
-    const reachK = clamp(spr(t - (to - 0.35), 6, 0.6), 0, 1) * (1 - ease(seg(t, to + 0.45, to + 0.8)));
-    pl.ik.push(IX.reach('R', fp.clone().add(v3(0.0, 0.3, 0.16)), reachK));
-    // she looks in (head down into the box), the head sinks on "ever", then she turns her back on it and trudges off
-    const sink = ease(seg(t, wd('ever') - 0.2, wd('ever') + 0.2)), tt = wd('ever') + 0.05;
-    if (t < tt) S('mom', MP, pl.ry, { t, ix: pl, face: 'c_sad', faces: [['ever', 'sad']], headX: 0.25 + 0.25 * sink });
-    else if (t < tt + 0.42) M_('mom', MP, 0.15, MV.turn(t, { t0: tt, angle: -PI * 0.85, dur: 0.42 }), { face: 'sad', headX: 0.45 });
-    else walkPath('mom', [[MP.x, MP.z], [MP.x - 1.2, MP.z + 3.5]], t, { speed: 1.1, t0: tt + 0.38, sad: 1, face: 'sad' });
-    // the neighbour (last year's winner's mom) at the fourth box: opens it, finds it empty too, her head drops
-    const NP = P3(1.15, 0, -19.55), nl = IX.empty(NP, 0.1), np = MB[3].userData.flap.getWorldPosition(v3(0, 0, 0));
-    nl.ik.push(IX.reach('R', np.clone().add(v3(0.0, 0.3, 0.16)), clamp(spr(t - (tn - 0.35), 6, 0.6), 0, 1) * (1 - ease(seg(t, tn + 0.45, tn + 0.8)))));
-    S('a1gmom', NP, nl.ry, { t, ix: nl, face: 'c_sad', headX: 0.2 + 0.3 * ease(seg(t, tn + 0.3, tn + 0.7)) });
+    C.LOOK.kitchenNight(A.table);
+    const say = { mode: 'flap', gesture: false };   // (the shrug held both arms straight out over the table for the whole line)
+    if (E.tagIs('a')) {
+      const drop = tw(t, wd('fix') - 0.05, 0.25);
+      S('dad', DAD6, RY6, { t, sit: 1, face: 'c_sad', say, headX: 0.15 * drop, mv: [arms(1, [0.95, 0, 0.2], [0.95, 0, -0.25])] }); // forearms on the table
+      S('mom', MOM6, RYM6, { t, face: F('mom').worried });
+    } else {
+      const up = tw(t, wd('and') + 0.05, 0.2);
+      S('dad', DAD6, RY6, { t, sit: 1, face: 'c_sad', say, mv: [arms(1, [lerp(0.95, 1.1, up), 0, lerp(0.2, -0.05, up)], [0.95, 0, -0.25])] });  // his hand pushes the open wallet out
+      // the empty wallet stands open on the table, its open face to the lens (held in the hand it was always edge-on: a brown stick)
+      C.put('wallet', v3(DAD6.x - 0.95 - 0.25 * up, DAD6.y + 1.25, DAD6.z - 0.05), -PI / 2, 2.4);
+      S('mom', MOM6, RYM6, { t, face: F('mom').sad, headX: 0.3 * tw(t, wd('buy') - 0.05, 0.25) });
+    }
   };
 
-  // ============================================================== 7  "They're too happy to remember us," Mom said.
-  // shots 18-19: Mom scrubs a pot at the table, talking with a tight smile / OTS from behind Daniel: she pats his head and turns back
-  SPK[own(7)] = 'mom';
-  const MOM7 = P3(KX - 0.7, 0, -1.65), DAN7 = P3(KX + 0.55, 0, -1.25), POT = P3(KX - 0.7, 1.42, -0.75);
+  // ================================================================ 7  The night before Picking Day, my little sister Mia climbed into my bed.
+  // shots 20-22: the dock at night, the two fishermen carry lanterns down it / the bedroom door opens and Mia tiptoes in /
+  // she climbs onto the bed and sits up beside Daniel under the blanket
+  const L7A = [[-2.55, 12], [-2.55, 30]], L7B = [[-0.75, 11.2], [-0.75, 29.2]], lo7 = { t0: -0.4, speed: 3.4 };
+  const MAT = 0.84;                                                   // the mattress top (the blanket is 0.55-1.24)
+  // both sit 0.12 into the blanket (their legs lay ON it and poked through the cover) and 1.47 apart (their arms crossed)
+  const DANB = v3(A.bedDan.x - 0.75, MAT - 0.12 + sitY('dan'), A.pillowDan.z + 0.95), RYB = PI; // sat up against the pillow, facing the foot (+Z)
+  const MIAB = v3(A.bedDan.x + 0.72, MAT - 0.12 + sitY('mia_pj'), A.pillowDan.z + 1.05);
+  const LAP = arms(1, [0.3, 0, 0.1], [0.3, 0, -0.1], { verb: null });   // the rest pose in bed: both arms down, hands under the cover
+  const MIA7 = [[A.hall.x + 0.4, A.hall.z], [A.bDoor.x - 0.4, A.bDoor.z - 0.1], [MIAB.x + 1.35, MIAB.z + 0.9]], mo7 = () => ({ t0: wd('my') - 0.05, speed: 4.6 * 0.7 });
+  const DOORA = -1.45;                                                // Door.rotation.y = +a opens into the room; she pushes it out into the hall (the leaf stays out of the lens)
   SUB[own(7)] = [
-    { tag: 'scrub', L: [KX - 0.4, 2.0, -1.3], a: 18, e: 9, r: 3.6, push: 0.14, cut: ['kitchen.front', 'kitchen.ceiling'] },
-    { at: 'remember', tag: 'ots', mv: 'ots', fg: [KX + 0.6, 1.95, -1.25], L: [KX - 0.62, 2.3, -1.6], rise: -0.12, cut: ['kitchen.front'] },
+    { tag: 'dock', mv: 'follow', path: st => { const q = MV.pathWalk(L7A, st, lo7); return [-1.65, 1.55, q.z]; }, a: 32, e: 5, r: 6.4, off: [0.9, 1.25, 0], who: 'fish1' },  // 3/4 side, wider: straight-on at 6.2 the pair read as charging the lens
+    { at: 'my', tag: 'door', mv: 'panf', P: [A.bedroom.x - 2.2, 2.35, A.bedroom.z + 2.9], path: st => { const q = MV.pathWalk(MIA7, st + subStart(), mo7()); return [q.x, 0, q.z]; }, off: [0, 1.15, 0], push: 0.08, who: 'mia_pj' },
+    { at: 'climbed', tag: 'climb', mv: 'arc', L: MID(DANB, v3(MIAB.x + 0.9, MIAB.y, MIAB.z + 0.5), 0.7), a: 24, e: 20, r: 5.8, pan: 8, roll: 6, who: 'mia_pj' },
   ];
   SHOTS[own(7)] = (u, t) => {
-    C.LOOK.home(MOM7);
-    pot.visible = true; pot.position.copy(POT);
-    const tp = wd('us') - 0.15, pat = clamp(spr(t - tp, 6, 0.6), 0, 1) * (1 - ease(seg(t, tp + 0.7, tp + 1.0)));
-    const pl = IX.empty(MOM7, PI + 0.15), sc = Math.sin(t * 10);
-    pl.ik.push(IX.reach('R', POT.clone().add(v3(0.15 * sc, 0.22 + 0.03 * Math.cos(t * 20), 0.1 * Math.cos(t * 10))), 1));
-    if (pat > 0.01) { const hp = head('dan', 0.55).add(v3(0, 0.04 * Math.sin(t * 16), 0)); pl.ik.push(IX.reach('L', hp, pat)); }
-    else pl.ik.push(IX.reach('L', POT.clone().add(v3(-0.25, 0.1, 0)), 0.9));
-    S('dan', DAN7, PI / 2 - 0.35, { t, face: 'c_neutral', faces: [['us', 'c_sus']], lookAt: head('mom'), lookW: 0.9 });
-    const turnK = E.tagIs('ots') ? ease(seg(t, wd('remember') - 0.1, wd('remember') + 0.25)) * (1 - ease(seg(t, wd('mom') - 0.1, wd('mom') + 0.3))) : 0;
-    S('mom', MOM7, PI + 0.15 + 1.3 * Math.max(turnK, pat), { t, ix: pl, face: 'c_happy', faces: [['us', 'c_sad']], say: { mode: 'flap', gesture: false }, headX: 0.12 * (1 - pat) });
-    E.addRot(CH.mom.P.Torso, 0.04 * Math.cos(t * 10) * (1 - pat), 0.07 * sc * (1 - pat), 0);   // the scrub rocks her shoulders
+    if (E.tagIs('dock')) {
+      C.LOOK.night(v3(0, 0, 18)); C.put('crate', at(A.mayor, 0, -0.85, 0), 0);
+      for (const [id, P] of [['fish1', L7A], ['fish2', L7B]]) { walkPath(id, P, t, { ...lo7, face: F(id).base, mv: [arms(1, [1.45, 0, 0.2], null, { verb: 'walk' })] }); C.hold('lantern', id, 'R', { s: 1.7 }); }  // lantern held up and out (at s 1 it was a speck at the hip)
+    } else if (E.tagIs('door')) {
+      C.LOOK.bedroom(A.bedroom);
+      door.rotation.y = DOORA * tw(t, wd('my') - 0.08, 0.3);
+      walkPath('mia_pj', MIA7, t, { ...mo7(), face: F('mia_pj').worried });
+      S('dan', DANB, RYB, { t, sit: 1, face: F('dan', 7).base, mv: [LAP] });
+    } else {
+      C.LOOK.bedroom(A.bedroom); door.rotation.y = DOORA;
+      // she climbs on: from beside the bed up onto the mattress, turning to sit (0.3 s), then slides in next to him (0.25 s)
+      // she stands at the bed side, hops up onto the mattress edge (up first: 0.15 s), turns and sits (0.2 s), then shuffles in
+      // under the cover beside him (0.25 s). Up before in, so her legs never cut diagonally through the bed side.
+      const t0 = wd('climbed') - 0.06, up = tw(t, t0, 0.15), sit = tw(t, t0 + 0.15, 0.2), slide = tw(t, t0 + 0.4, 0.25);
+      const P0 = v3(MIAB.x + 1.15, 0, MIAB.z + 0.55), EDGEY = MAT + 0.05 + sitY('mia_pj'), P1 = v3(MIAB.x + 0.5, EDGEY, MIAB.z + 0.3);
+      const p = v3(lerp(P0.x, P1.x, sit), lerp(0, EDGEY, up), lerp(P0.z, P1.z, sit)).lerp(MIAB, slide);
+      S('mia_pj', p, RYB, { t, sit,   // she faces the lens throughout (turned to the bed she had her back to it: lint FAIL)
+        face: F('mia_pj').worried, mv: sit > 0.99 ? [LAP] : [] });
+      S('dan', DANB, RYB, { t, sit: 1, face: F('dan', 7).base, faces: [['bed', F('dan', 7).worried]], lookAt: head('mia_pj'), lookW: 0.3, mv: [LAP] }); headOnly('dan');
+    }
   };
 
-  // ============================================================== 8  On ticket day, every kid lined up at the gate.
-  // shots 20-21: top-down: the kids stream in and settle into one line snaking to the gate / Daniel and Mia walk hand in hand into it
-  const HAND8 = [[7.5, -19.6], [2.2, -18.9]], h8 = () => ({ speed: 1.45, t0: wd('lined') - 0.5 });
+  // ================================================================ 8  She's eight, and she was shaking.
+  // shots 23-24: Mia in bed holding the blanket up to her chin / closer, she shivers
+  const miaBed = (t, o = {}) => S('mia_pj', MIAB, RYB, { t, sit: 1, ...o });
+  const danBed = (t, o = {}) => { S('dan', DANB, RYB, { t, sit: 1, face: F('dan', 8).worried, lookAt: head('mia_pj'), lookW: 0.25, mv: [LAP], ...o }); headOnly('dan'); };
+  const chin = w => arms(1, [lerp(0.3, 1.05, w), 0, lerp(0.1, -0.45, w)], [lerp(0.3, 1.05, w), 0, lerp(-0.1, 0.45, w)]); // from the lap to arms crossed tight over her chest (cold, scared), not held out
   SUB[own(8)] = [
-    { tag: 'top', mv: 'orbit', L: [0, 0, -29], a: 0, r: 30, pan: 20 },
-    { at: 'lined', tag: 'walk', mv: 'truck', path: st => { const q = MV.pathWalk(HAND8, st + subStart(), h8()); return [q.x, 0, q.z]; }, a: -72, e: 5, r: 4.8, off: [0, 1.05, 0], roll: [0, -3] },
+    { tag: 'a', mv: 'push', L: NK(MIAB, 'mia_pj', 0.6), a: azF(RYB, 20), e: 10, r: 3.9, push: 0.07, who: 'mia_pj' },
+    { at: 'and', tag: 'b', mv: 'npush', L: NK(MIAB, 'mia_pj', 0.66), a: azF(RYB, 8), e: 8, r: 3.3, push: 0.12, who: 'mia_pj' },
   ];
   SHOTS[own(8)] = (u, t) => {
-    C.LOOK.morning(P3(0, 0, -28)); sunAt(P3(0, 0, -28)); lifted();
-    crowd('line', [[0, 'walk', { dir: PI, wrap: 18, speed: 1.5 }], [wd('lined') - 0.3, 'stand', { at: [0, 1, -45] }]]);
-    if (E.tagIs('walk')) {
-      const q = MV.pathWalk(HAND8, t, h8()), pa = P3(q.x, 0, q.z);
-      const pm = pa.clone().add(IX.right(q.ry).multiplyScalar(0.95));
-      IX.run(S, CH, { kind: 'hands', a: 'dan', b: 'mia', pa: [pa.x, 0, pa.z], pb: [pm.x, 0, pm.z], ry: q.ry, at: -1, ph: q.dist / 0.9,
-        poseA: { walk: 0, dist: q.dist, face: 'c_worried' }, poseB: { walk: 0, dist: q.dist * 1.15, face: 'c_grin', act: [[0, 'skip', { upper: 'T', w: 0.3 }]] } }, t, wd);
-    } else {
-      walkPath('doctor', [[-5, -38.6], [-1, -38.6]], t, { speed: 1.3, t0: 0 });
+    C.LOOK.bedroom(A.bedroom);
+    if (E.tagIs('a')) miaBed(t, { face: F('mia_pj').worried, mv: [chin(tw(t, 0.05, 0.25))] });
+    else {
+      const shiver = 0.07 * Math.sin(t * 2 * PI * 7);
+      miaBed(t, { face: 'c_worried', faces: [['shaking', 'c_worried_open']], mv: [chin(1), { rot: [['Torso', 0, shiver, 0]] }] });
     }
+    danBed(t);
   };
 
-  // ============================================================== 9  A doctor with a gold stethoscope listened to every kid's heart.
-  // shots 22-23: the doctor walks down the line, the gold stethoscope glinting, kids leaning away (truck) / he kneels, presses the
-  // stethoscope to a boy's chest, shakes his head; the boy walks off
-  const DOCW = [[1.45, -36.6], [1.5, -29.2]], dw = () => ({ speed: 1.35, t0: -0.4 });
-  const KID = P3(GF.x, 0, GF.z);
-  // QA (story clarity): the doctor kneels at the kid's side, not between him and the lens, so the kid's face and the gold disc on
-  // his chest read front-on (from behind the kid the check read as a hug)
-  const DOCS = P3(GF.x + 0.82, 0, GF.z - 0.42), DOCRY = hd(DOCS, KID);
+  // ================================================================ 9  "What if they pick me?" she said.
+  // shot 25: over Daniel's shoulder, Mia whispers, her hand gripping his sleeve
+  SPK[own(9)] = 'mia_pj';
+  const RY9 = RYB + 0.45; // turned toward him
   SUB[own(9)] = [
-    { tag: 'walk', mv: 'truck', path: st => { const q = MV.pathWalk(DOCW, st + subStart(), dw()); return [q.x, 0, q.z]; }, a: 28, e: 6, r: 5.0, off: [0, 1.8, 0], push: 0.22 }, // QA: a push on top of the follow (measured static)
-    { at: 'listened', tag: 'kneel', L: [0.2, 1.0, -37.3], a: 212, e: 2, r: 4.0, push: 0.15 }, // QA: side-front, so the gold disc on the kid's chest and his face read
+    { tag: 'ots', mv: 'npush', L: NK(MIAB, 'mia_pj', 0.8), a: azF(RY9, 12), e: 10, r: 3.0, push: 0.13, who: 'mia_pj' },
   ];
   SHOTS[own(9)] = (u, t) => {
-    C.LOOK.morning(P3(0, 0, -34)); sunAt(P3(0, 0, -34)); lifted();
-    if (E.tagIs('walk')) {
-      walkPath('doctor', DOCW, t, { ...dw(), face: 'c_happy', lookAt: P3(0, 1.2, -33), lookW: 0.5 });
-      crowd('line', [[0, 'stand', { at: [0, 1, -45] }], [0.15, 'look', { at: [1.5, 2, -33], react: 0.3 }]]);
-    } else {
-      const tk = wd('listened') - 0.35, tr = tk + 0.45, tsh = wd('heart') - 0.4, tl = wd('heart') + 0.0;
-      const pl = IX.empty(DOCS, DOCRY), w = clamp(spr(t - tr, 6, 0.6), 0, 1) * (1 - ease(seg(t, tl, tl + 0.3)));
-      pl.ik.push(IX.reach('R', { ch: CH.a1kid, at: [0.45, 0.35, -0.75] }, w));
-      // the boy first (the reach lands on his real chest), walking off once he is turned away
-      if (t < tl) S('a1kid', KID, 0, { t, face: 'c_worried', lookAt: DOCS.clone().add(v3(0, 1.45, 0)), lookW: 0.9 }); // QA: eyes on the doctor, the face stays readable
-      else walkPath('a1kid', [[KID.x, KID.z], [KID.x + 1.2, KID.z + 1.5], [KID.x + 3.2, KID.z + 3.5]], t, { speed: 1.4, t0: tl, sad: 1, face: 'c_sad' });
-      M_('doctor', DOCS, DOCRY, MV.kneel(t, { t0: tk, bow: 0.25 }), { ix: pl, face: 'c_neutral', headY: t > tsh ? 0.35 * Math.sin((t - tsh) * 16) * clamp(1 - (t - tsh) / 0.6) : 0 });
-      if (w > 0.05) C.hold('steth', 'doctor', 'R');
-      crowd('line', [[0, 'stand', { at: [0, 1, -45] }]]);
-    }
+    C.LOOK.bedroom(A.bedroom);
+    // her body stays square in the bed (turning it swung her legs out through the bed side); her head turns to him and her
+    // RIGHT hand (his side) holds his sleeve; one acting layer: the mouth flaps, no talking gesture
+    danBed(t, { lookAt: at(MIAB, 0, 1.45, 0), lookW: 0.35 });   // posed first, so her look reads his head on this frame
+    S('mia_pj', MIAB, RYB, { t, sit: 1, face: 'c_worried', say: { mode: 'flap', gesture: false }, lookAt: head('dan'), lookW: 0.6, mv: [arms(1, [0.55, 0, 0.42], [0.3, 0, -0.1])] }); headOnly('mia_pj');
   };
 
-  // ============================================================== 10  Just the heart. Nothing else.
-  // shots 24-25: the kid with an arm in a sling holds it out, the doctor pushes it aside and listens only to the chest /
-  // Daniel leans out of the line to see, front-on
-  const DANL = P3(1.55, 0, -29.6);
+  // ================================================================ 10  "Then I'll jump in for you," I said.
+  // shot 26: the two of them in bed from high 3/4, Daniel's arm round her shoulders, Mia leans in
+  SPK[own(10)] = 'dan';
   SUB[own(10)] = [
-    { tag: 'sling', L: [0.2, 1.0, -37.3], a: 214, e: 2, r: 4.2, push: 0.14, roll: [0, 6] }, // QA: the arm pushed aside, the disc on the chest
-    { at: 'nothing', tag: 'dan', L: [1.9, 1.75, -29.8], a: 195, e: 4, r: 3.0, push: 0.14 }, // a push on his worried lean (the pull-out share was over the reference range)
+    { tag: 'pair', mv: 'arc', L: MID(DANB, MIAB, 1.0), a: azF(RYB, 24), e: 20, r: 4.2, pan: -8, roll: -6, who: 'dan' },
   ];
   SHOTS[own(10)] = (u, t) => {
-    C.LOOK.morning(P3(0, 0, -33)); sunAt(P3(0, 0, -33)); lifted();
-    crowd('line', [[0, 'stand', { at: [0, 1, -45] }]]);
-    if (E.tagIs('sling')) {
-      const tp = wd('just') + 0.12;   // the push
-      const armOut = t < tp + 0.1 ? clamp((t + 0.2) / 0.25) : 1 - ease(seg(t, tp + 0.05, tp + 0.3));
-      const bk = ease(seg(t, tp + 0.05, tp + 0.4)), kp = KID.clone().add(v3(0.12 * bk, 0, 0.28 * bk));
-      S('a1sling', kp, 0, { t, point: armOut, face: 'c_sad', faces: [['heart', 'c_worried']], headX: 0.35 * ease(seg(t, tp + 0.2, tp + 0.5)) });
-      E.addRot(CH.a1sling.P.Torso, -0.12 * Math.sin(PI * clamp((t - tp) / 0.4)), 0, 0);
-      const pl = IX.empty(DOCS, DOCRY);
-      const sw = ease(seg(t, tp - 0.2, tp + 0.25));
-      pl.ik.push(IX.reach('L', handPos('a1sling', 'R').add(v3(0.25 * sw, -0.15 * sw, 0)), clamp(spr(t - (tp - 0.35), 6, 0.6), 0, 1) * (1 - ease(seg(t, tp + 0.35, tp + 0.6)))));
-      pl.ik.push(IX.reach('R', { ch: CH.a1sling, at: [0.45, 0.35, -0.75] }, clamp(spr(t - (tp + 0.1), 6, 0.6), 0, 1)));
-      M_('doctor', DOCS, DOCRY, MV.kneel(t, { t0: -1, bow: 0.25 }), { ix: pl, face: 'c_neutral' });
-      C.hold('steth', 'doctor', 'R');
-    } else {
-      const tn = wd('nothing') - 0.1, lean = clamp(spr(t - tn, 5, 0.6), 0, 1.1);
-      const q = MV.pathWalk([[DANL.x, DANL.z], [DANL.x + 0.9, DANL.z - 0.25]], t, { speed: 1.6, t0: tn - 0.15 });
-      S('dan', P3(q.x, 0, q.z), 0.05, { t, walk: 0, dist: q.dist, face: 'c_worried', faces: [['else', 'c_worried_open', wd('else') + 0.35]], headY: -0.35 * lean, lookAt: P3(0, 1.2, -38), lookW: 0.6 });
-      E.addRot(CH.dan.P.Torso, 0.08 * lean, 0, -0.16 * lean);   // the lean out of the line, from the waist
-      const hop = Math.floor((t + 0.1) / 0.5);
-      M_('mia', P3(1.45, 0, -28.4), 0.2, MV.jump(t, { t0: hop * 0.5 - 0.1, h: 0.22, fwd: 0, dur: 0.36, crouch: 0.08 }), { face: 'c_grin' });
-    }
+    C.LOOK.bedroom(A.bedroom);
+    const lean = tw(t, wd('jump') - 0.05, 0.25), hug = tw(t, 0.02, 0.25);
+    S('mia_pj', MIAB, RYB, { t, sit: 1, face: F('mia_pj').worried, faces: [['you', 'c_neutral']], mv: [LAP, { rot: [['Torso', 0, 0, -0.14 * lean]] }] });
+    S('dan', DANB, RYB, { t, sit: 1, face: 'dn_happy', say: { mode: 'flap', gesture: false }, mv: [LAP] });
+    // his left arm over her far shoulder: the hand lands ON her shoulder box (armTo after the pose)
+    CH.mia_pj.g.updateMatrixWorld(true);
+    armTo('dan', 'L', CH.mia_pj.P.ArmR.getWorldPosition(v3(0, 0, 0)).add(v3(0.05, 0.32, -0.12)), hug); // on her NEAR shoulder (the far one put his arm behind her head)
   };
 
-  // ============================================================== 11  At Mia, he listened for a really long time.
-  // shots 26-27: the doctor kneels at Mia, the stethoscope to her chest / CU of his face, eyes shut, head tilted, Mia's shoulder in front
-  const MIA11 = P3(GF.x, 0, GF.z);
+  // ================================================================ 11  In the morning, Mom made my favorite pancakes.
+  // shots 27-29: the morning kitchen, Daniel walks in / Mom turns from the stove with the stack / she slides it in front of him
+  const SDn = A.seatDan, DAN11 = v3(SDn.x, SDn.y + sitY('dan'), SDn.z), RY11 = faceTo(DAN11, v3(SDn.x, DAN11.y, A.table.z));
+  const WALK11 = [[A.kDoor.x + 0.4, A.kDoor.z - 0.1], [SDn.x - 1.8, SDn.z + 0.4], [SDn.x - 0.9, SDn.z - 0.4]], wo11 = { t0: -0.5, speed: 4.6 * 0.8 };
+  const STOVE = v3(A.stove.x + 0.3, 0, A.stove.z + 1.05), MOM11 = v3(SDn.x + 1.35, 0, SDn.z + 0.1 + 0.55 * Math.sign(A.table.z - SDn.z));   // beside his chair (in front of it she filled the lens)
+  const STOVE_RY = faceTo(STOVE, v3(A.stove.x + 0.3, 0, A.stove.z - 3));
+  const stack = id => { const l = handPos(id, 'L'), r = handPos(id, 'R'); return v3((l.x + r.x) / 2, (l.y + r.y) / 2 + 0.04, (l.z + r.z) / 2); };
   SUB[own(11)] = [
-    { tag: 'kneel', L: [0, 1.35, -37.9], a: 40, e: 12, r: 3.9, push: 0.14 },
-    { at: 'really', tag: 'cu', L: [0.05, 1.55, -38.4], a: 22, e: 2, r: 1.85, push: 0.12, roll: [-5, 0], keepNear: true },
+    { tag: 'walk', mv: 'panf', P: [A.kitchen.x + 3.2, 3.2, A.kitchen.z - 3.4], path: st => { const q = MV.pathWalk(WALK11, st + subStart(), wo11); return [q.x, 0, q.z]; }, off: [0, 1.3, 0], push: 0.06, who: 'dan' },
+    { at: 'mom', tag: 'stove', mv: 'push', L: NK(STOVE, 'mom', 0.7), a: azF(faceTo(STOVE, MOM11), -34), e: 10, r: 4.4, push: 0.06, who: 'mom' },
+    { at: 'pancakes', tag: 'serve', mv: 'npush', L: NK(DAN11, 'dan', 0.62), a: azF(RY11, -14), e: 12, r: 4.6, push: 0.13, who: 'dan' }, // Mom beside him in frame (her arm alone crossed the frame edge)
   ];
   SHOTS[own(11)] = (u, t) => {
-    C.LOOK.morning(MIA11); sunAt(MIA11); lifted();
-    const tk = 0.0, w = clamp(spr(t - 0.45, 5, 0.6), 0, 1);
-    const gl = E.tagIs('kneel') ? ease(seg(t, 0.25, 0.55)) * (1 - ease(seg(t, wd('listened') + 0.2, wd('listened') + 0.45))) : 0;
-    S('mia', MIA11, 0, { t, face: 'c_worried', faces: [['really', 'c_shock']], headX: 0.2 * (1 - gl), headY: -1.1 * gl, calm: true });
-    E.addRot(CH.mia.P.Torso, 0, -0.3 * gl, 0);
-    const sx = 0.12 * Math.sin(t * 2.3), sy = 0.1 * Math.sin(t * 1.7 + 1);  // the chest piece wanders slowly over her chest
-    const pl = IX.empty(DOC, PI); pl.ik.push(IX.reach('R', { ch: CH.mia, at: [0.45 + sx, 0.35 + sy, -0.75] }, w));
-    const tilt = ease(seg(t, wd('listened'), wd('really') + 0.6));
-    M_('doctor', DOC, PI, MV.kneel(t, { t0: tk - 0.2, bow: 0.2 }), { ix: pl, face: 'c_neutral', faces: [['listened', 'sleep']], headY: 0.0, headX: -0.1 * tilt + 0.06 * Math.sin(t * 3.2) * tilt });
-    E.addRot(CH.doctor.P.Head, 0, 0, 0.32 * tilt);   // the head tilts over as he listens (slow, linear: 'a really long time')
-    C.hold('steth', 'doctor', 'R');
-    crowd('line', [[0, 'stand', { at: [0, 1, -45] }]]);
+    C.LOOK.kitchen(A.table); coat.visible = false;
+    if (E.tagIs('walk')) {
+      walkPath('dan', WALK11, t, { ...wo11, face: F('dan', 11).base });
+      S('mom', STOVE, STOVE_RY, { t, face: F('mom').sad, mv: [arms(1, [1.25, 0, -0.12], [1.25, 0, 0.12])] });
+      C.put('pancakes', stack('mom'), STOVE_RY);
+    } else if (E.tagIs('stove')) {
+      // her back to the room at the stove, she turns with the plate in both hands (a 0.4 s linear turn)
+      const k = tw(t, wd('mom') - 0.04, 0.35, 'linear'), ry = lerp(STOVE_RY, faceTo(STOVE, MOM11), 0.45 + 0.55 * k);
+      S('mom', STOVE, ry, { t, face: F('mom').sad, mv: [arms(1, [1.25, 0, -0.12], [1.25, 0, 0.12])] });
+      C.put('pancakes', stack('mom'), ry);
+      S('dan', DAN11, RY11, { t, sit: 1, face: F('dan', 11).base });
+    } else {
+      const t0 = wd('pancakes') - 0.08, k = tw(t, t0, 0.3);
+      S('mom', MOM11, faceTo(MOM11, A.plate), { t, face: F('mom').sad, mv: [arms(1, [lerp(1.05, 1.4, k), 0, 0.05], null)] });
+      const hp = handPos('mom', 'R'), dst = at(A.plate, 0, 0.005, 0);
+      C.put('pancakes', v3(lerp(hp.x, dst.x, k), lerp(hp.y - 0.1, dst.y, k), lerp(hp.z, dst.z, k)), 0);
+      S('dan', DAN11, RY11, { t, sit: 1, face: F('dan', 11).base, faces: [['pancakes', F('dan', 11).happy]], mv: [{ rot: [['Torso', 0.08 * tw(t, t0 + 0.2, 0.2), 0, 0]] }] });
+    }
   };
 
-  // ============================================================== 12  "This one is perfect," he said.
-  // shot 28: the doctor stands up fast, points at Mia and talks, then lifts her arm like a champion
-  SPK[own(12)] = 'doctor';
-  // restaged (life pass): he springs up from the kneel pointing at her and talking; on "perfect" she spins round to face the
-  // line (and us), he steps in beside her, grabs her wrist and hoists her arm like a champion. Both faces read.
-  const MIA12 = MIA11.clone().add(v3(-0.3, 0, 0)), DS12 = DOC.clone().add(v3(0.25, 0, 0)), DE12 = MIA12.clone().add(v3(-0.8, 0, -0.2)); // he ends on her far side (-X), never between her and the lens
-  SUB[own(12)] = [{ tag: 'perfect', L: [-0.4, 1.6, -37.7], a: 26, e: -6, r: 4.4, push: 0.16 }];
+  // ================================================================ 12  But she wouldn't look at me. Not once.
+  // shots 30-31: the two-shot: Daniel looks up at Mom, on "look" she turns her whole body away from him (toward us) / her MCU,
+  // eyes down, Daniel small behind her
+  const MOM12 = v3(SDn.x - 1.3, 0, SDn.z + 0.25), RYM12a = faceTo(MOM12, DAN11), RYM12b = faceTo(MOM12, v3(MOM12.x - 0.8, 0, MOM12.z + 4));
+  SUB[own(12)] = [
+    { tag: 'two', mv: 'npush', L: MID(V3(NK(DAN11, 'dan', 0.62)), V3(NK(MOM12, 'mom', 0.68))), a: azF(RY11, 25), e: 10, r: 5.0, push: 0.13, who: 'dan' }, // from his front-left: both faces clear (from -32 her back covered 40% of his face)
+    { at: 'not', tag: 'mcu', mv: 'push', L: NK(MOM12, 'mom', 0.8), a: azF(RYM12b, 22), e: 9, r: 3.4, fov: 55, push: 0.06, who: 'mom' }, // was r 2.6: an ECU (head 22%)
+  ];
   SHOTS[own(12)] = (u, t) => {
-    C.LOOK.morning(MIA11); sunAt(MIA11); lifted();
-    const tp = wd('perfect'), tt = tp - 0.22, ts = tp - 0.05, up = clamp(spr(t - (tp + 0.3), 5, 0.55), 0, 1.05);
-    M_('mia', MIA12, 0, MV.turn(t, { t0: tt, angle: PI, dur: 0.42 }), { face: 'c_worried', faces: [['perfect', 'c_shock'], ['he', 'c_happy']] });
-    if (up > 0.01) armTo('mia', 'R', MIA12.clone().add(v3(-0.28, 3.4, 0.1)), up);
-    // the doctor: up from the kneel on "This", pointing while he talks; on "perfect" he steps beside her and lifts her arm
-    const q = MV.pathWalk([[DS12.x, DS12.z], [DE12.x, DE12.z]], t, { speed: 1.9, t0: ts });
-    const dp = P3(q.x, 0, q.z), dry = PI + 0.15 * (1 - ease(seg(t, ts, ts + 0.5))), pl = IX.empty(dp, dry);
-    if (up > 0.01) pl.ik.push(IX.reach('L', handPos('mia', 'R').add(v3(0.0, -0.05, 0)), up));
-    const pt = clamp(spr(t - 0.25, 7, 0.5), 0, 1.1) * (1 - ease(seg(t, tp - 0.1, tp + 0.2)));
-    if (t < ts) M_('doctor', dp, dry, MV.kneel(t, { t0: -2, t1: 0.0, bow: 0.2 }), { ix: pl, point: pt, face: 'c_happy', faces: [['perfect', 'c_grin']], say: { mode: 'flap', gesture: false } });
-    else S('doctor', dp, dry, { t, walk: 0, dist: q.dist, ix: pl, face: 'c_grin', say: { mode: 'flap', gesture: false }, lookAt: head('mia'), lookW: 0.4 });
-    // (no line crowd here: its front kid stood between the lens and Mia's turn)
+    C.LOOK.kitchen(A.table); coat.visible = false; C.put('pancakes', at(A.plate, 0, 0.005, 0), 0);
+    const k = tw(t, wd('look') - 0.06, 0.4, 'linear');
+    const away = tw(t, wd('once') - 0.08, 0.15);                // on "once" her head snaps down and away (it drifted for 1.2 s)
+    S('mom', MOM12, lerp(RYM12a, RYM12b, k), { t, face: F('mom').sad, headX: 0.25 * k + 0.12 * away, headY: -0.35 * away });
+    S('dan', DAN11, RY11, { t, sit: 1, face: F('dan', 12).base, lookAt: head('mom'), lookW: 1 }); headOnly('dan'); // his head turns, the chair does not
   };
 
-  // ============================================================== 13  The whole town cheered.
-  // shot 29: wide, high: the square erupts, arms pumping; Mia in front with the ticket up; crane up off the square
-  SUB[own(13)] = [{ tag: 'cheer', mv: 'crane', L: [0, 1.2, -31], a: 20, e: 18, r: 5.5 }]; // from the poor side: the crane rises away from the wall (from a 160 it ran into the wall face)
+  // ================================================================ 13  Dad wasn't even home.
+  // shot 32: Daniel at the table, Dad's empty chair and the empty coat hook; he snaps his head to the chair
+  SUB[own(13)] = [
+    { tag: 'empty', mv: 'pull', L: [DAN11.x + 0.9, 1.75, DAN11.z + 0.7], a: azF(RY11, -40), e: 13, r: 4.6, push: -0.08, who: 'dan' }, // Daniel and Dad's empty chair both in frame
+  ];
   SHOTS[own(13)] = (u, t) => {
-    C.LOOK.morning(P3(0, 0, -28)); sunAt(P3(0, 0, -28)); lifted();
-    crowd('cheer', [[0, 'cheer', { at: [0, 2, -33] }]]);
-    M_('mia', P3(0.2, 0, -32.2), 0.1, MV.cheer(t, { t0: 0, ph: 0.2, jump: 0.8 }), { face: 'c_grin' });
-    C.hold('ticket', 'mia', 'R', { flip: true });
-    S('doctor', P3(-1.2, 0, -33.0), 0.6, { t, clap: 1, face: 'c_happy' });
+    C.LOOK.kitchen(A.table); coat.visible = false; C.put('pancakes', at(A.plate, 0, 0.005, 0), 0);
+    S('dan', DAN11, RY11, { t, sit: 1, face: F('dan', 13).worried, headY: t > wd('dad') + 0.05 ? -0.4 : 0 }); // a 1-frame snap toward Dad's chair (+X; +0.4 turned him away from it)
   };
 
-  // ============================================================== 14  On top of the wall, a rich girl was watching, wrapped in a blanket.
-  // shots 30-32: snap tilt-up from the cheering crowd to a tiny figure on the wall top / low telephoto: the pale girl turns her
-  // head down toward the square, her mom tucks the blanket / MCU: she pulls the blanket tighter, shivering
-  const RM = GIRL.clone().add(v3(0.95, -0.45, -0.55));
+  // ================================================================ 14  I found him down at the harbor, painting something under a big blue tarp.
+  // shots 33-35: Daniel walks the quay toward the shed / Dad at the hull under the lifted flap of the tarp, painting / the boat
+  // under the huge tarp, Dad small beside it
+  const WALK14 = [[19, -6.6], [32.5, -5.2]], wo14 = { t0: -0.35, speed: 4.6 * 0.8 };
+  const DADP = v3(FLAP.x - 0.7, 1.51, FLAP.z + 0.78), RYP = -0.3; // facing the hull (-Z), turned toward the shed door
   SUB[own(14)] = [
-    { tag: 'tilt', mv: 'reveal', L: [0, 4, -30], L1: [2, 30, -42.2], a: -8, e: 9, r: 18, push: 0.25, ez: 'snap' },
-    { at: 'a', tag: 'girl', L: [2.2, 29.3, -42.3], a: 12, e: -17, r: 6.8, fov: 40, push: 0.15, roll: [0, 4] }, // QA: from below, the wall face under her, so 'on top of the wall' reads
-    { at: 'wrapped', tag: 'mcu', L: [2, 29.85, -42.2], a: 8, e: -6, r: 2.6, push: 0.16 },
+    { tag: 'walk', mv: 'follow', path: st => { const q = MV.pathWalk(WALK14, st + subStart(), wo14); return [q.x, 1.5, q.z]; }, a: 12, e: 8, r: 5.6, off: [0, 1.3, 0], who: 'dan' },
+    { at: 'painting', tag: 'paint', mv: 'npush', L: [(FLAP.x + DADP.x) / 2, 2.85, (FLAP.z + DADP.z) / 2 + 0.2], a: 84, e: 10, r: 4.2, push: 0.13, who: 'dad' }, // the brush on the red under the flap
+    { at: 'big', tag: 'tarp', mv: 'npush', L: [A.cradle.x - 0.6, 3.0, A.cradle.z + 0.5], a: -30, e: 12, r: 8, push: 0.13, head: false },  // from the -X side: the cradle chocks sat in front of Dad
   ];
-  const paleOn = (t, o = {}) => { paleFace(); return S('pale', GIRL, PI + (o.ry || 0), { t, face: 'c_sad', calm: true, ...o }); };
+  const painter = (t, o = {}) => {
+    stepLadder.visible = false;
+    C.boat(A.cradle, 0, { dry: true, tarp: true }); tarpW({ Lift: o.lift ?? 1 });
+    C.put('paint', v3(DADP.x - 0.55, 1.52, DADP.z + 0.3), 0.4);
+    const { lift, pos, ry, ...rest } = o;
+    S('dad', pos || DADP, ry ?? RYP, { t, face: F('dad').joy, ...rest });
+  };
   SHOTS[own(14)] = (u, t) => {
-    C.LOOK.cold(GIRL);
-    if (E.tagIs('tilt')) {
-      C.LOOK.morning(P3(0, 0, -30)); sunAt(P3(0, 14, -34)); lifted();
-      crowd('cheer', [[0, 'cheer', { at: [0, 2, -33] }]]);
-      paleOn(t);
-    } else if (E.tagIs('girl')) {
-      const dn = ease(seg(t, wd('watching') - 0.5, wd('watching') + 0.1));
-      paleOn(t, { headX: 0.2 * dn, ry: 0.45 * (1 - dn) });
-      // her mom hurries in along the walkway and tucks the blanket round her shoulders (hands on the blanket, below the faces)
-      const q = MV.pathWalk([[RM.x + 1.9, RM.z + 0.15], [RM.x, RM.z]], t, { speed: 1.5, t0: wd('a') - 0.35 }), rp = P3(q.x, RM.y, q.z);
-      const tw = clamp(spr(t - (wd('watching') - 0.25), 4, 0.6), 0, 1), pl = IX.empty(rp, q.moving > 0.5 ? q.ry : hd(rp, GIRL));
-      pl.ik.push(IX.reach('L', { ch: CH.pale, at: [-0.95, 0.55 + 0.08 * Math.sin(t * 6), -0.2] }, tw));
-      pl.ik.push(IX.reach('R', { ch: CH.pale, at: [-0.6 + 0.15 * Math.sin(t * 6 + 2), 0.15, -0.55] }, tw * 0.9));
-      S('richmom', pl.pos, pl.ry, { t, ix: pl, walk: 0, dist: q.dist, face: 'c_worried', lookAt: head('pale'), lookW: 0.8 });
+    if (E.tagIs('walk')) {
+      C.LOOK.morning(v3(28, 0, -5));
+      walkPath('dan', WALK14, t, { ...wo14, face: F('dan', 14).base });
     } else {
-      const sh = Math.sin(t * 44) * 0.035;
-      paleOn(t, { headX: 0.12, ry: sh, hold: 0.55 + 0.15 * clamp(spr(t - wd('wrapped'), 5, 0.6), 0, 1) });
+      C.LOOK.morning(A.cradle);
+      // two brush strokes on the hull (0.3 s each), the other hand on the hull
+      const s0 = wd(E.tagIs('paint') ? 'painting' : 'big'), stroke = keys(t, [[s0, 0], [s0 + 0.3, 1], [s0 + 0.6, 0], [s0 + 0.9, 1], [s0 + 1.2, 0]], 'sineInOut');
+      if (E.tagIs('paint')) {
+        painter(t, { mv: [arms(1, null, [1.5, 0, -0.1])] });
+        armTo('dad', 'R', v3(FLAP.x - 0.2 + 0.25 * stroke, FLAP.y - 0.12 + 0.12 * stroke, FLAP.z + 0.32), 1);
+      } else {
+        // the wide: he has picked up the paint can (left hand) and dips the brush in it (0.25 s), side-on to us
+        const dip = tw(t, s0 - 0.04, 0.25);                          // one dip, then held (in-and-out read as a spring to the lint)
+        painter(t, { ry: PI - 0.45, headX: 0.3, mv: [arms(1, [lerp(1.25, 0.95, dip), 0, -0.05], [1.15, 0, 0.05])] });
+        C.hold('paint', 'dad', 'L');
+        tarpW({ Lift: 1, FlapA: 0.25 + 0.25 * Math.sin(t * 7.5), FlapB: 0.25 + 0.25 * Math.cos(t * 7.5) });
+      }
+      C.hold('brush', 'dad', 'R');
     }
   };
 
-  // ============================================================== 15  Her face was white as paper.
-  // shot 33: CU of the paper-white face, front-on, dark rings; a small cough jerks her shoulders; a blink on "paper"
-  SUB[own(15)] = [{ tag: 'cu', L: [2, 30.1, -42.2], a: 4, e: -4, r: 1.7, push: 0.2, keepNear: true }];
+  // ================================================================ 15  When he saw me, he pulled the tarp down fast.
+  // shots 36-37: Dad turns from the hull to Daniel and freezes mid-stroke / he yanks the flap down over the paint and stands in
+  // front of it, arms out
+  const DAN15 = v3(A.cradle.x - 3.6, 1.51, A.cradle.z + 4.6);   // nearer and to the -X side: the OTS saw Dad tiny, behind the cradle chocks
+  const RYD = faceTo(DADP, DAN15);                                  // Dad turned to the door, toward Daniel
+  SUB[own(15)] = [
+    { tag: 'saw', mv: 'ots', fg: NK(DAN15, 'dan', 0.8), L: NK(DADP, 'dad', 0.8), push: 0.07, who: 'dad' },
+    { at: 'he#1', tag: 'yank', mv: 'arc', L: [DADP.x - 0.3, 2.7, DADP.z - 0.3], a: azF(RYD, 30), e: 8, r: 5.0, pan: 8, roll: 6, who: 'dad' },
+  ];
   SHOTS[own(15)] = (u, t) => {
-    C.LOOK.cold(GIRL);
-    const tc = wd('white') - 0.05, cg = x => Math.max(0, Math.sin(clamp(x / 0.22) * PI)) * (x > 0 ? 1 : 0), c = Math.max(cg(t - tc), 0.7 * cg(t - tc - 0.28));
-    const dn = ease(seg(t, wd('paper') - 0.1, wd('paper') + 0.3));
-    paleOn(t, { headX: 0.08 + 0.32 * c + 0.18 * dn, headY: -0.3 * dn, ry: 0.03 * Math.sin(t * 31), hold: 0.6 + 0.25 * c, faces: [['white', 'c_sad_open', wd('white') + 0.3], ['paper', 'c_sad', null, { x: true }]] });
-    E.addRot(CH.pale.P.Torso, 0.12 * c, 0, 0);
-  };
-
-  // ============================================================== 16  And she pointed right at Mia.
-  // shots 34-35: low angle: she raises her arm and points down / BIG dolly from the wall top down her arm-line onto Mia;
-  // the crowd turns to look up, Mia alone freezes
-  const MIA16 = P3(0.6, 0, -31.2);
-  SUB[own(16)] = [
-    { tag: 'point', P: [GIRL.x - 2.4, GIRL.y + 1.2, GIRL.z + 2.1], L: [GIRL.x - 0.25, GIRL.y + 1.3, GIRL.z + 0.45], push: 0.18, roll: [0, -3] },
-    { at: 'at', tag: 'dolly', mv: 'dolly', L: [0.6, 1.5, -31.2], a: 176, e: 36, r: 10, push: 0.9 },
-  ];
-  SHOTS[own(16)] = (u, t) => {
-    if (E.tagIs('point')) {
-      C.LOOK.cold(GIRL);
-      paleFace(); S('pale', GIRL, PI, { t, face: 'c_sad', faces: [['pointed', 'blank']], calm: true });
-      // aimed at Mia but flattened (the true line hangs straight down and reads as no point); a small jab on "right" and "Mia"
-      const jab = 0.25 * (Math.exp(-6 * Math.max(0, t - wd('right'))) * (t > wd('right') ? 1 : 0) + Math.exp(-6 * Math.max(0, t - wd('mia'))) * (t > wd('mia') ? 1 : 0));
-      armTo('pale', 'R', P3(GIRL.x + 1.6, GIRL.y - 0.2 - jab, GIRL.z + 2.4), // across the frame, down (the lens is off her right)
-        clamp(spr(t - (wd('pointed') - 0.12), 7, 0.5), 0, 1.1));
-      E.addRot(CH.pale.P.Torso, 0.08 * ease(seg(t, wd('pointed') - 0.1, wd('pointed') + 0.2)), 0, 0); // she leans over the rail into it
+    C.LOOK.morning(A.cradle);
+    if (E.tagIs('saw')) {
+      const turn = tw(t, 0.0, 0.25);
+      painter(t, { ry: lerp(RYP, RYD, 0.5 + 0.5 * turn), faces: [['saw', F('dad').shock]], mv: [arms(1, [lerp(1.9, 1.6, turn), 0, 0.12], [lerp(1.5, 0.2, turn), 0, -0.1])] });
+      C.hold('brush', 'dad', 'R');
+      S('dan', DAN15, faceTo(DAN15, DADP), { t, face: F('dan', 15).base });
     } else {
-      C.LOOK.morning(MIA16); sunAt(MIA16); lifted();
-      crowd('cheer', [[0, 'cheer', { at: [0, 2, -33] }], [wd('at') + 0.2, 'look', { at: [2, 28, -42], react: 0.35 }]]);
-      const tf = wd('mia') - 0.05;
-      S('mia', MIA16, 0, { t, face: 'c_happy', faces: [['mia', 'c_worried']], headX: t > tf ? -0.3 * clamp((t - tf) / 0.1) : 0, armsUp: t < tf ? 0.7 : 0.7 * (1 - ease(seg(t, tf, tf + 0.25))) });
+      // he spins back to the hull (0.2 s linear), both arms go up to the flap and yank it down (0.25 s, the cloth follows), he
+      // spins round to Daniel again (0.2 s) and spreads his arms in front of it. (Facing Daniel, his one arm reaching back
+      // for a flap hidden behind his body read as a wave.)
+      const ty = wd('pulled') - 0.1, dA = ((RYP - RYD + 3 * PI) % (2 * PI)) - PI;
+      const back = tw(t, ty - 0.05, 0.2, 'linear'), yank = tw(t, ty + 0.15, 0.25, 'linear'), fwd = tw(t, ty + 0.45, 0.2, 'linear'), out = tw(t, ty + 0.6, 0.2);
+      const ax = lerp(lerp(0.2, 2.6, back), 0.6, yank);
+      painter(t, { ry: RYD + dA * back * (1 - fwd), lift: 1 - yank, face: F('dad').worried, faces: [['fast', 'c_neutral']],
+        mv: [arms(1, [ax, 0, 0.15], [ax, 0, -0.15]), arms(out, [0.45, 0, 1.15], [0.45, 0, -1.15])] });
+      C.hold('brush', 'dad', 'R');
     }
   };
-
-  // ============================================================== 17  "I thought nobody over there gets sick," I said.
-  // shots 36-37: Daniel points up at the wall and talks to Mom (front-on) / two-shot: Mom grabs his pointing arm and pulls it down
-  SPK[own(17)] = 'dan';
-  const DAN17 = FAM.clone(), MOM17 = FAM.clone().add(v3(-1.1, 0, -0.6));
-  SUB[own(17)] = [
-    { tag: 'point', L: [FAM.x - 0.2, 1.9, FAM.z], a: 10, e: 4, r: 3.4, push: 0.15 },
-    { at: 'i#1', tag: 'grab', L: [FAM.x - 0.6, 1.9, FAM.z], a: 12, e: 6, r: 4.0, push: 0.14, roll: [0, 4] },
-  ];
-  SHOTS[own(17)] = (u, t) => {
-    C.LOOK.morning(FAM); sunAt(FAM); lifted();
-    crowd('cheer', [[0, 'stand', { at: [0, 2, -33] }]]);
-    const tg = wd('i', 1) + 0.05, aim = GIRL.clone().add(v3(0, 1.4, 0));
-    const pw = clamp(spr(t - 0.15, 7, 0.5), 0, 1.1), jab = t < tg ? 0.35 * Math.max(0, Math.sin(t * 2 * PI * 2.2)) : 0;
-    // Dan points up (talking, the arm jabbing at 2.2 Hz); on "I" Mom steps in, takes his wrist and pulls the arm down; his head turns to her
-    const down = ease(seg(t, tg + 0.1, tg + 0.45)), take = ease(seg(t, tg - 0.12, tg + 0.12));
-    const dlook = MOM17.clone().add(v3(0, 1.9, 0));
-    const toMom = t > tg ? 0.5 * take : 0.6 * ease(seg(t, wd('over') - 0.1, wd('over') + 0.05)) * (1 - ease(seg(t, wd('sick') - 0.1, wd('sick') + 0.05)));
-    S('dan', DAN17, PI - 0.35 - 0.2 * take, { t, face: t < tg ? 'c_worried_open' : 'c_worried', say: t < tg ? { mode: 'flap', gesture: false } : null,
-      lookAt: toMom > 0.01 ? dlook : null, lookW: toMom });
-    E.addRot(CH.dan.P.Torso, -0.07 * jab / 0.35, 0.05 * jab / 0.35, 0);
-    const low = DAN17.clone().add(v3(-0.5, 1.0, 0.45));
-    armTo('dan', 'R', aim.clone().lerp(low, down), pw); E.addRot(CH.dan.P.ArmR, 0.9 * jab, 0, 0);   // the jab: a 0.3 rad pump
-    const mp = MOM17.clone().add(v3(0.35 * take, 0, 0.1 * take)), mry = hd(mp, DAN17), pl = IX.empty(mp, mry);
-    if (take > 0.01) pl.ik.push(IX.reach('R', handPos('dan', 'R'), take));
-    S('mom', mp, mry, { t, ix: pl, face: 'c_worried', lookAt: t > tg ? DAN17.clone().add(v3(0, 1.8, 0)) : aim, lookW: 0.6 });
-  };
-
-  // ============================================================== 18  "She's just cold, honey," Mom said.
-  // shots 38-39: Mom talks with a tight smile while steering Mia away by the shoulders (walking toward us) / from behind the pale
-  // girl on the wall top, down to the square: the three walk away, Daniel looks back up
-  SPK[own(18)] = 'mom';
-  const OFF = [[FAM.x - 0.4, FAM.z], [FAM.x + 4.6, FAM.z + 8]], of = () => ({ speed: 1.35, t0: 0.05 });
-  const famWalk = (t, lookBack) => {
-    const q = MV.pathWalk(OFF, t, of()), p = P3(q.x, 0, q.z), back = IX.fwd(q.ry).multiplyScalar(-0.22), side = IX.right(q.ry).multiplyScalar(0.8);
-    walkPath('mia', OFF, t, { ...of(), face: 'c_worried', lookAt: lookBack ? null : GIRL.clone().add(v3(0, 1.4, 0)), lookW: 0.35 });
-    const mp = p.clone().add(back).add(side), pl = IX.empty(mp, q.ry);
-    pl.ik.push(IX.reach('L', { ch: CH.mia, at: [0.55, 0.7, 0.45] }, 1)); // a hand on her back, behind the near shoulder
-    S('mom', mp, q.ry, { t, walk: 0, dist: q.dist * 0.82, ix: pl, face: 'c_happy', say: { mode: 'flap', gesture: false }, lookAt: head('mia'), lookW: 0.35 });
-    const dq = MV.pathWalk(OFF.map(([x, z]) => [x + 1.1, z - 0.9]), t, of());
-    S('dan', P3(dq.x, 0, dq.z), dq.ry, { t, walk: 0, dist: dq.dist, face: 'c_sus', lookAt: lookBack ? GIRL.clone().add(v3(0, 1.4, 0)) : null, lookW: 1 });
-    return q;
-  };
-  SUB[own(18)] = [
-    { tag: 'steer', L: [FAM.x - 0.2, 1.9, FAM.z + 1.6], a: 6, e: 4, r: 3.9, push: 0.14 },
-    { at: 'mom', tag: 'ots', P: [GIRL.x + 3.0, GIRL.y + 3.0, GIRL.z + 1.8], L: [FAM.x - 0.2, 0.6, FAM.z + 2.4], fov: 32, push: 0.12 }, // her POV off the wall top
-  ];
-  SHOTS[own(18)] = (u, t) => {
-    C.LOOK.morning(FAM); sunAt(FAM); lifted();
-    crowd('cheer', [[0, 'cheer', { at: [0, 2, -33] }]]);
-    famWalk(t, E.tagIs('ots'));
-    if (E.tagIs('ots')) { paleFace(); S('pale', GIRL, hd(GIRL, FAM), { t, face: 'blank', calm: true, headX: 0.45 }); }
-  };
-
-  // ============================================================== 19  That night, Mia packed one little bag.
-  // shots 40-41: the poor-side home at night under the black wall, a window light flicks on as Mom walks home / the bedroom corner:
-  // Mia stuffs her teddy into one little bag, Daniel sits on the floor watching
-  const HOMEW = [[1.6, -7.2], [3.4, -10.0]], hw = () => ({ speed: 1.3, t0: -0.2 });
-  const MIA19 = P3(C.A.cot.x + 1.25, 0, C.A.cot.z + 0.3);
-  SUB[own(19)] = [
-    { tag: 'night', L: [4, 3.2, -10], P: [-2.5, 1.6, -2], fov: 55, push: 0.12, roll: [-5, 0],
-      lights: { windows: { base: 0, stagger: 0.35, keys: [['night', 1, { flick: 0.25 }]] } } },
-    { at: 'mia', tag: 'pack', L: [C.A.cot.x + 1.5, 1.2, C.A.cot.z + 0.1], a: -30, e: 10, r: 2.8, push: 0.15, cut: ['kitchen.front', 'kitchen.ceiling', 'kitchen.left'] },
-  ];
-  SHOTS[own(19)] = (u, t) => {
-    if (E.tagIs('night')) {
-      C.LOOK.night(P3(4, 0, -8));
-      walkPath('mom', HOMEW, t, { ...hw(), face: 'c_sad', sad: 1 });
-    } else {
-      C.LOOK.home(MIA19);
-      const cyc = (t * 1.6) % 1, inBag = Math.sin(cyc * PI);
-      const bag = () => { const c = CH.mia; c.g.updateMatrixWorld(true); return c.P.Torso.localToWorld(v3(-1.1, -0.7, -0.6)); };
-      const RY = PI - 0.35, pl = IX.empty(MIA19, RY);
-      S('mia', MIA19, RY, { t, face: 'c_happy' });
-      const hand = bag().lerp(P3(C.A.cot.x + 0.35, 1.0, C.A.cot.z + 0.1), 1 - inBag);
-      pl.ik.push(IX.reach('R', hand, 1)); pl.ik.push(IX.reach('L', hand.clone().add(v3(0.0, 0.05, 0.25)), 0.6));
-      S('mia', MIA19, RY, { t, ix: pl, face: 'c_happy', headX: 0.15 });
-      teddy.visible = true; teddy.position.copy(handPos('mia', 'R')).add(v3(0, -0.05, 0)); teddy.rotation.set(0.3, t * 2, 0);
-      S('dan', MIA19.clone().add(v3(1.3, 0, -0.7)), hd(MIA19.clone().add(v3(1.3, 0, -0.7)), MIA19), { t, sit: 1, face: 'c_sad', lookAt: head('mia'), lookW: 0.8 });
-    }
-  };
+  for (let i = FIRST; i <= LAST; i++) { const f = SHOTS[i]; SHOTS[i] = (u, t) => { noBag(); f(u, t); }; }
 }
 
 // sound cues (absolute seconds), each with its source on screen
 export function events(E, C) {
   const T = E.TIMING.timing, at = (i, w, n = 0) => { const W = T[i].words.filter(o => o.w.toLowerCase().replace(/[^a-z']/g, '') === w); return W[n] ? W[n].s : T[i].start; };
   return [
-    { t: at(0, 'in') - 0.1, id: 'step', s: 'grass' }, { t: at(0, 'in') + 0.45, id: 'step', s: 'grass' }, { t: at(0, 'this') + 0.35, id: 'step', s: 'grass' },
-    { t: at(0, 'poor') - 0.05, id: 'splash', g: 0.5 },                            // the kids' feet in the puddle
-    { t: at(1, 'one') - 0.05, id: 'cheer', g: 0.8 },                              // the crowd behind the winner
-    { t: at(1, 'live') - 0.2, id: 'gate', g: 0.8 },                               // the gate doors opening
-    { t: at(2, 'this'), id: 'cheer', g: 0.6 },
-    { t: at(3, 'really') + 0.6, id: 'boom', g: 0.6 },                             // the gate doors shutting
-    { t: at(6, 'not') + 0.05, id: 'creak', g: 0.6 },                              // the mailbox flap
-    { t: at(13, 'the') - 0.05, id: 'cheer', g: 1.0 },                             // the whole square
-    { t: at(16, 'at') - 0.1, id: 'murmur', dur: 1.4, g: 0.7 },                    // the crowd turning to look up
-    { t: at(19, 'that') + 0.1, id: 'amb', kind: 'night', dur: 1.2, g: 0.6 },
+    { t: 0.05, id: 'amb', kind: 'dawn', dur: 3.6, g: 0.5 },                    // the harbor town (aerial)
+    { t: at(0, 'every') + 0.1, id: 'step', s: 'wood' }, { t: at(0, 'every') + 0.55, id: 'step', s: 'wood' }, // the fishermen on the planks
+    { t: at(0, 'throw') - 0.02, id: 'whoosh', g: 0.5 },                         // their arms swinging
+    { t: at(0, 'into') - 0.08, id: 'splash', g: 0.9 },                          // the splash ring
+    { t: at(1, 'boats') - 0.05, id: 'creak', g: 0.5 },                          // the skiff rocking
+    { t: at(2, 'this') - 0.02, id: 'murmur', dur: 0.9, g: 0.6 },                // the crowd stepping back
+    { t: at(3, 'and') - 0.05, id: 'amb', kind: 'room_night', dur: 1.2, g: 0.7 },
+    { t: at(3, 'who') - 0.05, id: 'amb', kind: 'night', dur: 1.3, g: 0.6 },     // the harbor at night
+    { t: at(4, 'everybody') - 0.05, id: 'amb', kind: 'dawn', dur: 2.5, g: 0.6 }, // the morning quay
+    { t: at(5, 'hit'), id: 'hit', g: 1.0 }, { t: at(5, 'hit') + 0.03, id: 'clunk', g: 0.8 }, { t: at(5, 'hit') + 0.05, id: 'splash', g: 0.7 }, // hull on the rocks
+    { t: at(6, 'we') - 0.05, id: 'amb', kind: 'room_night', dur: 3.4, g: 0.7 },
+    { t: at(7, 'the') - 0.05, id: 'amb', kind: 'night', dur: 1.5, g: 0.6 },
+    { t: at(7, 'my') - 0.06, id: 'door_open', g: 0.8 },                          // the bedroom door
+    { t: at(7, 'climbed') + 0.05, id: 'curtain_swish', g: 0.6 },                 // the blanket
+    { t: at(11, 'in') - 0.05, id: 'amb', kind: 'room_day', dur: 6.0, g: 0.7 },
+    { t: at(11, 'in') + 0.1, id: 'step', s: 'wood' }, { t: at(11, 'in') + 0.38, id: 'step', s: 'wood' },
+    { t: at(11, 'pancakes') + 0.2, id: 'clunk', g: 0.25 },                       // the plate on the table
+    { t: at(14, 'i') + 0.1, id: 'step', s: 'wood' }, { t: at(14, 'i') + 0.42, id: 'step', s: 'wood' }, { t: at(14, 'i') + 0.74, id: 'step', s: 'wood' },
+    { t: at(14, 'painting') + 0.1, id: 'scratch', g: 0.4 },                      // the brush
+    { t: at(14, 'big') + 0.1, id: 'curtain_swish', g: 0.5 },                     // the tarp flapping
+    { t: at(15, 'pulled') + 0.02, id: 'curtain_swish', g: 0.9 },                 // the tarp yanked down
   ];
 }

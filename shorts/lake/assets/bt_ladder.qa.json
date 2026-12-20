@@ -1,0 +1,31 @@
+{
+ "asset": "bt_ladder",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "960a3a7a198571fe6d31f3516b5e0ca2fad6d903",
+ "fails": [],
+ "stats": {
+  "tris": 244,
+  "parts": 2,
+  "materials": 2,
+  "size": [
+   0.69,
+   2.9,
+   0.09
+  ],
+  "size_in_avatars": [
+   0.3,
+   1.27,
+   0.04
+  ],
+  "min": [
+   -0.345,
+   0.001,
+   -0.045
+  ],
+  "coplanar_pairs_checked": 0,
+  "pieces": 15,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

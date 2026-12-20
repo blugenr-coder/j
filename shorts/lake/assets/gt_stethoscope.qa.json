@@ -1,0 +1,31 @@
+{
+ "asset": "gt_stethoscope",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "968a848e12aa21e7d5305b46cce607a48888142b",
+ "fails": [],
+ "stats": {
+  "tris": 4292,
+  "parts": 4,
+  "materials": 4,
+  "size": [
+   0.472,
+   0.492,
+   0.389
+  ],
+  "size_in_avatars": [
+   0.21,
+   0.22,
+   0.17
+  ],
+  "min": [
+   -0.21,
+   -0.04,
+   -0.136
+  ],
+  "coplanar_pairs_checked": 229,
+  "pieces": 9,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

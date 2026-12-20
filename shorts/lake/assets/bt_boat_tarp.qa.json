@@ -1,0 +1,31 @@
+{
+ "asset": "bt_boat_tarp",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "604beb929a2a653855757dc008c03879211b3200",
+ "fails": [],
+ "stats": {
+  "tris": 7976,
+  "parts": 2,
+  "materials": 2,
+  "size": [
+   6.218,
+   2.71,
+   2.463
+  ],
+  "size_in_avatars": [
+   2.73,
+   1.19,
+   1.08
+  ],
+  "min": [
+   -3.009,
+   0.679,
+   -1.231
+  ],
+  "coplanar_pairs_checked": 3620,
+  "pieces": 1,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

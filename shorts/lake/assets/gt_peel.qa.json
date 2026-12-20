@@ -1,0 +1,45 @@
+{
+ "asset": "gt_peel",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "b6f98204a740cb9d2c89db4593c20c3dfc0a1d58",
+ "fails": [
+  "low-poly-round",
+  "gate-double-sided",
+  "gate-uv-stretch"
+ ],
+ "stats": {
+  "tris": 780,
+  "parts": 2,
+  "materials": 2,
+  "size": [
+   0.481,
+   0.141,
+   0.494
+  ],
+  "size_in_avatars": [
+   0.21,
+   0.06,
+   0.22
+  ],
+  "min": [
+   -0.247,
+   0.014,
+   -0.259
+  ],
+  "coplanar_pairs_checked": 4,
+  "pieces": 5,
+  "px_per_stud": {
+   "BananaPeel": 686.7
+  },
+  "textures": {
+   "BananaPeel": {
+    "w": 512,
+    "h": 128,
+    "blotch": 0.158,
+    "detail": 0.096,
+    "sat": 0.815
+   }
+  }
+ }
+}

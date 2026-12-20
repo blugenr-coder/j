@@ -1,0 +1,49 @@
+{
+ "asset": "kv3_crate",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "52fd0a3eebaaa861b4aebd19326dc2a6228288c1",
+ "fails": [],
+ "stats": {
+  "tris": 180,
+  "parts": 2,
+  "materials": 2,
+  "size": [
+   0.914,
+   0.904,
+   1
+  ],
+  "size_in_avatars": [
+   0.4,
+   0.4,
+   0.44
+  ],
+  "min": [
+   -0.457,
+   0.001,
+   -0.5
+  ],
+  "coplanar_pairs_checked": 80,
+  "pieces": 15,
+  "px_per_stud": {
+   "WoodPlanks_B07A45": 64,
+   "CrateFrame": 64
+  },
+  "textures": {
+   "WoodPlanks_B07A45": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.016,
+    "detail": 0.013,
+    "sat": 0.596
+   },
+   "CrateFrame": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.017,
+    "detail": 0.009,
+    "sat": 0.622
+   }
+  }
+ }
+}

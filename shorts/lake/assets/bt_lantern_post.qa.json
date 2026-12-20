@@ -1,0 +1,41 @@
+{
+ "asset": "bt_lantern_post",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "019349d083b57c431ea3279eb51de572e2a6a64d",
+ "fails": [],
+ "stats": {
+  "tris": 1368,
+  "parts": 5,
+  "materials": 5,
+  "size": [
+   0.86,
+   2.758,
+   0.26
+  ],
+  "size_in_avatars": [
+   0.38,
+   1.21,
+   0.11
+  ],
+  "min": [
+   -0.13,
+   0,
+   -0.13
+  ],
+  "coplanar_pairs_checked": 14,
+  "pieces": 15,
+  "px_per_stud": {
+   "PostWood": 64
+  },
+  "textures": {
+   "PostWood": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.017,
+    "detail": 0.008,
+    "sat": 0.499
+   }
+  }
+ }
+}

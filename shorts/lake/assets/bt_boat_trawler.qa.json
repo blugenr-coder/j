@@ -1,0 +1,31 @@
+{
+ "asset": "bt_boat_trawler",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "1cb207191033a83ff1e1535cc8b3ebffde529fdb",
+ "fails": [],
+ "stats": {
+  "tris": 2372,
+  "parts": 15,
+  "materials": 15,
+  "size": [
+   4.073,
+   7.65,
+   9.037
+  ],
+  "size_in_avatars": [
+   1.79,
+   3.36,
+   3.97
+  ],
+  "min": [
+   -2.037,
+   -0.85,
+   -4.45
+  ],
+  "coplanar_pairs_checked": 236,
+  "pieces": 58,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

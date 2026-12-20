@@ -1,0 +1,31 @@
+{
+ "asset": "bt_rope_moor",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "a6c3ae357243d0d20d94b7b8c7b4e1c86392bffb",
+ "fails": [],
+ "stats": {
+  "tris": 6268,
+  "parts": 5,
+  "materials": 3,
+  "size": [
+   3.03,
+   0.575,
+   0.48
+  ],
+  "size_in_avatars": [
+   1.33,
+   0.25,
+   0.21
+  ],
+  "min": [
+   -0.24,
+   0.001,
+   -0.24
+  ],
+  "coplanar_pairs_checked": 482,
+  "pieces": 18,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

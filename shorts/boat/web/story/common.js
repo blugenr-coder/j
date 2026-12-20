@@ -1,191 +1,244 @@
-// Video #4 "The Golden Ticket": the shared story layer (docs/gt_scaffold.md).
-// Sets (gt_* GLBs placed once in one world, docs/gt_assets_a.md / _b.md / _props.md), set frames, ground height, the cast
-// (web/lib/gt_cast.js, docs/gt_cast.md), crowds, looks per scene, movable props / vehicles / hand props, and the per-frame reset.
-// Act modules (act1.js, act2.js, act3.js) receive the object build() returns as `C` and must not place sets of their own
-// in build order: anything an act adds goes through C.add* so the reset knows about it.
-import { GT_CAST, GT_CROWDS, GT_PROPS, GT_AVATARS, gtMakeOpts, gtDress, gtCrowdProps } from '../lib/gt_cast.js';
+// Video #5 "Dad's New Boat": the shared story layer (docs/bt_scaffold.md).
+// Sets (bt_* GLBs placed once in one world, docs/bt_assets_sets.md), props and the monster (docs/bt_assets_props.md), set frames,
+// ground height, the cast (web/lib/bt_cast.js, docs/bt_cast.md), crowds, looks per scene, movable / hand props, the flat sea,
+// and the per-frame reset. Act modules (act1.js, act2.js, act3.js) receive the object build() returns as `C` and must not
+// place sets of their own: anything shared goes in here so the reset knows about it.
+// Every bt_ GLB loaded here passed `node src/model_qa.js --gate --look` (assets/<name>.qa.json verdict PASS, sha1 = the file)
+// and its turntable sheet (build/qa/<name>_sheet.jpg) was looked at before it was wired in.
+import { BT_CAST, BT_CROWDS, BT_ROLES, BT_AVATARS, btMakeOpts, btDress } from '../lib/bt_cast.js';
+import { ROLES } from '../lib/crowd.js';
+Object.assign(ROLES, BT_ROLES); // the dock crowd's roles (oilskins, knits, aprons, muted own clothes), once, before any buildCrowd
 
 // ---------------------------------------------------------------------------------------------------------- assets
-const SETS = ['gt_wall_gate', 'gt_wall_seg', 'gt_guard_booth', 'gt_poor_lane', 'gt_trash_heap', 'gt_home_int',
-  'gt_rich_street', 'gt_rich_house_a', 'gt_rich_house_b', 'gt_fountain', 'gt_playground',
-  'gt_hospital', 'gt_hosp_lobby', 'gt_hosp_hall', 'gt_hosp_room'];
-const MOVABLE = ['gt_gold_car', 'gt_trash_truck', 'gt_golden_ticket', 'gt_juice_box', 'gt_fire_ext', 'gt_letter', 'gt_bed_sign',
-  'gt_stethoscope_hand', 'gt_peel', 'gt_peel_hat', 'gt_garbage_pile', 'gt_alarm_light'];
-export const ASSETS = [...new Set([...SETS, ...MOVABLE, ...GT_PROPS, 'st_trashcan', 'nt_oak', 'nt_pine_tall', 'nt_bush_round'])];
-export const AVATARS = GT_AVATARS;
+const SETS = ['bt_town', 'bt_dock', 'bt_boat_shed', 'bt_harbor_mouth', 'bt_seabed', 'bt_sea_flat', 'bt_kitchen', 'bt_bedroom',
+  'bt_boat_trawler', 'bt_boat_skiff'];
+// movable things (hidden every frame; C.put / C.hold / C.boat show one for the frame). key -> asset
+const MOVABLE = {
+  boat: 'bt_boat_new', tarp: 'bt_boat_tarp', old: 'bt_boat_old', broken: 'bt_boat_broken',
+  shape: 'bt_sea_shape', seaShadow: 'bt_sea_shadow', mback: 'bt_monster_back', eye: 'bt_monster_eye', jaws: 'bt_monster_jaws', mshadow: 'bt_monster_shadow',
+  bowl: 'bt_name_bowl', key: 'bt_boat_key', contract: 'bt_contract', sign: 'bt_sign_deal', wallet: 'bt_wallet', glasses: 'bt_glasses',
+  pancakes: 'bt_pancakes', paint: 'bt_paint_can', brush: 'bt_paint_brush', ladder: 'bt_ladder', knife: 'bt_knife',
+  rope: 'bt_rope_throw', moor: 'bt_rope_moor', coil: 'bt_rope_coil', oar: 'bt_oar', anchor: 'bt_anchor',
+  crate: 'bt_crate', fishCrate: 'bt_fish_crate', fish: 'bt_fish', lantern: 'bt_lantern', lampPost: 'bt_lantern_post',
+};
+export const ASSETS = [...new Set([...SETS, ...Object.values(MOVABLE)])];
+export const AVATARS = BT_AVATARS; // the cast avatars + the hair donor (av_crowd_05); scene.js loads every av_crowd_* anyway
 
 // ---------------------------------------------------------------------------------------------------------- set frames
-// World offsets of every set (three.js units). The outdoor sets are one continuous world: the poor lane runs along Z toward the
-// wall, the gate section sits at z -45 (poor face z -41.5, rich face z -48.5), the rich street lies beyond it. The hospital and
-// the interiors are far away on their own. SUB specs can author in set-local coordinates with fr: '<key>'.
+// World offsets of every set (three.js units, Y up, sea level y 0 outdoors). The outdoor sets share one world: the town's quay
+// edge runs along x at z 0, the dock runs out from it to z +40, Dad's shed fills the town's ShedLot at x 40, the breakwaters
+// and black rocks of the harbor mouth sit at z +95. The interiors are far away on their own. SUB specs can author in set-local
+// coordinates with fr: '<key>'.
 export const FR = {
-  P: [0, 0, 0],          // gt_poor_lane origin (lane x -4..4, z +32 LaneStart .. -18 LaneEnd; HomeShack x 6.7, z -8.3)
-  G: [0, 0, -45],        // gt_wall_gate origin (gate x -6..6; poor face z +3.5 local; walkway y 28; GateCentre (0, 0, 4.5) local)
-  R: [0, 0, -80],        // gt_rich_street origin (road along X at local z 0; front lawn to local z 12 = world -68)
-  D: [70, 0, 12],        // gt_trash_heap origin (the dump on the poor side; LandSpot local (3.5, 1.7, 4.5))
-  H: [400, 0, 0],        // gt_hospital origin (front z +11, CarStop (0, 0.05, 24.8); back yard z -11..-35, TruckSpot (13, 0.05, -20))
-  L: [1600, 0, 0],       // gt_hosp_lobby (x +-8, z +-6)
-  A: [1800, 0, 0],       // gt_hosp_hall (along X, x -14..14, z +-2.2)
-  M: [1805, 0, -6.6],    // gt_hosp_room, placed on the hall's MiaRoomOrigin (beds' heads at local z -4, door wall local z +4)
-  K: [-1600, 0, 0],      // gt_home_int, the kitchen (x +-3.8, z +-2.8, window on the back wall at local z -2.9)
+  T: [0, 0, 0],          // bt_town (street y 1.50 z -20.3..-0.5, coping 1.53, terraces 9.55 / 17.55; Daniel's house x 20.4 row 1)
+  D: [0, 0, 0],          // bt_dock (deck y 1.55, x -5..5, z -0.4..40; MayorSpot (0, 2.4, 35.5), DanielSpot (0, 1.55, 31.6))
+  B: [40, 0, 0],         // bt_boat_shed (floor 1.51; BoatCradle (0, 2.06, -6.5) local; slipway to local z 10.9)
+  M: [0, 0, 95],         // bt_harbor_mouth (breakwater top 2.2; SailIn -30 -> SailGap 0 -> SailOut 40 -> SailFar 130 local z)
+  K: [-1600, 0, 0],      // bt_kitchen (x +-5.5, z +-4.5, floor 0, table top 1.152)
+  R: [-1700, 0, 0],      // bt_bedroom (x +-4.5, z +-4, floor 0; window on the back wall at z -4 shows the night harbor)
 };
+const WL = { boat: 0.60, old: 0.55, broken: 0.55 }; // waterlines: a hull floats at y = waterY - WL
 
 export function build(E) {
-  const { THREE, PI, v3, clamp, ease, seg, world, place, G, CH, CUR, FRAMES, WALLS, STAGE_RESET, CAP_COL, makeChar, AV_SCALE, AVMETA,
-    buildCrowd, crowdDeps, CROWDS, setGround, std, addBox, look, warm, prac, red, hemi, FC, handPos } = E;
+  const { THREE, PI, v3, clamp, ease, world, scene, place, CH, CUR, FRAMES, WALLS, STAGE_RESET, CAP_COL, makeChar, AV_SCALE, AVMETA, RBX,
+    buildCrowd, crowdDeps, CROWDS, setGround, std, look, warm, prac, red, hemi, fill, FC, MV } = E;
   const V = (k, x = 0, y = 0, z = 0) => v3(FR[k][0] + x, FR[k][1] + y, FR[k][2] + z); // set-local -> world
   for (const k in FR) FRAMES[k] = v3(...FR[k]);
+  const warned = new Set(), warn = m => { if (!warned.has(m)) { warned.add(m); console.warn(m); } };
 
   // ---- per-frame rest state: any node an act animates must be registered (C.node() does it), the reset puts it back
   const REST = [];
   const rest = n => { if (n && !n.userData.__rest) { n.userData.__rest = 1; REST.push([n, n.position.clone(), n.quaternion.clone(), n.scale.clone(), n.visible]); } return n; };
   const resetRest = () => { for (const [n, p, q, s, v] of REST) { n.position.copy(p); n.quaternion.copy(q); n.scale.copy(s); n.visible = v; } };
 
-  // ---- grounds (under the sets' own ground meshes): mud on the poor side, lawn on the rich side and at the hospital
-  const plane = (w, d, x, z, col, y = -0.02) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), std(col, { roughness: 1 })); m.rotation.x = -PI / 2; m.position.set(x, y, z); m.receiveShadow = true; world.add(m); return m; };
-  plane(700, 360, 0, 138, 0x6b5f50);              // poor side: z -42 .. +318
-  plane(700, 360, 0, -228, 0x86a565);             // rich side: z -48 .. -408
-  plane(240, 240, FR.H[0], 0, 0x86a565, -0.03);   // hospital grounds
-
-  // ---- the sets (static, always present; their pivots are reset every frame once an act touches them)
+  // ---- the sets (static, always present)
   const S = {};
-  S.lane = place('gt_poor_lane', V('P'), 0, 1, null, { shadow: true });
-  S.gate = place('gt_wall_gate', V('G'), 0, 1, null, { shadow: true });
-  for (const x of [-50, 50, -90, 90, -130, 130, -170, 170, -210, 210, -250, 250, -290, 290]) place('gt_wall_seg', V('G', x), 0, 1, null, { shadow: Math.abs(x) < 100 });
-  { const b = S.gate.getObjectByName('BoothSpot').getWorldPosition(v3(0, 0, 0)); S.booth = place('gt_guard_booth', b, 0, 1, null, { shadow: true }); }
-  // a road from the gate's rich side to the rich street (the gold car's route)
-  addBox(world, [11, 0.04, 22], [0, 0.02, -58.5 - 0.5], std(0x55575a, { roughness: 0.95 }));
-  S.rich = place('gt_rich_street', V('R'), 0, 1, null, { shadow: true });
-  { const at = n => S.rich.getObjectByName(n).getWorldPosition(v3(0, 0, 0));
-    S.house0 = place('gt_rich_house_a', at('HouseLot_0'), 0, 1, null, { shadow: true }); S.house1 = place('gt_rich_house_b', at('HouseLot_1'), 0, 1, null, { shadow: true });
-    S.house2 = place('gt_rich_house_a', at('HouseLot_2'), 0, 1, null, { shadow: true });
-    S.fountain0 = place('gt_fountain', at('FountainSpot_0')); S.fountain1 = place('gt_fountain', at('FountainSpot_1'));
-    S.playground = place('gt_playground', at('PlaygroundSpot')); }
-  S.heap = place('gt_trash_heap', V('D'), 0, 1, null, { shadow: true });
-  S.hospital = place('gt_hospital', V('H'), 0, 1, null, { shadow: true });
-  S.lobby = place('gt_hosp_lobby', V('L'), 0, 1, null, { shadow: true });
-  S.hall = place('gt_hosp_hall', V('A'), 0, 1, null, { shadow: true });
-  S.room = place('gt_hosp_room', V('M'), 0, 1, null, { shadow: true });
-  S.kitchen = place('gt_home_int', V('K'), 0, 1, null, { shadow: true });
-  // trees behind the shacks and along the rich lawns (hand-placed)
-  for (const [x, z, s] of [[-22, 20, 1.1], [24, 14, 1.0], [-26, -6, 1.2], [27, -20, 1.05], [-30, 34, 0.95]]) place('nt_pine_tall', v3(x, 0, z), x * 0.1, s);
-  for (const [x, z, s] of [[-34, -66, 1.1], [34, -64, 1.0], [-12, -125, 1.15], [18, -127, 1.05]]) place('nt_oak', v3(x, 0, z), z * 0.1, s, null, { shadow: true });
-  // the hospital's trash cans against the back wall
-  for (const k of [0, 1, 2]) { const n = S.hospital.getObjectByName('TrashCanSpot_' + k); if (n) place('st_trashcan', n.getWorldPosition(v3(0, 0, 0)), 0.2 * k); }
-  // the door pane breaks: the shards stay hidden until the smash (gt_assets_b §8)
-  { const ps = S.room.getObjectByName('PaneShards'); if (ps) ps.visible = false; }
+  S.town = place('bt_town', V('T'), 0, 1, null, { shadow: true });
+  S.dock = place('bt_dock', V('D'), 0, 1, null, { shadow: true });
+  S.shed = place('bt_boat_shed', V('B'), 0, 1, null, { shadow: true });
+  S.mouth = place('bt_harbor_mouth', V('M'), 0, 1, null, { shadow: true });
+  S.seabed = place('bt_seabed', v3(0, 0, 0), 0, 1, null, { shadow: false });
+  S.kitchen = place('bt_kitchen', V('K'), 0, 1, null, { shadow: true });
+  S.bedroom = place('bt_bedroom', V('R'), 0, 1, null, { shadow: true });
+  // the sea: one flat opaque plane in one colour per look (REFERENCE_V2 §14.15: no waves, no reflections), its own material
+  S.sea = place('bt_sea_flat', v3(0, 0, 0), 0, 1, null, { clone: true, shadow: false });
+  let seaMat = null; S.sea.traverse(n => { if (n.isMesh) { seaMat = n.material; n.receiveShadow = true; } });
+  const SEA = { day: 0x2e4a5c, grey: 0x34495a, storm: 0x2c3e50, dusk: 0x2e3a56, night: 0x0a1522 };
+  const seaCol = h => { if (seaMat) seaMat.color.setHex(h); };
+  // the underside of the surface and a closed fog-coloured dome, only in the underwater look (the sky never shows under water)
+  const under = new THREE.Group(); world.add(under); under.visible = false;
+  { const ceil = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ color: 0x5f8fa8, roughness: 0.6, emissive: 0x1c3a4c, emissiveIntensity: 0.6 }));
+    ceil.rotation.x = PI / 2; ceil.position.set(0, -0.03, 60); under.add(ceil); // faces down (culled from above)
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(140, 32, 16), new THREE.MeshBasicMaterial({ color: 0x1a3448, side: THREE.BackSide, fog: false }));
+    dome.position.set(0, -6, 45); dome.scale.y = 0.45; under.add(dome); }
 
-  // cut-away walls (SUB spec cut: ['room.front', ...]): registered by name so cutWalls() can hide them per sub-shot
+  // the harbor fleet: trawlers and skiffs at the town berths and on the dock's west side, one hull colour each (many boats)
+  const fleet = [];
+  { const at0 = (s, n) => s.getObjectByName(n).getWorldPosition(v3(0, 0, 0));
+    const F = [['bt_boat_trawler', at0(S.town, 'QuayBoat_0'), PI / 2, '#C0392B'], ['bt_boat_skiff', at0(S.town, 'QuayBoat_1'), PI / 2, '#2E8B57'],
+      ['bt_boat_skiff', at0(S.town, 'QuayBoat_2'), PI / 2, '#E3B23C'], ['bt_boat_trawler', at0(S.town, 'QuayBoat_3'), PI / 2, '#2E8B57'],
+      ['bt_boat_trawler', at0(S.dock, 'FleetA'), PI, '#E3B23C'], ['bt_boat_skiff', at0(S.dock, 'FleetB'), PI, '#C0392B']];
+    F.forEach(([a, p, ry, col], k) => { const ob = place(a, p, ry, 1, { Hull: col }, { shadow: true }); fleet.push({ ob, y: p.y, ry, ph: k * 1.7 }); }); }
+  S.fleet = fleet.map(f => f.ob);
+  const bob = (ob, t, ph = 0, y0 = 0, a = 1) => { ob.position.y = y0 + 0.05 * a * Math.sin(t * 1.3 + ph); ob.rotation.x = 0.03 * a * Math.sin(t * 0.9 + ph); ob.rotation.z = 0.025 * a * Math.sin(t * 1.1 + ph * 1.3); };
+
+  // cut-away walls (SUB spec cut: ['kitchen.front', ...]): registered by name so cutWalls() can hide them per sub-shot
   const wall = (key, set, name) => { const n = S[set].getObjectByName(name); if (n) (WALLS[key] = WALLS[key] || []).push(n); };
-  for (const w of ['WallFront', 'WallBack', 'WallLeft', 'WallRight', 'Ceiling']) { const k = w.replace('Wall', '').toLowerCase(); wall('room.' + k, 'room', w); wall('kitchen.' + k, 'kitchen', w); wall('hall.' + k, 'hall', w); wall('lobby.' + k, 'lobby', w); }
-  wall('room.front', 'room', 'DoorJamb');
+  for (const w of ['WallFront', 'WallBack', 'WallLeft', 'WallRight', 'Ceiling']) { const k = w.replace('Wall', '').toLowerCase(); wall('kitchen.' + k, 'kitchen', w); wall('bedroom.' + k, 'bedroom', w); wall('shed.' + k, 'shed', w); }
 
-  // interior glow panels (material Glow) light up in the hospital looks
-  const hospGlow = []; for (const k of ['lobby', 'hall', 'room']) S[k].traverse(n => { if (n.isMesh && n.material.name === 'Glow' && !hospGlow.includes(n.material)) hospGlow.push(n.material); });
-  const alarmMats = []; for (const k of ['hall', 'room']) S[k].traverse(n => { if (n.isMesh && n.material.name === 'AlarmRed') { n.material = n.material.clone(); alarmMats.push(n.material); } });
+  // Glow* materials (the bedroom diorama's moon and stars, the lantern glass, the monster eye) do not match the engine's GLOWS
+  // rule (Window / LampGlass / Glow): they are lit here by the night looks and put back by the reset
+  const glowMats = [];
+  for (const k in S) if (S[k] && S[k].traverse) S[k].traverse(n => { if (n.isMesh && /^Glow/.test(n.material.name || '') && !glowMats.includes(n.material)) glowMats.push(n.material); });
+  const glow0 = glowMats.map(m => [m.emissive.clone(), m.emissiveIntensity]);
+  const glowOn = (k = 1.4) => { for (const m of glowMats) { m.emissive.copy(m.color); m.emissiveIntensity = k; } };
 
-  // ---- named nodes: C.node('gate', 'GateL') returns the node (registered for the reset) ; C.at('rich', 'CarStop') its world point
-  const node = (set, name) => { const n = S[set] && S[set].getObjectByName(name); if (!n) console.warn('common: no node', set, name); return rest(n); };
-  const at = (set, name, dy = 0) => { const n = S[set] && S[set].getObjectByName(name); if (!n) { console.warn('common: no node', set, name); return v3(0, 0, 0); } return n.getWorldPosition(v3(0, 0, 0)).add(v3(0, dy, 0)); };
+  // ---- named nodes: C.node('shed', 'StepLadder') returns the node (registered for the reset) ; C.at('dock', 'MayorSpot') its world point
+  const node = (set, name) => { const n = S[set] && S[set].getObjectByName(name); if (!n) warn('common: no node ' + set + ' ' + name); return rest(n); };
+  const at = (set, name, dy = 0) => { const n = S[set] && S[set].getObjectByName(name); if (!n) { warn('common: no node ' + set + ' ' + name); return v3(0, 0, 0); } n.updateWorldMatrix(true, false); return n.getWorldPosition(v3(0, 0, 0)).add(v3(0, dy, 0)); };
+  // the hide / show groups (rest state = visible): Bunting (dock), DadCoat (kitchen), StepLadder (shed), Blanket / BlanketMia (bedroom)
+  for (const [s, n] of [['dock', 'Bunting'], ['kitchen', 'DadCoat'], ['kitchen', 'DoorOut'], ['shed', 'StepLadder'], ['bedroom', 'Blanket'], ['bedroom', 'BlanketMia'], ['bedroom', 'Door']]) node(s, n);
 
-  // ---- ground height (walk / crowd feet): the rich street's kerbs and lawns, the hospital plaza and steps; 0 elsewhere
+  // ---- ground height (walk / crowd feet). Sea level 0 everywhere else (a swimmer sets his own y). Interiors: floor 0.
   setGround((x, z) => {
-    let lx = x - FR.R[0], lz = z - FR.R[2];
-    if (Math.abs(lx) <= 40 && lz <= 12 && lz >= -40) { const a = Math.abs(lz); return a < 4.175 ? 0.05 : a < 7.25 ? 0.2 : 0.16; }
-    lx = x - FR.H[0]; lz = z - FR.H[2];
-    if (Math.abs(lx) <= 24 && lz >= 11 && lz <= 20) return 1.0;
-    if (Math.abs(lx) <= 24 && lz > 20 && lz < 22.2) return 1.0 - 0.95 * (lz - 20) / 2.2;
-    if (Math.abs(lx) <= 36 && lz >= 22.2 && lz <= 30.2) return 0.05;
+    if (x < -1000) return 0;                                                           // kitchen, bedroom
+    if (Math.abs(x) <= 5 && z >= -0.5 && z <= 40) return 1.55;                         // the dock deck
+    const lx = x - FR.B[0];
+    if (Math.abs(lx) <= 6.4 && z > -13.9 && z <= 0.2) return 1.51;                     // the shed floor
+    if (Math.abs(lx) <= 3.8 && z > 0.2 && z <= 10.9) return 1.51 - 1.81 * (z - 0.2) / 10.7; // the slipway into the water
+    if (z > -0.6 && z <= 0.15 && Math.abs(x) < 280) return 1.53;                       // the quay coping
+    if (z > -20.3 && z <= -0.6 && Math.abs(x) < 280) {                                 // the cobbled quay street (+ the stone stair to T1)
+      if (x >= -49 && x <= -36 && z < -16.5 && z > -19) return 1.5 + (9.55 - 1.5) * clamp((x + 49) / 13);
+      return 1.5;
+    }
+    if (z > -41 && z <= -21 && Math.abs(x) <= 73) return 9.55;                         // terrace 1
+    if (z > -76.5 && z <= -41 && Math.abs(x) <= 73) return 17.55;                      // terrace 2
+    if (z > 92 && z < 98.2 && Math.abs(x) >= 9 && Math.abs(x) <= 73) return 2.2;       // the breakwater tops
     return 0;
   });
 
-  // ---- the cast (docs/gt_cast.md): dan mia mom doctor pale richmom nurse guard1 guard2; caption colours from GT_CAST[id].cap
-  for (const id of Object.keys(GT_CAST)) {
-    const o = gtMakeOpts(id); o.face = FC.faceKey(o.face);
-    makeChar(id, o); gtDress({ THREE, G, AV_SCALE, AVMETA }, CH[id]); CAP_COL[id] = GT_CAST[id].cap;
+  // ---- the cast (docs/bt_cast.md): dan mia mia_pj mom dad mayor fish1 fish2 guard; caption colours from BT_CAST[id].cap
+  for (const id of Object.keys(BT_CAST)) {
+    const o = btMakeOpts(id); o.face = FC.faceKey(o.face);
+    makeChar(id, o); btDress({ THREE, RBX, AV_SCALE, AVMETA }, CH[id]); CAP_COL[id] = BT_CAST[id].cap;
   }
-  const FACE = id => GT_CAST[id].faces; // the person's face set: FACE('mia').asleep -> 'sleep'
+  // the person's face set: FACE('mia').scream -> 'c_scream'. Daniel's glasses fly off on line 25 ("My glasses flew off"):
+  // FACE('dan', i) gives the dn_ (glasses drawn) set for lines <= 25 and the plain set from line 26 on.
+  const DAN_PLAIN = { base: 'c_neutral', talk: 'c_talk', worried: 'c_worried', sad: 'c_sad', fear: 'c_terror', scream: 'c_scream', cough: 'c_squeeze',
+    brave: 'c_brave', tears: 'c_tears', happy: 'c_happy', laugh: 'c_grin', shock: 'c_shock' };
+  const FACE = (id, i = 0) => (id === 'dan' && i >= 26 ? DAN_PLAIN : BT_CAST[id].faces);
+  for (const f of [...Object.values(DAN_PLAIN), ...Object.values(BT_CAST).flatMap(c => Object.values(c.faces))]) if (!FC.FACE_FILES.includes(f)) warn('common: face file missing ' + f);
 
   // ---- crowds (lib/crowd.js); a shot poses one with E.crowd(name, TL)
   const D = crowdDeps(), gy = E.gy;
-  CROWDS.poor = buildCrowd(D, { ...GT_CROWDS.poor, n: 44, seed: 3, ground: gy, layout: { type: 'box', x: 0, z: 8, w: 6.5, d: 34, heading: PI } });
-  CROWDS.line = buildCrowd(D, { ...GT_CROWDS.line, n: 24, seed: 5, ground: gy, layout: { type: 'box', x: 0, z: -27, w: 2.2, d: 18, heading: 0 } });
-  CROWDS.cheer = buildCrowd(D, { ...GT_CROWDS.poor, n: 50, seed: 9, ground: gy, layout: { type: 'box', x: 0, z: -24, w: 22, d: 10, heading: 0 } });
-  CROWDS.rich = buildCrowd(D, { ...GT_CROWDS.rich, n: 16, seed: 4, ground: gy, layout: { type: 'box', x: 0, z: FR.R[2] - 10, w: 2.2, d: 46, heading: -PI / 2 } });
-  gtCrowdProps({ THREE, G, AV_SCALE }, CROWDS.rich);
+  { const lo = at('dock', 'CrowdMin'), hi = at('dock', 'CrowdMax');   // the whole town on the dock, facing the mayor's crate (+Z)
+    CROWDS.dock = buildCrowd(D, { ...BT_CROWDS.dock, n: 60, seed: 5, ground: gy, layout: { type: 'box', x: (lo.x + hi.x) / 2, z: (lo.z + hi.z) / 2, w: hi.x - lo.x, d: hi.z - lo.z, heading: PI } }); }
+  CROWDS.fishers = buildCrowd(D, { ...BT_CROWDS.fishers, n: 10, seed: 2, ground: gy, layout: { type: 'box', x: -2, z: -4.5, w: 30, d: 4, heading: PI } }); // the quay, facing the sea
+  CROWDS.quay = buildCrowd(D, { ...BT_CROWDS.dock, n: 24, seed: 8, ground: gy, layout: { type: 'box', x: 0, z: -9, w: 80, d: 6, heading: PI / 2 } });  // townsfolk on the quay street (aerial)
 
-  // ---- movable things: hidden every frame; C.put(key, pos, ry, s) shows one for this frame. Vehicles, the dump pile, inserts.
+  // ---- movable things: hidden every frame; C.put(key, pos, ry, s, { rx, rz }) shows one for this frame
   const MOV = {};
   const addMov = (key, asset, o = {}) => { const ob = place(asset, v3(0, 0, 0), 0, 1, null, { clone: true, shadow: true, ...o }); ob.visible = false; MOV[key] = ob;
     ob.traverse(n => { if (n.name) rest(n); }); return ob; };
-  addMov('car', 'gt_gold_car'); addMov('truck', 'gt_trash_truck'); addMov('pile', 'gt_garbage_pile'); addMov('beacon', 'gt_alarm_light');
-  addMov('ticket', 'gt_golden_ticket'); addMov('juice', 'gt_juice_box'); addMov('ext', 'gt_fire_ext'); addMov('letter', 'gt_letter');
-  addMov('sign', 'gt_bed_sign'); addMov('steth', 'gt_stethoscope_hand'); addMov('peel', 'gt_peel'); addMov('hatD', 'gt_peel_hat'); addMov('hatM', 'gt_peel_hat');
+  for (const [k, a] of Object.entries(MOVABLE)) if (k !== 'tarp') addMov(k, a);
+  // the tarp has the boat's origin: it is a child of the boat root, so it rocks and sails with it (C.boat({ tarp }))
+  MOV.tarp = place('bt_boat_tarp', v3(0, 0, 0), 0, 1, null, { clone: true, shadow: true, parent: MOV.boat }); MOV.tarp.traverse(n => { if (n.name) rest(n); });
+  const tarpMesh = MOV.tarp.getObjectByName('TarpCloth'); if (tarpMesh) tarpMesh.frustumCulled = false; // morphs do not grow the bounds
+  // the flat dark silhouettes slide on the water: drawn after the sea, no depth write (bt_assets_sets §10.2)
+  for (const k of ['seaShadow', 'mshadow']) MOV[k].traverse(n => { if (n.isMesh) { n.material = n.material.clone(); n.material.depthWrite = false; n.material.transparent = true; n.renderOrder = 2; n.castShadow = false; n.receiveShadow = false; } });
+  const morphs = []; for (const k in MOV) MOV[k].traverse(n => { if (n.isMesh && n.morphTargetInfluences) morphs.push(n); });
   const put = (key, pos, ry = 0, s = 1, o = {}) => { const ob = MOV[key]; ob.visible = true; ob.position.copy(pos); ob.rotation.set(o.rx || 0, ry, o.rz || 0); ob.scale.setScalar(s); return ob; };
-  // a hand prop in a fist: its grip node (Grip, if it has one) on the hand; up = toward the shoulder (o.flip: away, a raised ticket)
-  const _q = new THREE.Quaternion(), _qf = new THREE.Quaternion().setFromAxisAngle(v3(1, 0, 0), PI);
-  const hold = (key, id, side = 'R', o = {}) => {
-    const ob = MOV[key], ch = CH[id]; ob.visible = true; ch.g.updateMatrixWorld(true);
-    ch.P['Arm' + side].getWorldQuaternion(_q); if (o.flip) _q.multiply(_qf); if (o.ry) _q.multiply(new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), o.ry));
-    ob.quaternion.copy(_q); ob.scale.setScalar(o.s || 1); ob.position.copy(handPos(id, side));
-    const g = ob.getObjectByName('Grip'); if (g) { ob.updateMatrixWorld(true); const gw = g.getWorldPosition(v3(0, 0, 0)); ob.position.add(ob.position.clone().sub(gw)); }
-    return ob;
+  // a hand prop in a fist: MV.weld puts its `Grip` empty on the hand's R6 grip after every pose (FIX_PLAN B7; never world space)
+  const hold = (key, id, side = 'R', o = {}) => { const ob = MOV[key]; ob.visible = true; ob.scale.setScalar(o.s || 1); MV.weld(ob, id, side, o); return ob; };
+  // a world point of a named empty inside a movable thing, after it has been put this frame: C.mpt('boat', 'DeckSpot')
+  const mpt = (key, name, dy = 0) => { const ob = MOV[key], n = ob.getObjectByName(name); if (!n) { warn('common: no node ' + key + ' ' + name); return ob.position.clone(); }
+    ob.updateMatrixWorld(true); return n.getWorldPosition(v3(0, 0, 0)).add(v3(0, dy, 0)); };
+  // a floating hull: put it at the water (y 0) on its own waterline. o.dry: pos is the keel point (the shed cradle).
+  const floatAt = (key, pos, ry = 0, o = {}) => put(key, o.dry ? pos : v3(pos.x, (pos.y || 0) - WL[key], pos.z), ry, 1, o);
+  // Dad's new boat. o: { dry, t (bob clock), bob: amplitude, sail: 'furled' | 'full' | 'slack', name: false (an unpainted hull),
+  //   tarp: false | true (covered) | { Lift, Fold, Billow, Peel, Fly, FlapA, FlapB } (morph weights), boom: sail swing (rad), tiller }
+  const morph = (mesh, W) => { if (!mesh || !mesh.morphTargetDictionary) return; for (const [k, v] of Object.entries(W)) { const j = mesh.morphTargetDictionary[k]; if (j !== undefined) mesh.morphTargetInfluences[j] = v; } };
+  const boat = (pos, ry = 0, o = {}) => {
+    const b = floatAt('boat', pos, ry, o); if (o.t !== undefined) bob(b, o.t, 0.4, b.position.y, o.bob ?? 1);
+    const sail = o.sail || 'furled'; for (const s of ['Furled', 'Full', 'Slack']) { const n = b.getObjectByName('Sail' + s); if (n) n.visible = sail === s.toLowerCase(); }
+    if (o.boom) b.getObjectByName('Sail').rotation.y = o.boom; if (o.tiller) b.getObjectByName('Tiller').rotation.y = o.tiller;
+    if (o.name === false) for (const n of ['NameF', 'NameB']) b.getObjectByName(n).visible = false;
+    MOV.tarp.visible = !!o.tarp; if (o.tarp && typeof o.tarp === 'object') morph(tarpMesh, o.tarp);
+    return b;
   };
-  // a peel hat on a head (covered in banana peels): key 'hatD' / 'hatM'
-  const peelHat = (key, id) => { const ob = MOV[key], ch = CH[id]; ob.visible = true; ch.g.updateMatrixWorld(true);
-    ob.position.copy(ch.P.Head.localToWorld(v3(0, 1.1, 0))); ch.P.Head.getWorldQuaternion(ob.quaternion); ob.scale.setScalar(1); return ob; };
 
-  // ---- looks per scene (web/lib/looks.js names underneath). Each takes the focus point (the shadow / key light centre).
-  // day: the poor side and the gate by day | rich: the rich side, the warm lure (hope look) | morning: ticket-day / car morning
-  // dusk: the evening at home | night: real blue night (exteriors) | home: the kitchen at night (lamp key) | hosp: the white
-  // hospital interior | twist: the darkest frames (the sign, "They can't.") | alarm: red alarm strobe at 2 Hz from local t0
-  // story grades (motion QA §5: highly saturated px <= 40%, the hoodie the most saturated thing): the poor side's rust / mud
-  // textures under the warm looks read as orange soup (S>150 on 75-95% of the frame), so the poor-side and home looks are
-  // desaturated and their warm split tone halved; the rich side keeps more colour (the lure) but loses the orange cast.
-  // HSV saturation explodes in dark warm browns, so the darks get a neutral-cool lift and vignette instead of hope's warm ones.
-  { const LS = E.LOOKS, mk = (k, base, css, tone, o = {}) => { LS[k] = { ...LS[base], name: k, css, tone: tone || LS[base].tone, ...o,
-      vig: { ...LS[base].vig, ...(o.vig || {}) } }; };
-    const coolVig = { col: [10, 12, 20] };
-    mk('gtDay', 'day', 'saturate(0.66) contrast(1.06)', ['rgba(255,226,190,0.14)', 'rgba(150,165,200,0.12)'], { lift: [16, 17, 21], vig: coolVig });
-    mk('gtMorning', 'morning', 'saturate(0.6) contrast(1.08)', ['rgba(255,214,170,0.14)', 'rgba(130,140,175,0.16)'], { lift: [16, 17, 22], vig: coolVig });
-    mk('gtRich', 'hope', 'saturate(0.78) contrast(1.06)', ['rgba(255,220,170,0.18)', 'rgba(150,160,190,0.1)'], { lift: [14, 14, 16], vig: coolVig });
-    mk('gtHome', 'interior', 'saturate(0.62) contrast(1.1)', ['rgba(255,190,130,0.1)', 'rgba(40,28,60,0.24)'], { lift: [8, 9, 13], vig: { col: [8, 8, 14] } });
-    mk('gtDusk', 'dusk', 'saturate(0.8) contrast(1.08)'); }
+  // ---- looks per scene. Each takes the focus point (the shadow / key centre). Built on the engine's looks with the
+  // LOOK_WORLD §5.4 values: true blacks (lift 0), no day vignette, tone <= 0.06, bloom on emitters only, the sea's own colour.
+  // morning: Daniel goes down to the harbor slip (low warm sun) | day: Picking Day noon on the dock (the clean bright look)
+  // grey: the grey sea / town aerial / swimming (cool overcast) | storm: the dusk storm (the old boat on the rocks; the monster
+  // and the escape) | dusk: the open sea at sunset (the ending) | night: the harbor and the bedroom at night (navy + warm lamp)
+  // kitchen: the morning kitchen (warm interior day) | kitchenNight: the kitchen by lamp ("We can't fix it") | under: under water
+  const LS = E.LOOKS, sunV = a => v3(...a);
+  const mk = (k, base, o) => { LS[k] = { ...LS[base], name: k, ...o, vig: { ...LS[base].vig, ...(o.vig || {}) }, target: LS[base].target }; };
+  mk('btMorning', 'morning', { sky: 'dawn', fog: [0xe8c8a8, 110, 480], hemi: [0xd8e4f4, 0x8a7a62, 1.5], sun: [0xffd6a8, 3.3, sunV([-30, 26, 24])], exp: 1.05,
+    css: 'saturate(1.12) contrast(1.10)', bloom: [0.82, 3.2, 0.15], tone: ['rgba(255,214,170,0.06)', 'rgba(150,160,190,0.04)'], lift: [0, 0, 0], vig: { a: 0 }, env: 0.12 });
+  mk('btDay', 'day', { sky: 'day2', fog: [0xb4c8d8, 120, 500], hemi: [0xc4dcff, 0x8a7a62, 1.5], sun: [0xfff1d6, 3.4, sunV([28, 34, -12])], exp: 1.05,
+    css: 'saturate(1.15) contrast(1.10)', bloom: [0.82, 3.2, 0.15], tone: ['rgba(255,225,180,0.06)', 'rgba(160,170,200,0.04)'], lift: [0, 0, 0], vig: { a: 0 }, env: 0.12 });
+  mk('btGrey', 'cold', { sky: 'cold', fog: [0x9db4c6, 90, 420], hemi: [0xcfe0f2, 0x7a828c, 1.6], sun: [0xf2f4ff, 2.4, sunV([30, 40, -20])], exp: 1.05,
+    css: 'saturate(1.12) contrast(1.10)', bloom: [0.82, 3.2, 0.15], tone: ['rgba(200,215,240,0.05)', 'rgba(110,130,170,0.05)'], lift: [0, 0, 0], vig: { a: 0 }, env: 0.12 });
+  mk('btStorm', 'dusk', { sky: 'dusk', fog: [0x4e4258, 60, 300], hemi: [0xa898b0, 0x2a2430, 1.35], sun: [0xff9a62, 2.6, sunV([-50, 16, -40])], exp: 1.0,
+    css: 'saturate(1.0) contrast(1.12)', bloom: [0.74, 3.4, 0.25], tone: ['rgba(255,150,100,0.06)', 'rgba(60,50,90,0.06)'], lift: [0, 0, 0], vig: { a: 0.12 }, env: 0.08 });
+  mk('btDusk', 'dusk', { sky: 'dusk', fog: [0x8a5448, 80, 360], hemi: [0xd8a0a0, 0x4a2c30, 1.4], sun: [0xff9a52, 3.4, sunV([-50, 16, -40])], exp: 1.1,
+    css: 'saturate(1.12) contrast(1.10)', bloom: [0.74, 3.2, 0.3], tone: ['rgba(255,160,100,0.07)', 'rgba(90,60,90,0.05)'], lift: [0, 0, 0], vig: { a: 0.1 }, env: 0.08 });
+  mk('btNight', 'night', { sky: 'night2', fog: [0x08101e, 40, 220], hemi: [0x6878a8, 0x14161e, 0.7], sun: [0xb8c8f0, 1.3, sunV([-30, 50, -40])], exp: 0.95,
+    css: 'saturate(1.05) contrast(1.12)', bloom: [0.74, 3.6, 0.35], tone: ['rgba(110,120,160,0.05)', 'rgba(34,40,70,0.06)'], lift: [0, 0, 0], vig: { a: 0.15 }, env: 0.03 });
+  mk('btBedroom', 'interior', { css: 'saturate(1.05) contrast(1.1)', tone: ['rgba(255,190,120,0.06)', 'rgba(40,40,80,0.06)'], lift: [0, 0, 0], vig: { a: 0.15 } });
+  mk('btKitchen', 'interiorDay', { hemi: [0xfff0d6, 0x8a5a30, 1.5], sun: [0xfff0d8, 2.2, sunV([20, 30, 30])], exp: 1.08, prac: 1.6,
+    css: 'saturate(1.20) contrast(1.08)', bloom: [0.84, 3.2, 0.12], tone: ['rgba(255,214,160,0.06)', 'rgba(120,110,140,0.04)'], lift: [0, 0, 0], vig: { a: 0 } });
+  mk('btKitchenNight', 'interior', { css: 'saturate(1.0) contrast(1.1)', tone: ['rgba(255,190,120,0.06)', 'rgba(40,30,60,0.06)'], lift: [0, 0, 0], vig: { a: 0.15 } });
+  mk('btUnder', 'suspense', { sky: 'dark', fog: [0x1a3448, 6, 60], hemi: [0x4a6a8a, 0x0a1420, 1.0], sun: [0x9ab4d8, 1.2, sunV([0, 80, 10])], exp: 1.0, stars: false,
+    css: 'saturate(0.95) contrast(1.12)', bloom: [0.74, 3.8, 0.25], tone: ['rgba(80,140,180,0.06)', 'rgba(10,20,40,0.06)'], lift: [4, 7, 10], vig: { a: 0.2 } });
+  const lampAt = (set, name, k, dist) => { warm.position.copy(at(set, name)); warm.intensity = k; warm.distance = dist; };
   const LOOK = {
-    day: f => look('gtDay', f), rich: f => look('gtRich', f), morning: f => look('gtMorning', f), dusk: f => look('gtDusk', f),
-    night: f => look('night', f), dawn: f => look('cold', f), cold: f => look('cold', f), // cold: the wall top (pale girl)
-    home: f => { look('gtHome', f); CUR.noSun = true; const b = at('kitchen', 'Bulb'); warm.position.copy(b); warm.intensity = 6; warm.distance = 9; },
-    hosp: f => { look('interiorDay', f); CUR.noSun = true; for (const m of hospGlow) { m.emissive.set(0xfff6e8); m.emissiveIntensity = 1.4; }
-      prac.position.copy(f).add(v3(0, 3.2, 0)); prac.intensity = 5; prac.distance = 12; hemi.intensity *= 1.25; },
-    twist: f => { look('suspense', f); CUR.noSun = true; },
-    alarm: (f, t0 = 0, t = CUR.lt) => {
-      // a smooth 1.25 Hz red pulse (a rotating beacon sweeping by), not a hard on/off strobe: hard strobes read as white
-      // flash frames and false cuts in motion QA (REFERENCE_V2 §1.4: no flashes)
-      look('suspense', f); CUR.noSun = true; const k = t >= t0 ? 0.5 - 0.5 * Math.cos((t - t0) * 2 * PI * 1.25) : 0;
-      for (const m of alarmMats) { m.emissive.set(0xff1a10); m.emissiveIntensity = 0.6 + 2.2 * k; }
-      red.color.set(0xff2414); red.position.copy(f).add(v3(0, 2.6, 0)); red.distance = 14; red.intensity = 2.2 + 3.6 * k; },
+    morning: f => { look('btMorning', f); seaCol(SEA.day); },
+    day: f => { look('btDay', f); seaCol(SEA.day); },
+    grey: f => { look('btGrey', f); seaCol(SEA.grey); },
+    storm: f => { look('btStorm', f); seaCol(SEA.storm); },
+    dusk: f => { look('btDusk', f); seaCol(SEA.dusk); },
+    night: f => { look('btNight', f); seaCol(SEA.night); glowOn(1.4); },
+    bedroom: f => { look('btBedroom', f); CUR.noSun = true; glowOn(1.6); lampAt('bedroom', 'LampSpot', 5, 7); },
+    kitchen: f => { look('btKitchen', f); prac.position.copy(at('kitchen', 'LampSpot')); prac.intensity = 1.6; prac.distance = 12; },
+    kitchenNight: f => { look('btKitchenNight', f); CUR.noSun = true; lampAt('kitchen', 'LampSpot', 6, 10); },
+    under: f => { look('btUnder', f); seaCol(SEA.grey); under.visible = true; },
   };
 
-  // ---- the per-frame reset: pivots back to rest, movable things hidden, alarm lamps dark
-  STAGE_RESET.push(() => {
-    resetRest(); for (const k in MOV) MOV[k].visible = false;
-    for (const m of alarmMats) { m.emissive.set(0x000000); m.emissiveIntensity = 0; }
-    for (const m of hospGlow) { m.emissiveIntensity = 0; }
-    warm.distance = 18;
+  // ---- the per-frame reset: pivots back to rest, movable things hidden, morphs 0, the fleet bobbing, the sea back to day
+  STAGE_RESET.push((t = 0) => {
+    resetRest(); for (const k in MOV) MOV[k].visible = false; MOV.tarp.visible = false;
+    for (const m of morphs) m.morphTargetInfluences.fill(0);
+    for (const f of fleet) bob(f.ob, t, f.ph, f.y);
+    glowMats.forEach((m, j) => { m.emissive.copy(glow0[j][0]); m.emissiveIntensity = glow0[j][1]; });
+    under.visible = false; seaCol(SEA.day); warm.distance = 18;
   });
 
-  // ---- placeholder shot (every line has one until its act fills it in): who walks where in which set, one push-in
-  // spec: { at: [x, y, z] world anchor, look: LOOK key, who: [[id, dx, dz, ry?, speed?]], a, e, r, push, cut: [...] , face }
+  // ---- placeholder shot (every line has one until its act fills it in): who stands / walks where, one creep push-in.
+  // spec: { at: Vector3 world anchor, look: LOOK key, who: [[id, dx | Vector3, dz, ry0?, speed?, poseOpts?]], a, e, r, push,
+  //   ly (look-at height above `at`, 1.2), cut: [...], crowd: [name, TL], fn(u, t), and the lint flags low / ecu / back / fg / fov }
+  // who: dx, dz are offsets from `at`, or dx is an absolute Vector3 (then dz is ignored). ry0 0 = facing +Z (toward a camera at
+  // a 0), PI = facing -Z; or ry0 is a Vector3 to face. poseOpts: S() pose options (face, faces, say, point, sit, lie, float...)
+  // plus dy (lift) and seat (a seat height: sits there, the root put at seat + sitY). speed > 0 walks 5 u along the heading.
   const placeholder = (i, spec) => {
-    const A = spec.at, sp = { tag: 'ph', L: [A.x, A.y + 1.2, A.z], a: spec.a ?? 20, e: spec.e ?? 8, r: spec.r ?? 7, push: spec.push ?? 0.15 };
-    if (spec.cut) sp.cut = spec.cut;
+    const A = spec.at, sp = { tag: 'ph', mv: 'push', L: [A.x, A.y + (spec.ly ?? 1.2), A.z], a: spec.a ?? 20, e: spec.e ?? 8, r: spec.r ?? 5, push: spec.push ?? 0.08 };
+    if (spec.cut) sp.cut = spec.cut; if (spec.who && spec.who[0]) sp.who = spec.who[0][0];
+    for (const k of ['low', 'ecu', 'back', 'fg', 'fov', 'head', 'capY']) if (spec[k] !== undefined) sp[k] = spec[k];
     E.SUB[i] = [sp];
     E.SHOTS[i] = (u, t) => {
-      LOOK[spec.look || 'day'](A, 0, t);
-      for (const [id, dx, dz, ry0 = 0, speed = 0] of spec.who || []) { // ry0 0 = facing +Z (toward a camera at a 0); PI = facing -Z
-        const p = v3(A.x + dx, A.y, A.z + dz), ry = ry0 + PI;
-        if (speed) { const dir = v3(-Math.sin(ry), 0, -Math.cos(ry)); E.walkPath(id, [[p.x - dir.x * 1.2, p.z - dir.z * 1.2], [p.x + dir.x * 2.5, p.z + dir.z * 2.5]], t, { speed, face: spec.face, y: A.y > 0.5 ? A.y : undefined }); }
-        else E.S(id, p, ry, { t, face: spec.face });
+      LOOK[spec.look || 'day'](A);
+      if (spec.pre) spec.pre(u, t); // things the cast stands on (boats) are placed first
+      for (const [id, dx, dz, ry0 = 0, speed = 0, po = {}] of spec.who || []) {
+        const { dy = 0, seat, ...p } = po;
+        const base = typeof dx === 'function' ? dx() : dx && dx.isVector3 ? dx.clone() : v3(A.x + dx, A.y, A.z + dz);
+        const ry = ry0 && ry0.isVector3 ? E.faceTo(base, ry0) : ry0 + PI;
+        if (seat !== undefined) { base.y = seat + E.sitY(id); p.sit = 1; }
+        base.y += dy;
+        if (speed) { const dir = v3(-Math.sin(ry), 0, -Math.cos(ry));
+          E.walkPath(id, [[base.x - dir.x * 1.2, base.z - dir.z * 1.2], [base.x + dir.x * 4, base.z + dir.z * 4]], t, { speed, ...p }); }
+        else E.S(id, base, ry, { t, ...p });
       }
       if (spec.crowd) E.crowd(spec.crowd[0], spec.crowd[1]);
       if (spec.fn) spec.fn(u, t);
@@ -194,18 +247,31 @@ export function build(E) {
 
   // ---- the handy anchor points (world), for placeholders and staging
   const A = {
-    laneMid: V('P', 0, 0, 8), home: at('lane', 'HomeFront'), gateFront: V('G', 0, 0, 10), gateCentre: at('gate', 'GateCentre'),
-    wallTop: V('G', 2, 28, 3.0), walkway: at('gate', 'WalkwayCentre'), richRoad: V('R', 0, 0.05, 0), richWalk: V('R', 0, 0.2, 5.6),
-    playground: at('rich', 'PlaygroundSpot'), carStop: at('hospital', 'CarStop'), stepsBottom: at('hospital', 'StepsBottom'),
-    backDoor: at('hospital', 'BackDoorSpot'), truckSpot: at('hospital', 'TruckSpot'), yardExit: at('hospital', 'YardExit'),
-    lobby: V('L', 0, 0, 1.5), miaChair: at('lobby', 'MiaChairSeat'), nurseDesk: at('lobby', 'NurseDeskSpot'),
-    hall: V('A', 0, 0, 0), miaDoorHall: at('hall', 'MiaDoorHall'), extSpot: at('hall', 'ExtinguisherSpot'),
-    room: V('M', 0, 0, 0), between: at('room', 'Between'), lieMia: at('room', 'LieSpotMia'), lieGirl: at('room', 'LieSpotGirl'),
-    signCentre: at('room', 'BedSignCentre'), girlMom: at('room', 'GirlMomSpot'), doorRoom: at('room', 'DoorRoomSide'),
-    kitchen: V('K', 0, 0, 0.6), windowInside: at('kitchen', 'WindowInside'), cot: at('kitchen', 'CotSpot'),
-    dump: at('heap', 'LandSpot'), dump2: at('heap', 'LandSpot2'), dumpTail: at('heap', 'DumpSpot'),
+    // town / quay
+    aerial: at('town', 'AerialFocus'), quay: v3(0, 1.5, -5), quayW: at('town', 'StreetW'), quayE: at('town', 'StreetE'),
+    danDoor: at('town', 'DanielDoor'), danWindowOut: at('town', 'DanielWindow'), terrace1: at('town', 'Terrace1Walk'),
+    quayBoat: [0, 1, 2, 3].map(k => at('town', 'QuayBoat_' + k)),
+    // dock (Picking Day)
+    dockRoot: at('dock', 'DockRoot'), dockEnd: at('dock', 'DockEnd'), mayor: at('dock', 'MayorSpot'), danDock: at('dock', 'DanielSpot'),
+    crowdMin: at('dock', 'CrowdMin'), crowdMax: at('dock', 'CrowdMax'), edge: at('dock', 'EdgeSpot'), splash: at('dock', 'SplashSpot'),
+    moor: at('dock', 'NewBoatMoor'), board: at('dock', 'BoardSpot'), bollard: at('dock', 'MoorBollard'), cleat: at('dock', 'MoorCleat'),
+    ladderTop: at('dock', 'LadderTop'), ladderWater: at('dock', 'LadderWater'), runStart: at('dock', 'DadRunStart'), runEnd: at('dock', 'DadRunEnd'),
+    fleetA: at('dock', 'FleetA'), fleetB: at('dock', 'FleetB'),
+    // Dad's shed (the slip)
+    cradle: at('shed', 'BoatCradle'), dadPaint: at('shed', 'DadPaint'), danArrive: at('shed', 'DanielArrive'), danInDoor: at('shed', 'DanielInDoor'),
+    shedFront: at('shed', 'ShedFront'), slipEnd: at('shed', 'SlipwayEnd'),
+    // harbor mouth / open sea
+    gap: at('mouth', 'MouthGap'), sailIn: at('mouth', 'SailIn'), sailOut: at('mouth', 'SailOut'), sailFar: at('mouth', 'SailFar'),
+    wreck: at('mouth', 'WreckSpot'), lighthouse: at('mouth', 'LighthouseTop'),
+    // kitchen
+    kitchen: V('K', 0, 0, 0.6), seatDan: at('kitchen', 'SeatDaniel'), seatDad: at('kitchen', 'SeatDad'), seatMia: at('kitchen', 'SeatMia'), seatMom: at('kitchen', 'SeatMom'),
+    plate: at('kitchen', 'PlateSpot'), table: at('kitchen', 'TableCentre'), stove: at('kitchen', 'StoveSpot'), kWindow: at('kitchen', 'WindowSpot'),
+    counter: at('kitchen', 'CounterSpot'), kDoor: at('kitchen', 'DoorSpot'), coatHook: at('kitchen', 'CoatHook'),
+    // bedroom
+    bedroom: V('R', 0, 0, 0.5), bedDan: at('bedroom', 'BedDanielLie'), pillowDan: at('bedroom', 'PillowDaniel'), bedDanEdge: at('bedroom', 'BedDanielEdge'),
+    bedMia: at('bedroom', 'BedMiaLie'), bWindow: at('bedroom', 'WindowSpot'), bDoor: at('bedroom', 'DoorSpot'), hall: at('bedroom', 'HallSpot'),
   };
 
-  return { S, FR, V, A, node, at, rest, MOV, put, hold, peelHat, LOOK, FACE, placeholder, GT_CAST, alarmMats, hospGlow,
+  return { S, FR, V, A, WL, node, at, rest, MOV, put, hold, mpt, floatAt, boat, morph, bob, LOOK, FACE, placeholder, BT_CAST, glowMats, under, fleet,
     seg: (t, a, b) => clamp((t - a) / Math.max(1e-3, b - a)), ease };
 }

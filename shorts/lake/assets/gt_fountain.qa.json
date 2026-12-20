@@ -1,0 +1,36 @@
+{
+ "asset": "gt_fountain",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "c6b6df1c85a967407998a41f53b8f8615b903982",
+ "fails": [
+  "low-poly-round",
+  "gate-metal",
+  "gate-alpha",
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 2276,
+  "parts": 4,
+  "materials": 4,
+  "size": [
+   6.4,
+   4.75,
+   6.4
+  ],
+  "size_in_avatars": [
+   2.81,
+   2.09,
+   2.81
+  ],
+  "min": [
+   -3.2,
+   0,
+   -3.2
+  ],
+  "coplanar_pairs_checked": 1182,
+  "pieces": 10,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

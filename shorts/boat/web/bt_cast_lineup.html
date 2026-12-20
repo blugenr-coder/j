@@ -1,0 +1,106 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000;font:bold 22px sans-serif">
+<div style="position:relative"><canvas id="c"></canvas><div id="lab" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></div></div>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// Video #5 "Dad's New Boat" cast line-up (web/lib/bt_cast.js, docs/bt_cast.md). Rendered by src/bt_cast_lineup.js.
+// Light = the engine's day rig (ACES 1.1, hemi, low sun from +x, RoomEnvironment 0.12), on a WoodPlanks dock floor.
+// ?mode=cast (default): 2x2 panels  front | 3/4 from behind | the dock crowd + fishermen | close-ups with each person's beat face
+// ?mode=hair&cands=av_crowd_03:hair,av_ben:hair,...: Mia with each candidate hair (to pick one)
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { BT_CAST, BT_CROWDS, BT_ROLES, BT_AVATARS, BT_CROWD_AVATARS, btMakeOpts, btDress } from './lib/bt_cast.js';
+import { buildCrowd, ROLES } from './lib/crowd.js';
+Object.assign(ROLES, BT_ROLES);
+const Q = new URLSearchParams(location.search), W = +(Q.get('w') || 2400), H = +(Q.get('h') || 1600), MODE = Q.get('mode') || 'cast';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H);
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.1;
+r.outputColorSpace = THREE.SRGBColorSpace; r.setScissorTest(true);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x8fb0c8);
+const pm = new THREE.PMREMGenerator(r); s.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.12;
+s.add(new THREE.HemisphereLight(0xbcd6ff, 0x8a7a62, 1.7));
+const sun = new THREE.DirectionalLight(0xffd49c, 3.5); sun.position.set(28, 22, -10).setLength(60); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 2.5; Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 200 }); s.add(sun); s.add(sun.target);
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshStandardMaterial({ roughness: 0.75 })); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; s.add(gnd);
+{ const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  for (let i = 0; i < 4; i++) { g.fillStyle = ['#a7764a', '#ae7c4e', '#a06f44', '#aa794c'][i]; g.fillRect(0, i * 128, 512, 128); g.fillStyle = '#5e3c22'; g.fillRect(0, i * 128, 512, 5); g.fillRect((i * 190) % 512, i * 128, 5, 128); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(50, 50); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; gnd.material.map = t; }
+const AV_SCALE = 0.407, loader = new GLTFLoader(), RBX = {}, AVMETA = {};
+const j = async u => (await fetch(u)).json();
+const mc = await j('../assets/rbx/meta_crowd.json'), mv = await j('../assets/rbx/meta_cast_v2.json'), mo = await j('../assets/rbx/meta.json');
+for (const [k, v] of Object.entries(mc)) AVMETA['av_' + k] = v; for (const [k, v] of Object.entries(mv)) AVMETA['av2_' + k] = v;
+for (const [k, v] of Object.entries(mo)) if (!AVMETA['av_' + k]) AVMETA['av_' + k] = v;
+const L = new THREE.TextureLoader(), imgs = {};
+const img = async f => { if (!(f in imgs)) { try { imgs[f] = (await L.loadAsync(`../faces/${f}.png`)).image; } catch (e) { imgs[f] = null; console.error('missing face', f); } } return imgs[f]; };
+function headTexI(skin, im) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = skin; g.fillRect(0, 0, 256, 256); if (im) g.drawImage(im, 0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t;
+}
+const skinHex = m => '#' + new THREE.Color().setRGB(...m.skin, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace);
+const lab = document.getElementById('lab');
+const label = (t, x, y, c = '#fff', sz = 22) => { const d = document.createElement('div'); d.textContent = t; Object.assign(d.style, { position: 'absolute', left: x + 'px', top: y + 'px', color: c, fontSize: sz + 'px', textShadow: '0 0 4px #000, 0 0 2px #000, 0 0 1px #000', whiteSpace: 'nowrap' }); lab.appendChild(d); };
+const loadAv = async av => { if (!RBX[av]) RBX[av] = await loader.loadAsync(`../assets/rbx/${av}.glb`); };
+async function person(av, o = {}) { // a minimal makeChar: the same node lookup, scale and head painting as web/scene.js
+  await loadAv(av);
+  const m = AVMETA[av] || { skin: [0.9, 0.75, 0.6], height: 1 }, inner = RBX[av].scene.clone(true); inner.scale.setScalar(AV_SCALE * (m.height || 1));
+  const g = new THREE.Group(); g.add(inner); g.scale.setScalar(o.scale || 1);
+  const find = sfx => { let q = null; inner.traverse(n => { if (!q && n.name.endsWith(sfx)) q = n; }); return q; };
+  const P = { Torso: find('_Torso_joint'), Head: find('_Head_joint'), ArmL: find('_Left_Arm_joint'), ArmR: find('_Right_Arm_joint'), LegL: find('_Left_Leg_joint'), LegR: find('_Right_Leg_joint'), HeadMesh: find('_Head') };
+  inner.traverse(n => { if (n.isMesh) { n.castShadow = n.receiveShadow = true; n.material = n.material.clone(); } });
+  const skin = o.skin || skinHex(m);
+  P.HeadMesh.material = new THREE.MeshStandardMaterial({ roughness: 0.6, envMapIntensity: 0 });
+  const ch = { g, P, o, setFace: async f => { P.HeadMesh.material.map = headTexI(skin, await img(f)); P.HeadMesh.material.needsUpdate = true; } };
+  await ch.setFace(o.face || 'neutral'); s.add(g); return ch;
+}
+function panel(ix, iy, pos, look, title, fov = 30) {
+  const PW = W / 2, PH = H / 2, cam = new THREE.PerspectiveCamera(fov, PW / PH, 0.1, 300);
+  cam.position.set(...pos); cam.lookAt(...look); cam.updateMatrixWorld();
+  sun.target.position.set(...look); sun.position.set(look[0] + 28, look[1] + 22, look[2] - 10).setLength(60).add(new THREE.Vector3(...look));
+  const vx = ix * PW, vy = (1 - iy) * PH; r.setViewport(vx, vy, PW, PH); r.setScissor(vx, vy, PW, PH); r.render(s, cam);
+  label(title, ix * PW + 14, iy * PH + 10, '#ffe'); return cam;
+}
+const proj = (cam, p, ix, iy) => { const v = p.clone().project(cam); return [ix * W / 2 + (v.x + 1) / 2 * W / 2, iy * H / 2 + (1 - v.y) / 2 * H / 2]; };
+const D = { THREE, RBX, AV_SCALE, AVMETA };
+
+if (MODE === 'hair') {
+  r.setScissorTest(false);
+  const cands = (Q.get('cands') || 'av_crowd_03:hair').split(','), DX = 1.1, cam = new THREE.PerspectiveCamera(22, W / H, 0.1, 200);
+  const xs = cands.map((n, i) => (i - (cands.length - 1) / 2) * DX);
+  for (const [i, cd] of cands.entries()) {
+    const [from, match, tint] = cd.split(':'); await loadAv(from);
+    BT_CAST['_c' + i] = { ...BT_CAST.mia, hair: { from, match, tint: tint ? parseInt(tint, 16) : undefined } };
+    const ch = await person('av2_sophie', btMakeOpts('mia')); ch.id = '_c' + i; btDress(D, ch); ch.g.position.set(-xs[i], 0, 0);
+    await ch.setFace(Q.get('face') || 'happy');
+  }
+  cam.position.set(0, 1.5, -cands.length * DX * 2.2 - 1.5); cam.lookAt(0, 1.0, 0); r.render(s, cam);
+  cands.forEach((n, i) => { const v = new THREE.Vector3(-xs[i], 0.05, 0).project(cam); label(n, (v.x + 1) / 2 * W - 50, (1 - v.y) / 2 * H, '#111', 18); });
+  window.READY = true;
+} else {
+  for (const av of BT_AVATARS) await loadAv(av);
+  const ids = ['fish2', 'guard', 'mayor', 'dad', 'mom', 'dan', 'mia', 'mia_pj', 'fish1'], DX = 1.3, xs = ids.map((n, i) => (i - (ids.length - 1) / 2) * DX), CH = {};
+  for (const [i, id] of ids.entries()) { const ch = await person(BT_CAST[id].av, btMakeOpts(id)); ch.id = id; btDress(D, ch); ch.g.position.set(-xs[i], 0, 0); CH[id] = ch; }
+  // the dock crowd far behind the line-up (panel 3 only)
+  for (const av of BT_CROWD_AVATARS) await loadAv(av);
+  const CD = { THREE, RBX, AVMETA, AV_SCALE, parent: s, headTex: (sk, f) => headTexI(sk, imgs.neutral) }; for (const f of ['neutral', 'c_neutral', 'worried', 'blank', 'c_shock']) await img(f);
+  const CZ = 40, crowds = {
+    dock: buildCrowd(CD, { ...BT_CROWDS.dock, n: 30, seed: 5, layout: { type: 'box', x: 2.2, z: CZ, w: 6.4, d: 4.4, heading: Math.PI } }),
+    fishers: buildCrowd(CD, { ...BT_CROWDS.fishers, n: 8, seed: 2, layout: { type: 'box', x: -4.3, z: CZ, w: 2.4, d: 2.6, heading: Math.PI } }) };
+  const FF = ['neutral', 'c_neutral', 'worried', 'blank', 'c_shock'];
+  for (const C of Object.values(crowds)) { C.group.visible = false;
+    for (const [k, pp] of C.people.entries()) { pp.g.position.set(pp.home.x, 0, pp.home.z); pp.g.rotation.y = 0; pp.P.HeadMesh.material.map = headTexI(pp.skin, imgs[FF[k % FF.length]]); pp.P.HeadMesh.material.needsUpdate = true; } }
+  const show = v => { for (const C of Object.values(crowds)) C.group.visible = v; for (const ch of Object.values(CH)) ch.g.visible = !v; };
+  show(false);
+  let cam = panel(0, 0, [0, 1.6, -15.5], [0, 1.0, 0], "DAD'S NEW BOAT - cast (front, base faces)");
+  ids.forEach((id, i) => { const [x, y] = proj(cam, new THREE.Vector3(-xs[i], 0.02, 0), 0, 0); const c = BT_CAST[id];
+    label(id, x - 26, y + 2, c.cap, 21); label(c.av.replace('av_crowd_', 'crowd_'), x - 42, y + 26, '#fff', 14); label(c.faces.base, x - 40, y + 44, '#ddd', 13); });
+  panel(1, 0, [7.5, 3.0, 10.5], [0, 0.9, 0], '3/4 from behind (hair, hat, sash, armband)');
+  show(true);
+  cam = panel(0, 1, [0, 2.6, CZ - 16], [0, 0.95, CZ], 'dock crowd (oilskin / knit / apron / muted; kids 18%)  |  fishermen (left)');
+  show(false);
+  const ALT = { dan: 'dn_c_terror', mia: 'c_furious', mia_pj: 'c_worried_open', mom: 'c_tears', dad: 'c_furious', mayor: 'c_stern', fish1: 'c_grin', fish2: 'c_stern', guard: 'c_squeeze_open' };
+  await Promise.all(ids.map(id => CH[id].setFace(ALT[id])));
+  cam = panel(1, 1, [0, 2.0, -16.5], [0, 1.55, 0], 'beat faces: fear, shout, worried, tears, yell, stern, grin, stern, pain', 32);
+  ids.forEach((id, i) => { const [x, y] = proj(cam, new THREE.Vector3(-xs[i], 0.6, 0), 1, 1); label(ALT[id], x - 44, y, BT_CAST[id].cap, 15); });
+  window.READY = true;
+}
+</script></body></html>

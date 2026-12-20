@@ -1,0 +1,36 @@
+{
+ "asset": "gt_blanket",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "936fe45c5e78439a6702ec88740b53c7b267ce6d",
+ "fails": [
+  "low-poly-round",
+  "floating-unnamed",
+  "gate-metal",
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 1156,
+  "parts": 4,
+  "materials": 2,
+  "size": [
+   1.808,
+   1.198,
+   0.64
+  ],
+  "size_in_avatars": [
+   0.79,
+   0.53,
+   0.28
+  ],
+  "min": [
+   -0.904,
+   -0.66,
+   -0.315
+  ],
+  "coplanar_pairs_checked": 19,
+  "pieces": 4,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

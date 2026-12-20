@@ -1,0 +1,31 @@
+{
+ "asset": "kv3_padlock",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "b86e4c9c276b06f9ade77ddc8113a35b44df1acd",
+ "fails": [],
+ "stats": {
+  "tris": 1188,
+  "parts": 4,
+  "materials": 4,
+  "size": [
+   0.352,
+   0.527,
+   0.175
+  ],
+  "size_in_avatars": [
+   0.15,
+   0.23,
+   0.08
+  ],
+  "min": [
+   -0.176,
+   0.001,
+   -0.086
+  ],
+  "coplanar_pairs_checked": 83,
+  "pieces": 5,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

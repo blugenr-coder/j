@@ -1,0 +1,31 @@
+{
+ "asset": "bt_sea_shadow",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "6037ea2cd29b0a0d1a0ba4010b496f8050431840",
+ "fails": [],
+ "stats": {
+  "tris": 480,
+  "parts": 1,
+  "materials": 1,
+  "size": [
+   25.177,
+   0.04,
+   48.885
+  ],
+  "size_in_avatars": [
+   11.06,
+   0.02,
+   21.48
+  ],
+  "min": [
+   -12.589,
+   0,
+   -25.885
+  ],
+  "coplanar_pairs_checked": 0,
+  "pieces": 5,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

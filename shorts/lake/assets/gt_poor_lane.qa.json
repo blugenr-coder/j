@@ -1,0 +1,161 @@
+{
+ "asset": "gt_poor_lane",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "b6db29f080f7f40dbd41958c3f07506ca2adeb49",
+ "fails": [
+  "low-poly-round",
+  "z-fighting",
+  "floating-unnamed",
+  "gate-metal",
+  "gate-double-sided",
+  "gate-texel",
+  "gate-uv-stretch"
+ ],
+ "stats": {
+  "tris": 27945,
+  "parts": 78,
+  "materials": 43,
+  "size": [
+   60,
+   7.839,
+   70
+  ],
+  "size_in_avatars": [
+   26.37,
+   3.44,
+   30.76
+  ],
+  "min": [
+   -30,
+   -0.1,
+   -30
+  ],
+  "coplanar_pairs_checked": 6577,
+  "pieces": 875,
+  "px_per_stud": {
+   "HomePlaster": 26,
+   "RoofTin1": 26,
+   "Pallet": 105.1,
+   "OldWood": 93.8,
+   "Dirt": 12.5,
+   "LaneMud": 12.6,
+   "ShackPlaster0": 26,
+   "ShackTin1": 31.3,
+   "ShackTin0": 31.3,
+   "RoofTin0": 26,
+   "ShackPlaster1": 26,
+   "DoorWood0": 62.5,
+   "ShackBlock": 13,
+   "ShackPlank0": 13,
+   "ShackPlank1": 13
+  },
+  "textures": {
+   "HomePlaster": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.055,
+    "detail": 0.044,
+    "sat": 0.141
+   },
+   "RoofTin1": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.031,
+    "detail": 0.034,
+    "sat": 0.234
+   },
+   "Pallet": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.075,
+    "detail": 0.047,
+    "sat": 0.414
+   },
+   "OldWood": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.053,
+    "detail": 0.026,
+    "sat": 0.452
+   },
+   "Dirt": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.081,
+    "detail": 0.037,
+    "sat": 0.289
+   },
+   "LaneMud": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.095,
+    "detail": 0.043,
+    "sat": 0.29
+   },
+   "ShackPlaster0": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.045,
+    "detail": 0.043,
+    "sat": 0.385
+   },
+   "ShackTin1": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.034,
+    "detail": 0.031,
+    "sat": 0.604
+   },
+   "ShackTin0": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.051,
+    "detail": 0.053,
+    "sat": 0.214
+   },
+   "RoofTin0": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.044,
+    "detail": 0.04,
+    "sat": 0.073
+   },
+   "ShackPlaster1": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.028,
+    "detail": 0.035,
+    "sat": 0.157
+   },
+   "DoorWood0": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.058,
+    "detail": 0.022,
+    "sat": 0.486
+   },
+   "ShackBlock": {
+    "w": 128,
+    "h": 128,
+    "blotch": 0.115,
+    "detail": 0.045,
+    "sat": 0.091
+   },
+   "ShackPlank0": {
+    "w": 128,
+    "h": 128,
+    "blotch": 0.045,
+    "detail": 0.036,
+    "sat": 0.404
+   },
+   "ShackPlank1": {
+    "w": 128,
+    "h": 128,
+    "blotch": 0.075,
+    "detail": 0.034,
+    "sat": 0.1
+   }
+  }
+ }
+}

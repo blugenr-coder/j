@@ -1,0 +1,31 @@
+{
+ "asset": "bt_name_bowl",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "9395d845037f05e393cf84a8c9ac3cae16e98782",
+ "fails": [],
+ "stats": {
+  "tris": 3012,
+  "parts": 7,
+  "materials": 7,
+  "size": [
+   0.84,
+   0.859,
+   0.84
+  ],
+  "size_in_avatars": [
+   0.37,
+   0.38,
+   0.37
+  ],
+  "min": [
+   -0.42,
+   0,
+   -0.42
+  ],
+  "coplanar_pairs_checked": 83,
+  "pieces": 55,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

@@ -15,7 +15,11 @@
 // every PNG in faces/ (the integrator loads each as FACE_PNG['f_' + name]); the NEW ones were drawn for this module
 export const FACE_FILES_OLD = ['neutral', 'blank', 'terror', 'sad', 'sleep', 'evil', 'worried', 'grin', 'happy', 'talk', 'shock', 'c_angry', 'c_cry', 'c_grin', 'c_happy', 'c_neutral', 'c_sad', 'c_shock', 'c_smug', 'c_sus', 'c_talk', 'c_worried'];
 export const FACE_FILES_NEW = ['c_scream', 'c_gasp', 'c_terror', 'c_wail', 'c_cry_smile', 'c_brave', 'c_talk_open', 'c_sad_open', 'c_angry_open', 'c_worried_open', 'c_tears', 'scream', 'cry'];
-export const FACE_FILES = FACE_FILES_OLD.concat(FACE_FILES_NEW);
+// video #5 (LOOK_CHARS.md section 4): the 9 pass-2 names and the 44 `dn_` copies (Daniel's round glasses drawn on)
+export const FACE_FILES_LOOK = ['c_joy', 'c_stern', 'c_furious', 'c_bored', 'c_closed', 'c_dazed', 'c_squeeze', 'c_squeeze_open', 'c_terror_cry'];
+export const FACE_FILES_DN = FACE_FILES_OLD.concat(FACE_FILES_NEW, FACE_FILES_LOOK).map(f => 'dn_' + f).concat(['dn_blank']).filter((f, i, a) => a.indexOf(f) === i && f !== 'dn_c_blank');
+export const FACE_FILES_V5 = FACE_FILES_LOOK.concat(FACE_FILES_DN);
+export const FACE_FILES = FACE_FILES_OLD.concat(FACE_FILES_NEW, FACE_FILES_V5);
 // the scene's legacy keys (they go through each character's cast face plan, fmap): kept as they are
 const LEGACY = new Set(['normal', 'blank', 'scared', 'sad', 'closed', 'smile', 'worried', 'grin', 'happy', 'talk', 'shock']);
 // a short name in a shot spec -> a scene face key: 'c_cry' / 'terror' -> 'f_c_cry' / 'f_terror'; 'f_...' and legacy keys unchanged
@@ -40,7 +44,14 @@ export const MOUTH = {
   f_c_shock: ['f_c_shock', 'f_c_gasp'], f_c_gasp: ['f_c_shock', 'f_c_gasp'], f_c_scream: ['f_c_gasp', 'f_c_scream'], f_c_terror: ['f_c_terror', 'f_c_scream'],
   f_terror: ['f_terror', 'f_scream'], f_scream: ['f_terror', 'f_scream'], f_sad: ['f_sad', 'f_cry'], f_cry: ['f_sad', 'f_cry'],
   f_neutral: ['f_neutral', 'f_talk'], f_happy: ['f_happy', 'f_grin'], f_grin: ['f_happy', 'f_grin'], f_talk: ['f_neutral', 'f_talk'],
+  // video #5 (LOOK_CHARS.md 4.1 talking pairs)
+  f_c_stern: ['f_c_stern', 'f_c_angry_open'], f_c_furious: ['f_c_furious', 'f_c_angry_open'], f_c_joy: ['f_happy', 'f_grin'],
+  f_c_squeeze: ['f_c_squeeze', 'f_c_squeeze_open'], f_c_squeeze_open: ['f_c_squeeze', 'f_c_squeeze_open'], f_c_bored: ['f_c_bored', 'f_c_talk_open'],
+  f_blank: ['f_c_talk', 'f_c_talk_open'], f_worried: ['f_c_worried', 'f_c_worried_open'], f_c_terror_cry: ['f_c_terror_cry', 'f_c_terror_cry'],
 };
+// Daniel's glasses set: every pair above, with the `dn_` prefix on both faces (the dn_ files exist for every name in FACE_FILES_DN)
+for (const [k, [a, b]] of Object.entries(MOUTH)) { const d = x => x.replace(/^f_/, 'f_dn_');
+  if (FACE_FILES_DN.includes(k.slice(2).replace(/^/, 'dn_')) && FACE_FILES_DN.includes(a.slice(2).replace(/^/, 'dn_')) && FACE_FILES_DN.includes(b.slice(2).replace(/^/, 'dn_'))) MOUTH[d(k)] = [d(a), d(b)]; }
 
 // ---------- small pure helpers (copies of scene.js's) ----------
 const PI = Math.PI;

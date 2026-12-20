@@ -58,7 +58,7 @@ The fields `L, L1, a, e, r, P, P1, pan, de, fov, fov1` keep their meanings. Azim
 | **`arc`** | **the only roll**: orbit yaw `pan` + `roll` + dolly `push` on ONE linear curve (a camera swinging on an arc). Defaults pan ±8, roll ±6 (total, centred on the mid frame; `[r0, r1]` also works), push 0.08; the sign alternates with the shot index when not given. MS or wider, ≤ 20% of shots | `{ mv: 'arc', L, a, e, r, pan: -8, roll: -6 }` |
 | `fly` | the one eased fly-through per video | `{ mv: 'fly', L, a, r }` |
 | `reveal` | a tilt-up height reveal (snap curve), `L` to `L1` | `{ mv: 'reveal', L: feet, L1: head, a, r }` |
-| `crane` | a crane-up pull of -0.9 ("alone", "everyone cheered") | `{ mv: 'crane', L, a, r }` |
+| `crane` | a crane-up pull of -0.73 (the v3 "only one left" crane; a pure dolly, so the camera ends ~3.7x as far) ("alone", "everyone cheered") | `{ mv: 'crane', L, a, r }` |
 | `orbit` | overhead turntable (e 84). The turn is capped at **10 °/s** (`|pan| ≤ 10 × dur`), default pan 10. ≤ 8% of shots; the hero's head must stay ≥ 4% H; a canted top-down (`up` set) needs `cant: true` | `{ mv: 'orbit', L, a, r, pan: 12 }` |
 | `follow` | rides with a runner, a/e relative to the direction of travel. Defaults now `lag 0.15`, `lagT 0.08`, `lead: true` (no late start) | `{ mv: 'follow', path, a: 30, e: 7, r: 6.5, off: [0, 1.2, 0] }` |
 | `truck` | alongside a walker or runner (a 90 / -90), same lag defaults | `{ mv: 'truck', path, a: -90, r: 5 }` |
@@ -174,7 +174,8 @@ passes `v` (default `dist / max(t, 0.3)`), and `S()` takes `v`, `moving` (the wa
 
 **Heads stay with the torso (B3).** `lookPass` clamps the head to yaw ±0.45, pitch ±0.3 in the torso's frame (`lookAt` /
 `_lk.max` can lower it). The rest of the yaw turns the whole body (`g.rotation.y`), except while walking or running, lying, or
-with `noBody`. Targets behind the character (|yaw| > π/2) are ignored. `MV.lookAround` snaps to targets ≤ 0.6 rad in 1 frame,
+with `noBody`. Targets behind the character (|yaw| > π/2) are ignored. After the look, a hard limit clamps every head to ±0.5 rad of yaw
+from its torso, whatever the shot authored (skipped at a pitch near 90°, a lying body). `MV.lookAround` snaps to targets ≤ 0.6 rad in 1 frame,
 `MV.turn` is a linear 0.4 s yaw tween with no head lead.
 
 **Moves, new defaults.** `MV.jump`: 0.06 s linear crouch, arms up in 0.1 s, legs straight, a 2-frame landing dip.
@@ -191,7 +192,8 @@ on the lap). `MV.recoil`: 0.1 s, no tremble. `MV.pointShout`: tween 0.15 s (`d`)
 point (±0.5, -1.5, 0) studs in arm space, with the prop's +Y up the forearm. `o`: `flip`, `ry`, `s`, `off: [x, y, z]` (arm-space
 studs). Any parent works. `handPos(id, side)` now returns that same grip point (it was 0.5 stud inside the arm and 0.4 below).
 `?lab=1` exposes `window.ANIMLAB` (`CH`, `CLIPS`, `MV`, `welds`: the last frame's weld errors, `poseAt(t)`) for tools.
-Check a cut with `node src/lint_anim.js` (cadence, head-torso yaw, overshoot, sliding, prop distance, arm interpenetration).
+Check a cut with `node src/lint_anim.js [--rev REV] [--weld] [--md OUT]` (cadence, head-torso yaw, overshoot, sliding, prop
+distance, arm interpenetration; see `docs/fix_b/lint.md`).
 
 ## 4. Looks and light events (`lib/looks.js`)
 

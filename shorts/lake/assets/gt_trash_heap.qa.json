@@ -1,0 +1,65 @@
+{
+ "asset": "gt_trash_heap",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "1045ce3e363fb692a83bc84f341968685d49f2a4",
+ "fails": [],
+ "stats": {
+  "tris": 28176,
+  "parts": 20,
+  "materials": 20,
+  "size": [
+   22.554,
+   5.171,
+   20.169
+  ],
+  "size_in_avatars": [
+   9.91,
+   2.27,
+   8.86
+  ],
+  "min": [
+   -11.277,
+   -0.04,
+   -10.085
+  ],
+  "coplanar_pairs_checked": 772,
+  "pieces": 191,
+  "px_per_stud": {
+   "HeapDirt": 64,
+   "HeapDirtDark": 64,
+   "CrateWood": 56.4,
+   "JunkWood": 62.1
+  },
+  "textures": {
+   "HeapDirt": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.004,
+    "detail": 0.005,
+    "sat": 0.407
+   },
+   "HeapDirtDark": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.001,
+    "detail": 0.005,
+    "sat": 0.288
+   },
+   "CrateWood": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.017,
+    "detail": 0.011,
+    "sat": 0.598
+   },
+   "JunkWood": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.017,
+    "detail": 0.008,
+    "sat": 0.499
+   }
+  }
+ }
+}

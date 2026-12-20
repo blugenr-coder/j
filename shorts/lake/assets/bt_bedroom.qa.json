@@ -1,0 +1,49 @@
+{
+ "asset": "bt_bedroom",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "6ff513ddf42c3a6fd255185f5526aa41c27b4900",
+ "fails": [],
+ "stats": {
+  "tris": 6680,
+  "parts": 57,
+  "materials": 37,
+  "size": [
+   340,
+   113,
+   130.7
+  ],
+  "size_in_avatars": [
+   149.41,
+   49.66,
+   57.44
+  ],
+  "min": [
+   -170,
+   -9,
+   -126.25
+  ],
+  "coplanar_pairs_checked": 1580,
+  "pieces": 153,
+  "px_per_stud": {
+   "BedroomFloor": 36.6,
+   "StreetNight": 64
+  },
+  "textures": {
+   "BedroomFloor": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.017,
+    "detail": 0.011,
+    "sat": 0.569
+   },
+   "StreetNight": {
+    "w": 256,
+    "h": 256,
+    "blotch": 0.03,
+    "detail": 0.034,
+    "sat": 0.094
+   }
+  }
+ }
+}

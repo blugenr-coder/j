@@ -1,0 +1,45 @@
+{
+ "asset": "gt_bed_sign",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "5d4f5288d63a53eccfbff3e54ca7ef455d447219",
+ "fails": [
+  "gate-alpha",
+  "gate-double-sided",
+  "gate-grunge"
+ ],
+ "stats": {
+  "tris": 432,
+  "parts": 3,
+  "materials": 3,
+  "size": [
+   0.8,
+   0.592,
+   0.02
+  ],
+  "size_in_avatars": [
+   0.35,
+   0.26,
+   0.01
+  ],
+  "min": [
+   -0.4,
+   -0.296,
+   -0.003
+  ],
+  "coplanar_pairs_checked": 562,
+  "pieces": 6,
+  "px_per_stud": {
+   "SignText": 582.3
+  },
+  "textures": {
+   "SignText": {
+    "w": 1024,
+    "h": 720,
+    "blotch": 0.215,
+    "detail": 0.189,
+    "sat": 0.154
+   }
+  }
+ }
+}

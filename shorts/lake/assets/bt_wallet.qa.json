@@ -1,0 +1,31 @@
+{
+ "asset": "bt_wallet",
+ "verdict": "PASS",
+ "gate": true,
+ "sha1": "f3a214847d833d64e1c3961407b3c27283fb38db",
+ "fails": [],
+ "stats": {
+  "tris": 100,
+  "parts": 2,
+  "materials": 2,
+  "size": [
+   0.365,
+   0.15,
+   0.107
+  ],
+  "size_in_avatars": [
+   0.16,
+   0.07,
+   0.05
+  ],
+  "min": [
+   -0.183,
+   0.001,
+   -0.008
+  ],
+  "coplanar_pairs_checked": 4,
+  "pieces": 3,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

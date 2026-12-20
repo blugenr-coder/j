@@ -1,0 +1,35 @@
+{
+ "asset": "gt_headband",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "9a973ffbbf2d58242879a12aa83b18d3a5ff0274",
+ "fails": [
+  "low-poly-round",
+  "gate-metal",
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 376,
+  "parts": 2,
+  "materials": 2,
+  "size": [
+   0.544,
+   0.08,
+   0.544
+  ],
+  "size_in_avatars": [
+   0.24,
+   0.04,
+   0.24
+  ],
+  "min": [
+   -0.272,
+   0.303,
+   -0.272
+  ],
+  "coplanar_pairs_checked": 0,
+  "pieces": 2,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}

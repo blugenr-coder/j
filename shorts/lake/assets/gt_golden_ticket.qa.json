@@ -1,0 +1,52 @@
+{
+ "asset": "gt_golden_ticket",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "16da125761fc73ab25aeef9256791e3ba5fe78f8",
+ "fails": [
+  "gate-metal",
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 48,
+  "parts": 3,
+  "materials": 3,
+  "size": [
+   0.48,
+   0.25,
+   0.014
+  ],
+  "size_in_avatars": [
+   0.21,
+   0.11,
+   0.01
+  ],
+  "min": [
+   -0.24,
+   0,
+   -0.007
+  ],
+  "coplanar_pairs_checked": 0,
+  "pieces": 3,
+  "px_per_stud": {
+   "TicketFace": 884.4,
+   "TicketBack": 442.2
+  },
+  "textures": {
+   "TicketFace": {
+    "w": 1024,
+    "h": 540,
+    "blotch": 0.136,
+    "detail": 0.115,
+    "sat": 0.7
+   },
+   "TicketBack": {
+    "w": 512,
+    "h": 270,
+    "blotch": 0.134,
+    "detail": 0.112,
+    "sat": 0.73
+   }
+  }
+ }
+}

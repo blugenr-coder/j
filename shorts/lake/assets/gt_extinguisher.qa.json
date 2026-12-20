@@ -1,0 +1,36 @@
+{
+ "asset": "gt_extinguisher",
+ "verdict": "FAIL",
+ "gate": true,
+ "sha1": "0e0229307a3530819d5fcabbe8c0ecda6f4561c2",
+ "fails": [
+  "low-poly-round",
+  "floating-unnamed",
+  "gate-metal",
+  "gate-double-sided"
+ ],
+ "stats": {
+  "tris": 552,
+  "parts": 4,
+  "materials": 4,
+  "size": [
+   0.266,
+   0.652,
+   0.37
+  ],
+  "size_in_avatars": [
+   0.12,
+   0.29,
+   0.16
+  ],
+  "min": [
+   -0.133,
+   0,
+   -0.19
+  ],
+  "coplanar_pairs_checked": 116,
+  "pieces": 7,
+  "px_per_stud": {},
+  "textures": {}
+ }
+}
