@@ -13,6 +13,7 @@ import ACT2 from './story/act2.js';
 import ACT3 from './story/act3.js';
 import * as CUES from './story/cues.js';
 const Q = new URLSearchParams(location.search);
+const PULL = +(Q.get('pull') || 1); // camera distance multiplier around its look point (same lens)
 const W = +(Q.get('w') || 1080), H = +(Q.get('h') || 1920);
 const PI = Math.PI;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -1011,6 +1012,7 @@ function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
     if (s.crash) zoom = 1 + s.crash * ease(clamp((CUR.lt - o.tc) / 0.22));
     shake = s.shake ?? shake;
   }
+  if (PULL !== 1) camera.position.sub(_c0).multiplyScalar(PULL).add(_c0); // global pull-out (Q pull)
   if (shake) { camera.position.x += Math.sin(t * 47) * shake; camera.position.y += Math.cos(t * 53) * shake; }
   _c1.copy(_c0).sub(camera.position); if (Math.hypot(_c1.x, _c1.z) < 0.05 * _c1.length()) camera.up.set(0, 0, -1); // straight down
   camera.lookAt(_c0); camera.rotateZ(roll);

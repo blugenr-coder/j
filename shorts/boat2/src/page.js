@@ -7,6 +7,7 @@ const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.json': 'application/json', '.glb': 'model/gltf-binary',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.otf': 'font/otf', '.ttf': 'font/ttf', '.wav': 'audio/wav', '.bin': 'application/octet-stream' };
 async function openPage(W, H, query = '') {
+  if (process.env.PULL) query += '&pull=' + process.env.PULL;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   const stats = { errors: 0, warnings: 0 };
