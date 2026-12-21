@@ -9,12 +9,10 @@
 //  23 Mom and Dad were stuck downstairs. It was me or nobody.   24 And every guard was on her bed, where I'd thrown them.
 //  25 I threw my own stuff out the door. Pillow. Backpack. Two shoes.   26 I jumped. Pillow. Backpack. Shoe. Shoe.   27 Mia saw me coming. She stopped screaming and froze.
 //
-// THE CAMERA (s7's zoomed-out rule): the SAME lens as boat2 (fov 22-44 here, never wider), about 50 % farther, faces at r 3.9-5.8
-// (head ~10-16 %), every lens placed by hand against the docs/shotlist.md §0.1 map (stations W / E / S / bedrooms) so nothing
-// stands between it and the subject; side lenses hide only the HallWallR_* segment behind them (and Daniel's open door slab).
-// Shots that track a face aim at the measured head (TRACK a2dan / a2mia, set every frame before cam()), so the framing holds
-// whatever the real avatars / pajama bodies measure. PULL stays 1. Every cut is a WORD and every beat word-relative (wd(), H.W):
-// the voice is a Piper PLACEHOLDER until the user records stories/r4/c_6/ELEVENLABS.txt.
+// THE CAMERA (r8, docs/shotlist_r8.md S17-S33, refs/r8/STYLE_REF8.md): the project lens (fov 85), wide most of the time (head
+// ~6-9 %), three dolly crash-ins ("No!", "DANNY!", "STOP!") each left by a snap pull-out, eased beats keyed on words, always-on
+// bounded drift, two short dissolves inside moves (S24, S29), near-still dread beats (S21, S24, S33). No 2D cards, counters,
+// floor diagrams or sparkles: only in-world props (the water ripples under a landing thing stay). Every cut and beat is a WORD.
 //
 // WORLD CONTRACT (every piece has a fallback, so a frame never breaks while sets.js / the models are being built):
 //   FRAMES.UP (gd_upstairs: hall x 0..16 along +X, DR x -11..0, MR x 16..27)  -> else FRAMES.HALL's origin (300, 0, 0)
@@ -323,7 +321,9 @@ export default function act2(E) {
     const shT = canvasTex(64, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(170,195,255,0.22)'); gr.addColorStop(1, 'rgba(170,195,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     PX.shaft = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.6), new THREE.MeshBasicMaterial({ map: shT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
     PX.shaft.name = 'A2MoonShaft'; PX.shaft.position.set(7.2, 2.4, -0.9); PX.shaft.rotation.set(-0.72, 0, 0); P.add(PX.shaft);
-    when(PX.patch, () => ACT() && PX.moon); when(PX.shaft, () => ACT() && PX.moon);
+    // hunt2: on lines 21-27 the painted additive patch is off (sets.js's glint patch and shaft light the hall already): seen from the
+    // high fly-back of line 25 it was a blown white pool over the bottom third of the frame (lines 14-20: the other half's call)
+    when(PX.patch, () => ACT() && PX.moon && !(REAL && CUR.i >= 21)); when(PX.shaft, () => ACT() && PX.moon);
     PX.night = false; PX.moon = false;
   }
   // ---------- the real gd_living_room shell at A2LIV (23a): couch island, table, lamp, the black stairs ----------
@@ -401,7 +401,7 @@ export default function act2(E) {
   // Mia's bed pile (local; the -Z half of her bed so every lens to her face stays clear; duck / bunny / frog / bear on top)
   const PILE = {
     elephant: [17.3, DUVET, -0.6, 0.4, 0.15, 0], penguin: [17.8, DUVET, -1.0, -0.9, 0, 0.35], lion: [18.3, DUVET, -0.5, 2.2, -0.2, 0], unicorn: [18.5, DUVET, -1.05, 0.8, 0, -0.3],
-    puppy: [18.95, DUVET, -0.35, -0.3, 0.2, 0.1], cat: [17.0, DUVET, -1.05, 1.4, 0, 0], turtle: [18.0, DUVET, -0.2, 3.0, 0, 0.1], owl: [19.0, DUVET, -1.0, -0.6, 0, 0],
+    puppy: [18.95, DUVET, -0.35, -0.3, 0.2, 0.1], cat: [17.0, DUVET, -1.05, 1.4, 0, 0], turtle: [18.0, DUVET, -0.2, 3.0, 0, 0.1], owl: [19.05, DUVET, -0.84, -0.6, 0, 0],
     bear: [18.55, DUVET + 0.05, -0.8, -PI / 2 + 0.35, -0.15, 0.05], duck: [17.55, DUVET + 0.42, -0.75, 0.9, 0.3, 0.2], bunny: [18.05, DUVET + 0.38, -0.55, -0.9, 0, -0.35], frog: [17.25, DUVET + 0.36, -0.55, 2.5, 0.2, 0],
   };
   const pileAt = n => { const q = PILE[n]; return { p: [q[0], q[1], q[2]], ry: q[3], rx: q[4], rz: q[5] }; };
@@ -426,7 +426,10 @@ export default function act2(E) {
   const KIT = { pillow: mkKit('pillow'), pack: mkKit('pack'), shoe1: mkKit('shoe1'), shoe2: mkKit('shoe2') };
   const KITN = ['pillow', 'pack', 'shoe1', 'shoe2'];
   // at night before 25 they rest on furniture: pillow on his bed head, backpack on the bedpost, sneakers on the nightstand
-  const KIT_HOME = { pillow: [[-3.55, 1.13, 0.0], PI / 2, 0], pack: [[-0.6, 1.04, 1.05], 0.3, 0], shoe1: [[-5.05, 1.0, -1.85], 0.2, 0], shoe2: [[-4.7, 1.0, -2.1], -0.1, 0] };
+  // r8 fix: all four lie ON his duvet within his reach (they hovered at fixed heights, and the throws started from the doorway)
+  const KIT_XZ = { pillow: [-1.8, -0.78, PI / 2], pack: [-1.55, 0.8, 0.3], shoe1: [-2.2, 0.66, 0.2], shoe2: [-2.5, 0.42, -0.1] };
+  const kitHome = n => { const q = KIT_XZ[n]; return [[q[0], topAt(q[0], q[1]), q[1]], q[2]]; };
+  const KIT_HOME = new Proxy({}, { get: (_, n) => kitHome(n) });
   function kit(n, p, ry = 0, o = {}) { const g = KIT[n]; g.position.copy(Ua(p)); g.rotation.set(o.rx || 0, ry, o.rz || 0); show(g); }
 
   // ------------------------------------------------------------------------------------------------ 4. the black water's effects
@@ -476,13 +479,19 @@ export default function act2(E) {
   const kneel = (id, k = 1) => { const ch = CH[id]; addRot(ch, 'LegL', -1.5 * k, 0, -0.05); addRot(ch, 'LegR', -1.5 * k, 0, 0.05); ch.g.position.y -= 0.62 * k * (ch.sc / CH.dan.sc); };
   // on hands and knees: the body tilted forward ~83 deg about the feet, legs and arms swung down, head up; `p` = where the knees are
   function crawl(id, p, ry, k = 1, o = {}) {
-    const ch = CH[id], a = 1.45 * k, Lg = LEG[id] || 0.77, f = fwd(ry);
-    ch.g.position.copy(Ua(p)).addScaledVector(f, -Lg * Math.sin(a) * 0.5).add(v3(0, Lg * (1 - Math.cos(a)) * 0.92, 0));
-    ch.g.rotateX(-a);
+    const ch = CH[id], a = 1.45 * k, Lg = LEG[id] || 0.77, f = fwd(ry), y = topAt(p[0], p[2], p[1]);
+    ch.g.position.copy(U(p[0], y, p[2])).addScaledVector(f, -Lg * Math.sin(a) * 0.5).add(v3(0, Lg * (1 - Math.cos(a)) * 0.92, 0));
+    ch.g.rotateX(-a); ch.g.userData.noRefl = true;                     // on the bed: no mirrored body under it
     addRot(ch, 'LegL', a * 0.95, 0, -0.06); addRot(ch, 'LegR', a * 0.95, 0, 0.06);
-    const sw = o.step ? 0.18 * Math.sin(o.step) : 0;
-    addRot(ch, 'ArmL', a * 0.98 + sw + (o.reachL || 0), 0, 0.05); addRot(ch, 'ArmR', a * 0.98 - sw + (o.reachR || 0), 0, -0.05);
     addRot(ch, 'Head', a * 0.78 + (o.headUp || 0), o.headY || 0, 0);
+    // r8 fix: the hands are planted ON the duvet (a step swaps which one is ahead), not swung by a fixed angle
+    const sw = o.step ? 0.12 * Math.sin(o.step) : 0, side = v3(Math.cos(ry), 0, -Math.sin(ry));
+    ch.g.updateMatrixWorld(true);
+    for (const [arm, s, d] of [['ArmL', -1, sw], ['ArmR', 1, -sw]]) {
+      const sh = ch.P[arm].getWorldPosition(v3(0, 0, 0)).sub(O), ex = arm === 'ArmR' ? (o.reachR || 0) : (o.reachL || 0);
+      const hx = sh.x + f.x * (0.1 + d + 0.25 * ex), hz = sh.z + side.z * 0.04 * s;
+      reachTo(ch, arm, U(hx, topAt(hx, hz, y) + 0.04, hz));
+    }
   }
   // flat on the floor face down (the faceplant), k 0 standing .. 1 down
   function prone(id, k, lift = 0.2) { const ch = CH[id]; ch.g.rotateX(-PI / 2 * k); ch.g.position.y += lift * k; }
@@ -490,6 +499,84 @@ export default function act2(E) {
   function lieX(id, p, lift = 0) { const ch = CH[id]; ch.g.position.copy(Ua(p)); ch.g.quaternion.setFromEuler(_e.set(0, PI / 2, 0)).multiply(_q.setFromEuler(_e.set(PI / 2, 0, 0))); ch.g.position.y += lift; }
   // sitting on a surface at height h (the sit clip keeps the root at standing height: lower by the leg length less half its depth)
   const seatY = (id, h) => h + 0.19 * (CH[id].sc / CH.dan.sc) - (LEG[id] || 0.77);
+  // ---------- r8 fix pass: contacts (nobody floats over a bed or hangs in a T-pose; hands land ON something) ----------
+  // the soft top of a bed (duvet / mattress / pillow) at local (x, z): a ray straight down onto the bed group, so the act follows
+  // whatever duvet sets.js builds (cached per frame: the duvet may be re-draped per shot)
+  const _ray = new THREE.Raycaster(), _down = v3(0, -1, 0); let _hcT = -1, SOFT = null; const _hc = new Map();
+  const bedOf = x => (x < 8 ? (SET.danBed || (PX.danBed && PX.danBed.g)) : (SET.miaBed || (PX.miaBed && PX.miaBed.g)));
+  const shown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  function topAt(x, z, fb = DUVET) {
+    if (_hcT !== E.T) { _hc.clear(); _hcT = E.T; }
+    const key = x.toFixed(2) + ',' + z.toFixed(2); if (_hc.has(key)) return _hc.get(key);
+    const b = bedOf(x); let y = fb;
+    if (!SOFT) { SOFT = []; const re = /duvet|blanket|quilt|comforter|sheet|pillow|mattress/i; // the bed groups + any soft bedding sets.js built outside them
+      world.traverse(n => { if (n.isMesh && (re.test(n.name) || re.test([].concat(n.material).map(m => (m && m.name) || '').join(' '))) && n.getWorldPosition(v3(0, 0, 0)).distanceTo(O) < 40) SOFT.push(n); }); }
+    if (b) { b.updateMatrixWorld(true); _ray.set(U(x, 3.2, z), _down); _ray.far = 3.0;
+      const near = SOFT.filter(n => shown(n) && Math.abs(n.getWorldPosition(v3(0, 0, 0)).x - U(x, 0, 0).x) < 6);
+      const h = _ray.intersectObjects([b, ...near], true).find(q => q.object.isMesh && shown(q.object) && !/Finial|Post|Rail|Panel|Bead|Slat|Arch|Star|Cap|^Guard/.test(q.object.name));
+      if (h) y = h.point.y - O.y; }
+    _hc.set(key, y); return y;
+  }
+  // the footboard's top rail of a bed (local y, x of its centre)
+  const RAIL = {};
+  function railOf(x) { const k = x < 8 ? 'd' : 'm'; if (RAIL[k]) return RAIL[k]; const b = bedOf(x); let r = { y: 1.27, x: k === 'd' ? -0.4 : 16.4 };
+    if (b) { const m = b.getObjectByName('FootRailTop'); if (m) { b.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(m); r = { y: bb.max.y - O.y, x: (bb.min.x + bb.max.x) / 2 - O.x }; } }
+    return (RAIL[k] = r); }
+  // a limb's length (joint pivot to its far end, in the joint's own units), measured once from its mesh
+  const LIMB = {};
+  function limbLen(ch, k) { const key = ch.id + k; if (LIMB[key]) return LIMB[key]; const j = ch.P[k]; let lo = 0;
+    j.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(j.matrixWorld).invert(), bb = new THREE.Box3();
+    j.traverse(n => { if (n.isMesh && n !== ch.P.HeadMesh) { if (!n.geometry.boundingBox) n.geometry.computeBoundingBox(); bb.copy(n.geometry.boundingBox).applyMatrix4(n.matrixWorld).applyMatrix4(inv); lo = Math.min(lo, bb.min.y); } });
+    return (LIMB[key] = -lo || 1.9); }
+  // point limb k (its rest direction is local -Y) at world point `p`; w blends from the clip's pose; returns the reach deficit
+  // (world units: > 0 when the target is out of reach)
+  const _qa = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _dl = v3(0, 0, 0), _NY = v3(0, -1, 0);
+  function reachTo(ch, k, p, w = 1) {
+    const j = ch.P[k]; ch.g.updateMatrixWorld(true);
+    const pw = j.getWorldPosition(v3(0, 0, 0)); _dl.copy(p).sub(pw); const dist = _dl.length();
+    _m4.copy(j.parent.matrixWorld).invert(); _dl.transformDirection(_m4);
+    _qa.setFromUnitVectors(_NY, _dl); j.quaternion.slerp(_qa, w); j.updateMatrixWorld(true);
+    const ws = v3(0, 0, 0); j.getWorldScale(ws); return dist - limbLen(ch, k) * ws.y;
+  }
+  // kneeling up on a bed (sitting back on the shins, torso upright, leaning `lean` over the footboard), hands on its top rail
+  // unless o.handL / o.handR give other world points (null leaves that arm to the clip). Never a reflection: on a bed over the
+  // black floor the mirrored body read as someone under the bed.
+  function kneelUp(id, x, z, ry, o = {}) {
+    const back = -Math.sin(ry) > 0 ? -1 : 1;                              // facing +X (-PI/2): the shins lie toward -X
+    const y = Math.min(topAt(x + back * 0.35, z), topAt(x + back * 0.7, z));
+    const ch = S(id, U(x, y, z), ry, { t: o.t, face: o.face, lookAt: o.lookAt, lookW: o.lookW, headX: o.headX, headY: o.headY, calm: true, noRefl: true });
+    kneel(id, 1); if (o.yaw) ch.g.rotateY(o.yaw);
+    if (o.lean) { addRot(ch, 'Torso', -o.lean, 0, 0); addRot(ch, 'LegL', o.lean, 0, 0); addRot(ch, 'LegR', o.lean, 0, 0); } // the upper body leans, the shins stay flat
+    // the shins rest ON the duvet: measure the legs' lowest point and lift / drop the body onto the surface
+    ch.g.updateMatrixWorld(true); const lb = new THREE.Box3().setFromObject(ch.P.LegL).union(new THREE.Box3().setFromObject(ch.P.LegR));
+    ch.g.position.y += (O.y + y + 0.01) - lb.min.y;
+    const r = railOf(x), side = v3(Math.cos(ry), 0, -Math.sin(ry)), f = fwd(ry);   // the body's right / forward in world
+    const sw = Math.abs(ch.P.ArmR.getWorldPosition(v3(0, 0, 0)).sub(ch.g.position).dot(side)) || 0.42;  // shoulder half-width: hands straight ahead, not splayed
+    const hand = s => U(r.x, r.y + 0.035, z).addScaledVector(side, sw * s);
+    // a rigid R6 arm cannot bend: if the rail is closer than an arm's length, sit back until the hands land on its top
+    for (let it = 0; it < 3; it++) {
+      let def = 0;
+      if (o.handL !== null) def = Math.min(def, reachTo(ch, 'ArmL', o.handL || hand(-1), o.wL ?? 1) * (o.handL ? 0 : 1));
+      if (o.handR !== null) def = Math.min(def, reachTo(ch, 'ArmR', o.handR || hand(1), o.wR ?? 1) * (o.handR ? 0 : 1));
+      if (def > -0.02 || o.fixed) break;
+      ch.g.position.addScaledVector(f, def * 1.1);
+    }
+    return ch;
+  }
+  // Mia up on her knees at her bed foot, hands on the footboard rail (lines 20-27)
+  const miaEdge = (t, o = {}) => kneelUp(M(), MKX, MKZ, RYX, { t, lean: 0.18, lookAt: 'cam', lookW: 0.25, ...o });
+  // hunt2 fix (lines 21-27): her hands down by her knees on the duvet, not both arms straight at the lens over the rail (two blocks)
+  const MHL = () => U(MKX - 0.38, DUVET - 0.25, MKZ + 0.3), MHR = () => U(MKX - 0.38, DUVET - 0.25, MKZ - 0.3);   // (facing -X her right is -Z)
+  // a pose blend: run two pose functions, keep the joint / root transforms of each, slerp between them by w
+  const JN = ['Torso', 'Head', 'ArmL', 'ArmR', 'LegL', 'LegR'];
+  function blendPose(id, fa, fb, w) {
+    const ch = CH[id], snapP = () => ({ gp: ch.g.position.clone(), gq: ch.g.quaternion.clone(), j: JN.map(k => [ch.P[k].quaternion.clone(), ch.P[k].position.clone()]) });
+    if (w <= 0) return fa(); if (w >= 1) return fb();
+    fa(); const A = snapP(); fb(); const Bp = snapP();
+    ch.g.position.lerpVectors(A.gp, Bp.gp, w); ch.g.quaternion.slerpQuaternions(A.gq, Bp.gq, w);
+    JN.forEach((k, i) => { ch.P[k].quaternion.slerpQuaternions(A.j[i][0], Bp.j[i][0], w); ch.P[k].position.lerpVectors(A.j[i][1], Bp.j[i][1], w); });
+    return ch;
+  }
   // the head-tracking look targets for sub-shots (trk: ['a2dan', [0, dy, 0]])
   TRACK.a2dan = new THREE.Object3D(); TRACK.a2mia = new THREE.Object3D(); TRACK.a2body = new THREE.Object3D(); TRACK.a2hand = new THREE.Object3D();
   const headW = id => { const ch = CH[id]; ch.g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(ch.P.HeadMesh); return b.getCenter(v3(0, 0, 0)); };
@@ -539,10 +626,15 @@ export default function act2(E) {
   // line 14: the duck faceplant, then every guard thrown onto her bed
   const shots = {};
   const DANH = () => HY[D()] || 1.81, MIAH = () => HY[M()] || 1.6;
+  const DKX = -0.8, MKX = 17.0, MKZ = 0.2;
+  // Mia's duvet (sets.js FIX r8: 'made' by default; 'lap' = folded to her waist, she sits on the sheet at 0.87): 'lap' while she is
+  // in bed (17, 18); 'made' (the default) for the kneeling / crawling at the foot (FIX_NOTES_R8 'for act2' 3)
+  const lapDuvet = () => { if (fn('miaDuvet')) fn('miaDuvet')('lap'); }, MSEAT = () => (fn('miaDuvet') ? 0.87 : topAt(18.95, 0.12));                                 // r8 fix: where they kneel up behind their footboards
   shots[14] = (u, t, d) => {
     lookAs('evening', U(6, 0, 0)); setState({ night: false, door: 1, nightlight: 1 });
-    const tDuck = W('duck'), tSent = W('sent'), tFlat = W('flat'), tFace = W('face'), tThrew = W('threw'), tBed = W('bed');
-    if (t < tThrew) {
+    if (SET.a1DoorLift) SET.a1DoorLift();   // hunt fix: his open door leaf read as a black slab down the left third
+    const tDuck = W('duck'), tSent = W('sent'), tFlat = W('flat'), tFace = W('face'), tThrew = W('threw'), tBed = W('bed'), tI = W('i');
+    if (t < tI - 0.02) {
       // the evening line on Spot_1..9; the duck squashes under his sneaker on "duck"
       const sq = t > tDuck - 0.05 ? 1 - 0.42 * Math.exp(-(t - tDuck) * 6) * (t < tSent + 0.3 ? 1 : 0) : 1;
       showLine(9);
@@ -561,7 +653,6 @@ export default function act2(E) {
         addRot(ch, 'ArmL', 2.6 * kk, 0, -0.2); addRot(ch, 'ArmR', 2.6 * kk, 0, 0.2);
         if (t > tFace) addRot(ch, 'Head', 0.85 * snap(u, (tFace + 0.05) / d, 5, 0.5), 0, 0);
       }
-      if (tagIs('fall')) hideWalls('HallWallR_0');
     } else {
       // in her doorway, arms full: guards arc from his arms onto her bed, the last on "bed"; then he turns away
       const turn = snap(u, (tBed + 0.35) / d, 4, 0.6), ry = lerp(RYPX, RYPX + PI * 0.8, clamp(turn));
@@ -593,9 +684,12 @@ export default function act2(E) {
     const tNo = W('no'), tThey = W('they');
     if (tagIs('ots')) S('dan', U(12.2, 0, -0.3), RYPX, { t, face: 'worried', lookAt: Ua([15.8, 1.7, 0]) });
     const st = snap(u, (tNo - 0.05) / d, 6, 0.4);
-    const ch = S('mia', U(15.75, 0, 0), RYX, { t, face: t < tNo ? F('f_c_scream', 'scared') : F('f_c_angry_open', 'worried'), talk: t > tThey ? 0.8 : 0, point: t > tThey ? snap(u, tThey / d, 5, 0.45) : 0,
+    const ch = S('mia', U(15.75, 0, 0), RYX, { t, face: F('f_c_scream', 'scared'), point: t > tThey ? snap(u, tThey / d, 5, 0.45) : 0,
       lookAt: t > tThey ? Ua([12.5, 0.2, 0]) : Ua([12.2, 1.8, -0.3]) });
     if (t < tNo) { addRot(ch, 'ArmL', 0.35, 0, -0.25); addRot(ch, 'ArmR', 0.35, 0, 0.25); }  // fists clenched at her sides
+    // r8 fix: the point goes down and out to her right, at the empty runner beside her (pointed at the hall it came straight
+    // at the lens, one big arm block)
+    if (t > tThey) reachTo(ch, 'ArmR', U(14.9, 0.35, -1.15), clamp(snap(u, tThey / d, 5, 0.45)));
     if (t > tNo && t < tNo + 0.3) ch.g.position.y += 0.05 * Math.sin((t - tNo) / 0.3 * PI) * (1 - st * 0.2);      // the stamp
     cam();
   };
@@ -604,22 +698,22 @@ export default function act2(E) {
     const tDown = W('down'), dn = clamp((t - tDown) / 1.0), night = t > tDown;
     lookAs(t < tDown + 0.5 ? 'sunset' : 'moonhall', tagIs('win') ? U(7.2, 0, 0) : U(2, 0, 0));
     if (!has('sunset') && t < tDown + 0.5) { EVEL.intensity = 70 * (1 - clamp((t - tDown + 0.3) / 0.8)); hemi.intensity = lerp(0.55, 0.42, dn); }
-    setState({ night, front: dn, moon: dn > 0.6, door: 1, nightlight: 1 });
+    setState({ night, front: dn, moon: dn > 0.3, door: 1, nightlight: 1 });
+    if (dn > 0.3) MOONL.intensity = 140 * ease(clamp((dn - 0.3) / 0.6));   // hunt fix: the moon (and its glint on the black) snapped on in one frame at dn 0.6
     if (fn('floorFront')) fn('floorFront')('hall', dn, U(7.2, 0, 0));
-    if (tagIs('win')) hideWalls('HallWallR_1');
+    if (SET.a1DoorLift) SET.a1DoorLift(); if (SET.a1NoShaft) SET.a1NoShaft();   // hunt fix: black door slab; the shaft wedge flashed for one frame at the look change
     if (night) { key([2.6, 3.4, 1.6], [-0.9, 2.0, 0], 15); /* QA: lower and softer: at 22 from y 4.2 it blew his ceiling out white */ SPILL.position.copy(U(13.8, 3.0, 0)); SPILL.target.position.copy(U(17.4, 1.2, 0.2)); SPILL.intensity = 30; CUR.fill = 0.55; }
     showPile();
     for (const n of KITN) { const h = KIT_HOME[n]; kit(n, h[0], h[1]); }
-    // Daniel standing on his bed foot as the black floods in (16b: hops up; 16c: from behind him)
-    const hop = tagIs('dan') ? clamp((t - subT('dan')) / 0.35) : 1, hy = DUVET * Math.min(1, hop) + 0.25 * Math.sin(PI * hop);
-    S(D(), U(-0.9, hy, 0), RYPX, { t, face: 'worried', calm: true,
-      lookAt: tagIs('far') ? Ua([16.8, 2.0, 0.2]) : 'cam', lookW: tagIs('far') ? 1 : 0.4 });
-    // Mia kneeling on her bed foot, tucking her feet in, the pile beside her
-    S(M(), U(16.95, DUVET, 0.25), RYX, { t, face: 'scared', lookAt: Ua([-0.9, 2.8, 0]) }); kneel(M(), 1);
+    // r8 fix: Daniel kneels up on his bed foot, hands on the footboard (he stood on the duvet, arms hanging, and read as floating)
+    kneelUp(D(), DKX, 0, RYPX, { t, face: 'worried', lookAt: t > W('she') - 0.2 ? Ua([16.8, 2.0, 0.2]) : 'cam', lookW: 0.8, lean: 0.12 });
+    // Mia kneeling on her bed foot the same way, the pile beside her
+    kneelUp(M(), MKX, MKZ, RYX, { t, face: 'scared', lookAt: Ua([-0.9, 2.4, 0]), lean: 0.1 });
     cam();
   };
   // line 17: 11:00 on the clock; the nightlight flickers and dies on "died"
   shots[17] = (u, t, d) => {
+    lapDuvet();
     const tN = W('nightlight'), tD = W('died'), dead = t > tD;
     const fl = t < tN ? 1 : t < tD ? (0.55 + 0.45 * Math.sign(Math.sin((t - tN) * 46)) * (hash(Math.floor((t - tN) * 20), 3) > 0.35 ? 1 : 0.2)) : 0;
     lookAs(dead ? 'dark' : 'moonhall', U(19, 0, -1));
@@ -630,28 +724,34 @@ export default function act2(E) {
     // QA: lying flat she read as two huge leg blocks with the hair over her face; now she sits up against the pillow (as act1's 8a
     // and 18a), eyes on the nightlight; on "died" she jerks, eyes wide (f_c_terror), and looks to the lens
     const jerk = t > tD ? snap(u, (tD + 0.04) / d, 6, 0.45) : 0;
-    const ch17 = S(M(), U(19.2, seatY(M(), DUVET), 0.12), RYX - 0.5, { t, sit: true, face: t > tD + 0.04 ? F('f_c_terror', 'scared') : 'worried', calm: true,
+    const ch17 = S(M(), U(19.2, seatY(M(), MSEAT()), 0.12), RYX - 0.5, { t, sit: true, face: t > tD + 0.04 ? F('f_c_terror', 'scared') : 'worried', calm: true,
       lookAt: t > tD ? 'cam' : Ua([19.55, 1.15, -2.05]), lookW: t > tD ? 0.8 : 0.6 });
-    ch17.g.rotateX(0.12 * (1 - clamp(jerk)));
+    ch17.g.rotateX(0.12 * (1 - clamp(jerk))); ch17.g.userData.noRefl = true;
+    addRot(ch17, 'ArmL', -1.3, 0, -0.1); addRot(ch17, 'ArmR', -1.3, 0, 0.1);   // r8: hands in her lap (the sit clip's raised arms hid her face from the S21 lens)
     key([17.6, 3.6, -3.8], [19.3, 1.6, 0.0], dead ? 5 : 9);
     if (dead) { SPILL.position.copy(U(13.8, 3.0, 0)); SPILL.target.position.copy(U(18.8, 1.0, 0)); SPILL.intensity = 22; CUR.fill = 0.35; }
     cam();
   };
   // line 18: "DANNY!" sitting up in the dark (crash); then she starts crawling down the bed toward the door
   shots[18] = (u, t, d) => {
+    lapDuvet();
     lookAs('dark', U(18, 0, 0)); if (!has('dark')) hemi.intensity = 0.24;
     setState({ night: true, door: 0, nightlight: 0 });
     SPILL.position.copy(U(13.8, 3.0, 0)); SPILL.target.position.copy(U(18.8, 1.0, 0)); SPILL.intensity = 26; CUR.fill = 0.55;
     showPile();
     const tIm = W("i'm");
-    if (t < tIm) {
+    // r8 fix: sitting up -> onto all fours is a 0.35 s blend that starts with the lens' rise on "I'm" (the pose popped forward
+    // into the lens), and she only starts to crawl once the lens is above her
+    const sitP = () => {
       const up = snap(u, 0.02, 7, 0.45);
-      const ch = S(M(), U(19.2, seatY(M(), DUVET), 0.12), RYX, { t, sit: true, face: F('f_c_scream', 'scared'), scared: 0.55 * up, lookAt: 'cam', lookW: 0.6 });
+      // no hands-up-at-the-lens (two huge arm blocks in the crash CU): she pushes up on both hands, planted on the duvet
+      const ch = S(M(), U(19.2, seatY(M(), MSEAT()), 0.12), RYX, { t, sit: true, face: F('f_c_scream', 'scared'), lookAt: 'cam', lookW: 0.6, noRefl: true });
       ch.g.rotateX(lerp(0.9, 0, clamp(up)));                              // bolting upright from the pillow
-    } else {
-      const k = clamp((t - tIm) / Math.max(0.3, d - tIm)), x = lerp(18.9, 17.6, k);
-      S(M(), U(0, 0, 0), RYX, { t, talk: 0.8, face: F('f_c_wail', 'scared') }); crawl(M(), [x, DUVET, 0.25], RYX, 1, { step: (t - tIm) * 9, headUp: 0.1 });
-    }
+      for (const [arm, s] of [['ArmL', 1], ['ArmR', -1]]) reachTo(ch, arm, U(19.15, topAt(19.15, 0.12 + 0.34 * s) + 0.03, 0.12 + 0.34 * s));   // hunt fix: hands in closer (0.5 splayed them into two corner blocks)
+      return ch; };
+    const crawlP = () => { const k = clamp((t - tIm - 0.3) / Math.max(0.3, d - tIm - 0.3)), x = lerp(19.15, 17.8, k);
+      S(M(), U(0, 0, 0), RYX, { t, face: F('f_c_wail', 'scared'), noRefl: true }); crawl(M(), [x, DUVET, 0.2], RYX, 1, { step: Math.max(0, t - tIm - 0.3) * 9, headUp: 0.1 }); };
+    blendPose(M(), sitP, crawlP, ease(clamp((t - tIm + 0.02) / 0.35)));
     cam();
   };
   // line 19: his bed foot at the door; he leans over and opens it from the duvet (it swings OUT into the hall)
@@ -662,10 +762,13 @@ export default function act2(E) {
     for (const n of KITN) { const h = KIT_HOME[n]; kit(n, h[0], h[1]); }
     if (!has('moonhall') && door > 0.02) { DOORB.position.copy(U(3.6, 3.4, 0.6)); DOORB.target.position.copy(U(-1.2, 1.4, 0)); DOORB.intensity = 30 * door; }
     CUR.fill = 0.3;
-    const lean = snap(u, (tOp - 0.6) / d, 4, 0.55);
-    const ch = S(D(), U(-0.9 + 0.2 * clamp(lean), DUVET, 0.1), RYPX, { t, face: door > 0.5 ? F('f_c_brave', 'worried') : (tagIs('knob') ? 'worried' : 'scared'), look: tagIs('knob') ? 0 : 0.4,
-      reach: 0.55 * clamp(lean), lookAt: door > 0.4 ? Ua([8, 1.6, 0]) : (t < tOp - 0.75 ? 'cam' : Ua([0.2, 1.3, -0.5])), lookW: t < tOp - 0.75 ? 0.7 : 1 }); // QA: 19a turns to the lens first (his face, not his back)
-    kneel(D(), 1); ch.g.rotateX(-0.15 * clamp(lean)); // QA: lean 0.35/0.25 -> 0.2/0.15: his head went into the closed door slab in 19a
+    // r8 fix: kneeling up on the bed foot (hands on the footboard); on "leaned" he leans out and his right hand takes the knob,
+    // follows it as the door swings out, and lets go back onto the rail
+    const lean = clamp(snap(u, (W('leaned') - 0.05) / d, 4, 0.55)), hd = danDoor();
+    let knob = null; if (hd) { hd.updateMatrixWorld(true); knob = hd.localToWorld(v3(-0.16, 1.32, -1.55)); }
+    const onKnob = knob && t > W('leaned') && door < 0.55 ? clamp((t - W('leaned')) / 0.3) : 0;
+    kneelUp(D(), DKX + 0.1 * lean, 0, RYPX, { t, face: door > 0.5 ? F('f_c_brave', 'worried') : (lean > 0.3 ? 'worried' : 'scared'), lean: 0.1 + 0.32 * lean,
+      handR: onKnob > 0 ? knob : undefined, wR: 1, lookAt: door > 0.4 ? Ua([8, 1.6, 0]) : (t < W('leaned') - 0.2 ? 'cam' : knob || Ua([0.2, 1.3, -0.5])), lookW: t < W('leaned') - 0.2 ? 0.7 : 1 });
     key([3.4, 4.0, -1.5], [-0.6, 2.0, 0], 20); CUR.fill = 0.5;
     cam();
   };
@@ -673,20 +776,22 @@ export default function act2(E) {
   shots[20] = (u, t, d) => {
     lookAs('moonhall', U(8, 0, 0)); setState({ night: true, door: 1, moon: true });
     showPile();
-    const tM = W('mia'), k = clamp((t - tM) / Math.max(0.3, d - tM)), x = lerp(17.9, 16.95, k);
-    S(M(), U(0, 0, 0), RYX, { t, face: F('f_c_wail', 'scared') }); crawl(M(), [x, DUVET, 0.25], RYX, 1, { step: t * 8 });
+    // r8 fix: she crawls on all fours (hands planted on the duvet) to the foot, and on "edge" comes up onto her knees behind the
+    // footboard, hands on its rail (head-on, the all-fours pose was a flat slab with two arm blocks over the footboard)
+    const tM = W('mia'), tE = W('edge'), k = clamp((t - tM) / Math.max(0.3, tE - tM)), x = lerp(17.9, MKX + 0.35, k);
+    blendPose(M(), () => { S(M(), U(0, 0, 0), RYX, { t, face: F('f_c_wail', 'scared'), noRefl: true }); crawl(M(), [x, DUVET, MKZ], RYX, 1, { step: t * 8, headUp: 0.15 }); },
+      () => miaEdge(t, { face: F('f_c_wail', 'scared') }), clamp((t - tE + 0.1) / 0.35));
     SPILL.position.copy(U(13.8, 3.0, 0)); SPILL.target.position.copy(U(18.8, 1.0, 0)); SPILL.intensity = 26;
     cam();
   };
   // line 21: ECU insert 1 of 3: her hand pats toward the edge; black water an inch below
   shots[21] = (u, t, d) => {
-    lookAs('dark', U(16.5, 0, 0)); if (!has('dark')) hemi.intensity = 0.28;
-    setState({ night: true, door: 1 });
-    SPILL.position.copy(U(13.4, 2.6, 0.3)); SPILL.target.position.copy(U(16.6, 0.6, 0.2)); SPILL.intensity = 30; CUR.fill = 0.35;
+    lookAs('moonhall', U(8, 0, 0)); setState({ night: true, door: 1, moon: true });
+    SPILL.position.copy(U(13.8, 3.0, 0)); SPILL.target.position.copy(U(18.8, 1.0, 0)); SPILL.intensity = 26;
     showPile();
-    const pat = Math.max(0, Math.sin(t * 7)) * 0.25;
-    S(M(), U(0, 0, 0), RYX, { t, face: F('f_c_wail', 'scared') });
-    crawl(M(), [17.05, DUVET, 0.25], RYX, 1, { reachR: -0.55 - pat + 0.2 * snap(u, 0.6, 3, 0.6), reachL: 0.05 });
+    // her right hand pats over the footboard, feeling for where the bed ends; the left grips the rail
+    const pat = Math.max(0, Math.sin(t * 7)), r = railOf(MKX);
+    miaEdge(t, { face: F('f_c_wail', 'scared'), lean: 0.3, handL: MHL(), handR: U(r.x - 0.32 - 0.08 * Math.sin(t * 2.3), r.y - 0.12 + 0.1 * pat, MKZ - 0.35) });
     cam();
   };
   // line 22: "MIA, STOP!" (crash on STOP); then Mia at the very edge, eyes shut, screaming, one hand out over the water
@@ -696,15 +801,14 @@ export default function act2(E) {
     setState({ night: true, door: 1, moon: isDan });
     showPile();
     if (isDan) {
-      const tStop = W('stop'), cup = snap(u, 0.05, 5, 0.5);
-      const ch = S(D(), U(-0.35, DUVET, 0), RYPX, { t, face: F('f_c_scream', 'shock'), lookAt: Ua([16, 2.0, 0]) }); kneel(D(), 1); ch.g.rotateX(-0.18);
-      addRot(ch, 'ArmL', 1.75 * cup, 0, 0.8 * cup); addRot(ch, 'ArmR', 1.75 * cup, 0, -0.8 * cup);
-      if (t > tStop) ch.g.position.y += 0.03 * Math.sin((t - tStop) * 30) * Math.exp(-(t - tStop) * 5);
+      // r8 fix: kneeling up on the bed foot, both hands gripping the footboard rail, leaning out over it to yell (no cupped hands:
+      // the crash-in made them two huge blocks at the lens, and the pose read as a floating T)
+      const tStop = W('stop'), jolt = t > tStop ? Math.exp(-(t - tStop) * 6) * Math.sin(clamp((t - tStop) / 0.25) * PI) : 0;
+      kneelUp(D(), DKX, 0, RYPX, { t, face: F('f_c_scream', 'shock'), lookAt: Ua([16, 2.0, 0]), lean: 0.22 + 0.12 * jolt });
       CUR.fill = 0.4;
     } else {
       SPILL.position.copy(U(13.8, 3.0, 0)); SPILL.target.position.copy(U(17.8, 1.0, 0)); SPILL.intensity = 26; CUR.fill = 0.55;
-      S(M(), U(0, 0, 0), RYX, { t, talk: 0.6, face: F('f_c_wail', 'scared') });
-      crawl(M(), [16.95, DUVET, 0.25], RYX, 1, { reachR: -0.9, headUp: 0.3 });
+      miaEdge(t, { face: F('f_c_wail', 'scared'), lean: 0.22, headX: -0.12, handL: MHL(), handR: MHR() });
     }
     if (isDan) key([4.0, 4.2, -1.0], [-0.3, 2.2, 0], 22); else key([13.6, 3.6, 1.2], [16.2, 1.7, 0.2], 18);
     cam();
@@ -723,14 +827,16 @@ export default function act2(E) {
         const r = id === 'dad' ? rise : 0;
         const ch = S(id, L(x, seatY(id, 0.85) + 0.25 * r, -3.45), ry, { t, sit: true, face: id === 'mom' ? 'worried' : (t > tStuck + 0.7 ? 'sad' : 'worried'), lookAt: L(-4.6, 2.2, 0.4), lookW: 0.9 });
         addRot(ch, 'LegL', 0.55 * (1 - r), 0, -0.05); addRot(ch, 'LegR', 0.55 * (1 - r), 0, 0.05);       // knees hugged up on the cushions
-        if (id === 'mom') { addRot(ch, 'ArmR', 1.95, 0, -0.35); addRot(ch, 'ArmL', 0.9, 0, -0.25); }
-        else { addRot(ch, 'ArmL', 0.9 - 0.6 * r, 0, -0.2); addRot(ch, 'ArmR', 0.9 - 0.6 * r, 0, 0.2); }
+        // r8 fix: hands on the hugged-up knees (Mom's arms went up over her head, Dad's out in front)
+        ch.g.updateMatrixWorld(true);
+        for (const [arm, leg] of [['ArmL', 'LegL'], ['ArmR', 'LegR']]) {
+          const kn = ch.P[leg].localToWorld(v3(0, -limbLen(ch, leg) * 0.8, 0)); kn.y += 0.06; reachTo(ch, arm, kn, id === 'dad' ? 1 - 0.6 * r : 1); }
       }
     } else {
       lookAs('moonhall', U(0, 0, 0)); setState({ night: true, door: 1, moon: true });
       const tMe = W('me');
-      S(D(), U(-0.35, DUVET, 0), RYPX, { t, face: t > tMe ? F('f_c_brave', 'worried') : 'worried', headX: t < W('or') - 0.6 ? 0.35 * snap(u, 0.08, 4, 0.6) : 0, lookAt: t > W('it') + 0.4 ? Ua([10, 1.8, 0]) : undefined });
-      kneel(D(), 1); CUR.fill = 0.4;
+      kneelUp(D(), DKX, 0, RYPX, { t, face: t > tMe ? F('f_c_brave', 'worried') : 'worried', headX: t < W('or') - 0.6 ? 0.35 * snap(u, 0.08, 4, 0.6) : 0, lookAt: t > W('it') + 0.4 ? Ua([10, 1.8, 0]) : undefined, lean: 0.15 });
+      CUR.fill = 0.4;
     }
     if (!tagIs('liv')) key([3.8, 4.2, -1.6], [-0.3, 2.2, 0], 22);
     cam();
@@ -739,35 +845,42 @@ export default function act2(E) {
   shots[24] = (u, t, d) => {
     lookAs('moonhall', U(8, 0, 0)); setState({ night: true, door: 1, moon: true });
     showPile();
-    S(M(), U(0, 0, 0), RYX, { t, face: F('f_c_wail', 'scared') }); crawl(M(), [16.95, DUVET, 0.25], RYX, 1, { reachR: -0.5 });
-    S(D(), U(-0.35, DUVET, 0), RYPX, { t, face: 'worried', lookAt: Ua([16, 2, 0]) }); kneel(D(), 1);
+    miaEdge(t, { face: F('f_c_wail', 'scared'), lean: 0.22, lookAt: Ua([0, 2, 0]), lookW: 0.6, handL: MHL(), handR: MHR() });
+    kneelUp(D(), DKX, 0, RYPX, { t, face: 'worried', lookAt: Ua([16, 2, 0]), lean: 0.15 });
     if (tagIs('pile')) { SPILL.position.copy(U(13.8, 3.0, 0)); SPILL.target.position.copy(U(18.0, 1.0, -0.5)); SPILL.intensity = 28; CUR.fill = 0.3; }
     CUR.fill = Math.max(CUR.fill || 0, 0.5);
     cam();
   };
   // line 25: he throws his own stuff out the door; each lands on its word and floats in a line toward the window
   const LAND = ['pillow', 'backpack', 'two', 'shoes'];
-  function kitThrow(t, holdPos) { // the four items: in his hands -> arc -> on the water (bob, a ring at landing)
+  // the throws: each thing is picked up off his duvet (grab), held up beside his head (wind-up), thrown from his hand out the door
+  // (release 0.34 s before its word) and lands on its word on the water, then bobs with a ring
+  const THR = () => KITN.map((n, k) => { const tl = W(LAND[k]), t0 = tl - 0.34, arm = n === 'shoe2' ? 'ArmL' : 'ArmR';
+    const tg = n === 'pillow' ? t0 - 0.5 : n === 'shoe2' ? W(LAND[2]) - 0.34 - 0.36 : t0 - 0.36; return { n, k, tl, t0, tg, arm }; });
+  function armGoal(arm, t) { // the world point this arm reaches for at t (null: back on the rail)
+    const s = arm === 'ArmR' ? 1 : -1, home = q => Ua(kitHome(q.n)[0]).add(v3(0, 0.12, 0));
+    for (const q of THR()) { if (q.arm !== arm) continue;
+      if (t >= q.tg - 0.22 && t < q.tg) return home(q);
+      if (t >= q.tg && t < q.t0 - 0.1) return home(q).lerp(U(DKX - 0.35, 2.35, 0.55 * s), ease(clamp((t - q.tg) / Math.max(0.1, q.t0 - 0.1 - q.tg))));
+      if (t >= q.t0 - 0.1 && t < q.t0 + 0.28) return U(DKX - 0.35, 2.35, 0.55 * s).lerp(U(0.6, 1.55, 0.3 * s), ease(clamp((t - q.t0 + 0.1) / 0.3))); }
+    return null;
+  }
+  function kitThrow(t, ch) {
     const out = {};
-    KITN.forEach((n, k) => {
-      const tl = W(LAND[k]), t0 = tl - 0.34, dst = THROW[k].clone(), h = KIT[n].userData.top;
-      if (t < t0) { if (k === 0 && holdPos && t > W('own')) { kit(n, holdPos, PI / 2); } else { const hm = KIT_HOME[n]; kit(n, k === 0 && t > W('own') ? hm[0] : hm[0], hm[1]); } return; }
-      if (t < tl) { const f = (t - t0) / 0.34, a = v3(0.15, 1.8, 0.2), p = a.lerp(v3(dst.x, WY, dst.z), f); p.y += 0.8 * Math.sin(PI * f); kit(n, [p.x, p.y, p.z], 4 * f, { rx: 3 * f }); out.flying = true; return; }
+    for (const q of THR()) { const { n, k, tl, t0, tg, arm } = q, dst = THROW[k].clone();
+      if (t < tg) { const h = kitHome(n); kit(n, h[0], h[1]); continue; }
+      if (t < t0) { const hp = ch.P[arm].localToWorld(v3(0, -limbLen(ch, arm), 0)).sub(O); kit(n, [hp.x, hp.y - 0.14, hp.z], kitHome(n)[1] + 2 * clamp((t - tg) / 0.4)); continue; }
+      if (t < tl) { const f = (t - t0) / 0.34, a = U(-0.2, 1.95, arm === 'ArmR' ? 0.35 : -0.35).sub(O), p = a.lerp(v3(dst.x, WY, dst.z), f); p.y += 0.7 * Math.sin(PI * f); kit(n, [p.x, p.y, p.z], 4 * f, { rx: 3 * f }); out.flying = true; continue; }
       const b = bob(k * 0.37), dip = 0.08 * Math.exp(-(t - tl) * 5);
-      kit(n, [dst.x, WY - 0.04 + b.y - dip, dst.z], [0.2, -0.3, 0.15, -0.1][k], { rx: b.rx, rz: b.rz }); ring(dst.x, dst.z, E.T - (t - tl), 0.9);
-    });
+      kit(n, [dst.x, WY - 0.04 + b.y - dip, dst.z], [0.2, -0.3, 0.15, -0.1][k], { rx: b.rx, rz: b.rz }); ring(dst.x, dst.z, E.T - (t - tl), 0.9); }
     return out;
   }
   shots[25] = (u, t, d) => {
     lookAs('moonhall', U(1.5, 0, 0)); setState({ night: true, door: 1, moon: true });
-    const tDoor = W('door'), tOwn = W('own');
-    const grab = snap(u, tOwn / d, 4, 0.5);
-    const fly = kitThrow(t, [0.05, 1.3, 0.45]);
-    const thrK = KITN.map((n, k) => W(LAND[k]) - 0.34).find(x => t > x - 0.12 && t < x + 0.2);
-    const ch = S(D(), U(-0.4, DUVET, 0), RYPX, { t, face: F('f_c_brave', 'worried'), hold: t > tOwn && t < tDoor ? 0.6 : 0, lookAt: Ua([4, 0.3, 0]) });
-    kneel(D(), 1); ch.g.rotateX(-0.22);
-    if (t < tOwn) { addRot(ch, 'ArmR', 1.4 * grab, 0, 0); ch.g.rotation.y += 0.8 * Math.sin(PI * clamp(t / tOwn)); }   // reaching back for the pillow
-    if (thrK !== undefined) { const f = clamp((t - thrK + 0.12) / 0.32); addRot(ch, 'ArmR', 2.8 * Math.sin(PI * f), 0, 0.1); addRot(ch, 'ArmL', 1.2 * Math.sin(PI * f), 0, 0); }
+    const gR = armGoal('ArmR', t), gL = armGoal('ArmL', t), busy = gR || gL;
+    const ch = kneelUp(D(), DKX, 0, RYPX, { t, face: F('f_c_brave', 'worried'), lookAt: gR && t < W('pillow') - 0.4 ? gR : Ua([4, 0.3, 0]), lookW: 0.8,
+      lean: busy ? 0.24 : 0.16, yaw: gR ? 0.25 * Math.sin(PI * clamp((t - W('own')) / 1.2)) : 0, handR: gR || undefined, handL: gL || undefined });
+    kitThrow(t, ch);
     CUR.fill = 0.35;
     key([3.5, 4.0, -1.0], [-0.4, 2.0, 0], 22); CUR.fill = 0.5;
     cam();
@@ -779,7 +892,7 @@ export default function act2(E) {
     const LW = ['pillow', 'backpack', 'shoe', 'shoe#1'], TL = LW.map(w => (w.includes('#') ? W('shoe', 1) : W(w)));
     const tJ = W('jumped');
     // where his feet are: on the bed foot, then each item; the take-off is just after the previous landing (pure function of the words)
-    const stops = [v3(-0.35, DUVET, 0)].concat(THROW.map((p, k) => v3(p.x, WY + KIT[KITN[k]].userData.top - 0.06, p.z)));
+    const stops = [v3(DKX, topAt(DKX, 0), 0)].concat(THROW.map((p, k) => v3(p.x, WY + KIT[KITN[k]].userData.top - 0.06, p.z)));
     const tland = [-1, ...TL], toff = k => (k === 0 ? Math.max(tJ, TL[0] - 0.5) : Math.max(TL[k - 1] + 0.06, TL[k] - 0.42));
     let seg = 0; for (let k = 0; k < 4; k++) if (t >= toff(k)) seg = k + 1;
     let p, air = 0, legs = 0;
@@ -799,7 +912,12 @@ export default function act2(E) {
     });
     if (seg > 0 && t >= TL[seg - 1]) p.y -= 0.1 * Math.exp(-(t - TL[seg - 1]) * 4) + 0.04;
     const ch = S(D(), U(p.x, p.y, p.z), RYPX, { t, face: seg >= 3 ? 'scared' : F('f_c_brave', 'worried'), lookAt: Ua([p.x + 3, 0.4, 0]) });
-    addRot(ch, 'ArmL', 0.9 + 0.2 * air, 0, -0.5); addRot(ch, 'ArmR', 0.9 + 0.2 * air, 0, 0.5);     // arms out for balance (QA: lower: the near hand covered his face from the side lens)
+    // r8 fix: arms swing forward-up through each jump and come down on the landing (they were held straight out, a T)
+    // hunt2 fix: in the air the arms go UP over his head (raised forward or swung back they are foreshortened stubs at the
+    // shoulders from this frontal lens: a T-pose); on the bed foot a small swing back for the take-off
+    const up = 2.75 * Math.min(1, air * 1.7);
+    addRot(ch, 'ArmL', up - 0.35 * legs, 0, -0.12); addRot(ch, 'ArmR', up - 0.35 * legs, 0, 0.12);
+    if (seg === 0) ch.g.userData.noRefl = true;                               // still on his bed
     addRot(ch, 'LegL', 0.9 * air + legs, 0, 0); addRot(ch, 'LegR', -0.4 * air + legs * 0.6, 0, 0);
     if (seg === 0) ch.g.position.y -= 0.12 * legs;
     TRACK.a2body.position.copy(U(p.x, 0.55 * p.y, p.z)); // QA: the lens follows x fully, the jump height only half
@@ -817,73 +935,116 @@ export default function act2(E) {
       kit(n, [dst.x, WY - 0.04 + b.y - sink - (k === 3 ? 0.05 : 0), dst.z], [0.2, -0.3, 0.15, -0.1][k], { rx: b.rx, rz: b.rz }); });
     const wob = Math.sin(t * 5.5) * 0.12;
     const dch = S(D(), U(THROW[3].x, WY + KIT.shoe2.userData.top - 0.1, 0), RYPX, { t, face: 'scared', lookAt: Ua([16.5, 2.0, 0]) });
-    addRot(dch, 'ArmL', 0.3, 0, -1.25 + wob); addRot(dch, 'ArmR', 0.3, 0, 1.25 + wob); addRot(dch, 'LegR', 0.5, 0, 0.1); dch.g.rotateZ(wob * 0.25);
+    addRot(dch, 'ArmL', 0.1, 0, -0.3 + 0.5 * wob); addRot(dch, 'ArmR', 0.1, 0, 0.3 + 0.5 * wob); addRot(dch, 'LegR', 0.5, 0, 0.1); dch.g.rotateZ(wob * 0.25); // r8 fix: arms half out for balance (were straight out, a T)
     const tStop = W('stopped'), fz = snap(u, (tStop + 0.05) / d, 6, 0.5);
-    S(M(), U(0, 0, 0), RYX, { t, face: isOts ? F('f_c_wail', 'scared') : (t < tStop ? F('f_c_scream', 'scared') : F('f_c_gasp', 'shock')) });
-    crawl(M(), [16.95, DUVET, 0.25], RYX, 1, { reachR: lerp(-0.6, 0.9, clamp(fz)), headUp: isOts ? 0.2 : 0.42 });
+    // r8 fix: up on her knees at the footboard (was the flat all-fours slab); she freezes: leans back off the rail, hands still on it
+    miaEdge(t, { face: isOts ? F('f_c_wail', 'scared') : (t < W('froze') - 0.04 ? F('f_c_scream', 'scared') : F('f_c_gasp', 'shock')), lean: lerp(0.24, 0.08, clamp(fz)),
+      lookAt: Ua([6, 1.8, 0]), lookW: 0.9, handL: MHL(), handR: MHR() });
     if (isOts) key([9.0, 4.5, 2.0], [6.6, 2.0, 0], 26); else key([13.6, 3.6, 1.2], [16.2, 1.7, 0.2], 18);
     cam();
   };
 
   // ------------------------------------------------------------------------------------------------ 8. the cut (sub-shots)
-  // fr 'A2UP' = this act's upstairs frame (FRAMES.UP when sets.js places gd_upstairs; hall x 0..16), 'A2LIV' the living room. trk a2dan / a2mia: the look follows the measured head (dy puts it at ~0.38 H).
-  const DY = -0.34;
+  // docs/shotlist_r8.md S17-S33 (the r8 cut; runnable form web/test/sl_r8.js SUB[14..27]). fr 'UP' = FRAMES.UP (hall x 0..16,
+  // z +-2.2; Daniel's room x < 0, Mia's x > 16.2). The project lens (CAM.fov 85) everywhere: no fov / crash / roll / talk here.
+  // Zoom is a dolly (B.crashIn / B.pullOut), every move a beat keyed on its word. The drift is always one of three bounded wanders
+  // (the engine drift orbits round L, so a far L would walk the lens through the walls): D0 near L, DF far L, DR dread creep.
+  const { B } = E;
+  const D0 = { v: 0.25, yaw: 0.4, pitch: 0.15, push: 0.25, mode: 'wander' }, DF = { v: 0.2, yaw: 0.12, pitch: 0.08, push: 0.2, mode: 'wander' },
+    DR = { v: 0.07, yaw: 0.5, pitch: 0.2, push: 0.3, mode: 'wander' };
+  // a steady one-way drift (no zero crossings: the wander presets measured 0.08-0.14 fw/s median on the 360 clip, under the
+  // reference's 0.2-0.34) for the shots whose lens has room to travel ~0.5 u
+  // the wander's push scales the lens-to-L distance, and its phase comes from the GLOBAL segment index (it changes when another
+  // act adds a cut): with a far L (or a far lookTo) keep its push near 0, or the lens lands a metre or more off its key
+  const DFF = { v: 0.2, yaw: 0.12, pitch: 0.1, push: 0.03, mode: 'wander' };
+  const DD = (yaw = 0.3, pitch = 0.1, push = 0.15, v = 0.22) => ({ v, yaw, pitch, push });
+  const HM = 0.41;                                                                            // Mia's head mesh (head: framing)
   const sub = {
     14: [
-      { fr: 'A2UP', P: [3.4, 0.5, 1.4], L: [1.0, 0.3, 0], push: 0.1, fov: 40 },                                         // 14a insert: his sneaker on the duck
-      { at: 'sent', tag: 'fall', fr: 'A2UP', P: [3.0, 0.9, 5.6], L: [2.4, 0.6, 0], push: 0.06, fov: 36 },                // 14b side (R_0 hidden): flat on his face
-      { at: 'threw', tag: 'throw', fr: 'A2UP', P: [19.9, 4.3, 1.5], L: [15.6, 1.2, 0], push: 0.06, fov: 37, trk: ['a2dan', [0, DY, 0], 0.6] }, // 14c past her headboard
+      // S17 ground level at the duck: he walks out onto it, the squeak, flat on his face toward the lens; rise on "sent"
+      { fr: 'UP', P: [3.3, 0.4, -1.0], L: [1.0, 0.45, 0.0], drift: D0,   // the frog (Spot_2) sits at the right edge, not over him
+        beats: [{ at: 'sent', P: [4.2, 0.9, -0.6], lookTo: [2.4, 0.7, 0.0], dur: 0.7, ease: 'out' }] },
+      // S18 past her headboard: the guards land on her bed in the foreground, Daniel throwing in her doorway
+      { at: 'i', tag: 'throw', fr: 'UP', P: [20.7, 3.1, 1.45], L: [16.2, 1.45, 0.0], drift: DD(0.6, 0.15, 0.2, 0.3), beats: [B.crane('guard', -8, { dur: 0.6 })] },
     ],
+    // S19 CRASH 1: Mia in her doorway; dolly crash on "No!", snap pull-out + crane on "They"
     15: [
-      { tag: 'ots', fr: 'A2UP', P: [9.0, 2.4, 0.9], L: [15.8, 1.45, 0], push: 0.06, fov: 27, trk: ['a2mia', [0, DY, 0], 1] },   // 15a OTS over Daniel onto Mia
-      { at: 'no', tag: 'no', fr: 'A2UP', P: [11.3, 0.95, 0.15], L: [15.75, 1.3, 0], push: 0.04, fov: 40, crash: 0.25, trk: ['a2mia', [0, DY, 0], 1] }, // 15b CRASH on "No"
+      { tag: 'ots', fr: 'UP', trk: ['mia', [0, 1.5, 0], 1], L: [0, 0, 0], a: -75, e: 6, head: 0.06, hm: HM, drift: D0, dof: true,
+        beats: [B.crashIn('no', 0.26, { lead: -0.06, dur: 0.42 }), B.pullOut('they', 3.0, 12, { dur: 0.55 })] },
     ],
+    // S20 from the window: the sun goes, whip down to the black floor, whip to his bed, whip to hers, push on "hers"
     16: [
-      { tag: 'win', fr: 'A2UP', P: [7.2, 2.5, 4.6], L: [7.2, 1.8, -1.5], L1: [7.2, 0.9, -0.8], push: 0.06, fov: 44 },    // 16a the window, the floor turns black
-      { at: 'i', tag: 'dan', fr: 'A2UP', P: [3.4, 2.0, 0.8], L: [-0.9, 2.5, 0], push: 0.06, fov: 40, trk: ['a2dan', [0, DY, 0], 1] }, // 16b Daniel on his bed
-      { at: 'she', tag: 'far', fr: 'A2UP', P: [-2.2, 2.9, -0.7], L: [17.0, 1.9, 0], push: 0.1, fov: 24 },                // 16c long lens to Mia on hers
+      // r8 fix: on "I" the lens travels up the hall to him (he was a 4 % speck in a dark doorway, his mirror image under the
+      // bed), on "she" it travels down the hall to her; both stay in W (~5 %), the push on "hers" lands as before
+      { tag: 'win', fr: 'UP', P: [7.5, 1.0, 1.1], L: [7.2, 2.7, -2.2], drift: { v: 0.15, yaw: 0.05, pitch: 0.06, push: 0.03, mode: 'wander' },
+        beats: [B.whipTo('down', [5.4, 0.55, 0.3], { dur: 0.6, ease: 'out' }),   /* hunt fix: aimed at y 0 the frame was 60 % black floor (luma 60) */ { at: 'i', P: [4.3, 2.05, 0.75], lookTo: [-0.9, 2.1, 0.0], dur: 0.6, ease: 'inOut' },
+          { at: 'she', P: [11.6, 2.05, -0.55], lookTo: [17.0, 2.0, 0.2], dur: 0.5, ease: 'inOut' }, B.push('hers', 0.75, 0.8, { ease: 'out' })] },
     ],
+    // S21 DREAD 2: the clock and the nightlight in the foreground, Mia beyond; near-still; it dies on "died"
     17: [
-      { fr: 'A2UP', P: [19.95, 1.5, 0.45], L: [19.8, 1.18, -1.75], push: 0.1, fov: 38 },                                   // 17a 11:00
-      { at: 'nightlight', fr: 'A2UP', P: [18.4, 3.0, -4.5], L: [19.4, 1.75, -1.15], push: 0.06, fov: 40 },                   // 17b the nightlight dies (QA: was a near-overhead on her lying legs)
+      { fr: 'UP', P: [20.45, 1.3, -3.05], L: [19.3, 1.7, 0.1], drift: DR },
     ],
+    // S22 CRASH 2: opens moving into "DANNY!"; on "I'm" a snap up and round to her -Z side as she crawls for the door
+    // (crawl() places the model, so L stays explicit: no trk on 'mia')
     18: [
-      { fr: 'A2UP', P: [15.8, 2.0, 0.3], L: [19.2, 1.8, 0.1], push: 0.04, fov: 40, crash: 0.2, trk: ['a2mia', [0, DY, 0], 1] }, // 18a "DANNY!" CRASH
-      { at: "i'm", fr: 'A2UP', P: [21.0, 3.1, 2.4], L: [17.6, 1.3, 0], push: 0.06, fov: 40 },                            // 18b from behind the headboard, high
+      { fr: 'UP', L: [19.2, 2.1, 0.1], a: -90, e: 5, head: 0.085, hm: HM, drift: { v: 0.18, yaw: 0.25, pitch: 0.1, push: 0.12, mode: 'wander' }, dof: true,
+        // on "I'm": a snap up and back over her +Z shoulder, she crawls away toward her door and the black hall beyond it
+        beats: [B.crashIn(0, 0.34, { dur: 0.42, ease: 'out' }), B.pullOut("it's", 1.5, 0, { dur: 0.6 }), { at: "i'm", P: [18.7, 3.5, 1.35], lookTo: [16.4, 1.1, 0.1], dur: 0.7, ease: 'out' }] },
     ],
+    // S23 (line 19 + line 20 to "Mia"): his bed at his door, orbit as he leans, travel through the doorway as it opens, then
+    // forward and down over the moonlit black hall
     19: [
-      { fr: 'A2UP', P: [-2.0, 2.6, 5.1], L: [-0.65, 1.8, 0.1], push: 0.06, fov: 40 },                                     // 19a the bed at the door (QA: side-on from inside his room, was his back)
-      { at: 'opened', tag: 'knob', fr: 'A2UP', P: [4.6, 2.1, -2.2], L: [-0.3, 2.0, 0.1], push: 0.08, fov: 40, trk: ['a2dan', [0, DY, 0], 1] }, // 19b the door opens (QA: 0.8 u farther, the slab no longer fills the lens)
+      { fr: 'UP', P: [-3.5, 2.5, 3.6], L: [-0.8, 1.9, 0.1], drift: { v: 0.1, yaw: 0.1, pitch: 0.05, push: 0.05, mode: 'wander' },   // low: more swung his open door slab across the hall view
+        // r8 fix: the travel to the doorway rises behind him first (straight, it flew through his head and back now that he
+        // kneels at the footboard, and past the open door's hinge edge), then goes over his left shoulder and down through the
+        // doorway's centre on "it"
+        // style QA (docs/QA_STYLE_R8.md): the shot opened with a 1.8 s locked frame (0.01 fw/s, the reference never stops):
+        // a short settling push toward him from the cut fills it
+        beats: [B.push('my', 0.8, 1.8, { ease: 'out' }), B.orbit('leaned', -40, { dur: 0.8 }), { at: 'opened', P: [-2.4, 3.6, -0.45], dur: 0.5, ease: 'inOut' },
+          B.whipTo('opened', [9.0, 0.6, -0.4], { dur: 0.6 }), { at: 'it', lead: 0.1, P: [1.1, 1.75, 0.0], dur: 0.7, ease: 'inOut' }] },
     ],
     20: [
-      { fr: 'A2UP', P: [-0.6, 2.3, 0.2], L: [9.0, 0.6, -0.4], push: 0.08, fov: 44, roll: [0, 1.5] },                     // 20a POV: the moonlit black hall
-      { at: 'mia', fr: 'A2UP', P: [-0.6, 2.3, 0.2], L: [17.4, 1.6, 0], push: 0.1, fov: 26, fov1: 22 },                    // 20b long lens: Mia crawling
+      { cont: true, tag: 'pov', beats: [{ at: 'black', P: [2.4, 1.0, 0.0], lookTo: [9.0, 0.3, -0.2], dur: 0.8, ease: 'out' }] },
+      // S24 DREAD 3 (line 20 "Mia..." + line 21): low over the black water at her doorway, dissolved in during S23's descent; creep
+      { at: 'mia', fr: 'UP', P: [13.35, 0.45, 0.95], L: [16.0, 1.6, 0.2], dis: 0.12, drift: DR,
+        beats: [B.push('crawling', 0.72, 2.4, { ease: 'inOut' })] },
     ],
-    21: [
-      { fr: 'A2UP', P: [11.4, 0.7, 0.8], L: [16.1, 1.35, 0.2], push: 0.08, fov: 36 },                                     // 21a (QA: the hand ECU read as blocks on the footboard) low over the black hall water: she gropes blind at the end of her bed
-    ],
+    21: [{ cont: true }],
+    // S25 CRASH 3: Daniel at his doorway, dolly crash on "STOP!", snap pull-out before the cut;  S26 Mia at the edge, orbit on "loud"
     22: [
-      { tag: 'dan', fr: 'A2UP', P: [4.3, 1.7, -0.6], L: [-0.2, 1.9, 0], push: 0.04, fov: 40, crash: 0.25, crashAt: 'stop', trk: ['a2dan', [0, DY, 0], 1] }, // 22a "MIA, STOP!"
-      { at: 'she', tag: 'mia', fr: 'A2UP', P: [12.0, 1.6, 0.7], L: [16.6, 1.7, 0], push: 0.08, fov: 40, trk: ['a2mia', [0, DY, 0], 1] }, // 22b at the edge
+      { tag: 'dan', fr: 'UP', L: [-0.1, 2.1, 0.0], a: 90, e: -8, head: 0.07, drift: D0, dof: true,
+        beats: [B.crashIn('stop', 0.3, { lead: -0.1, dur: 0.45 }), B.pullOut('stop', 2.6, 10, { lead: 0.42, dur: 0.38 })] },
+      { at: 'she', tag: 'mia', fr: 'UP', L: [15.95, 1.9, 0.3], a: -95, e: -6, head: 0.09, hm: HM, drift: DD(-0.5, 0.3, 0.2, 0.3),   // drifts back against the orbit (with it, her doorjamb cut her face)
+        beats: [B.orbit('loud', 20, { dur: 0.6 })] },
     ],
+    // S27 downstairs, high on the couch island and the black stairs;  S28 "me or nobody": snap pull-out + crane, alone in the hall
     23: [
-      { tag: 'liv', fr: 'A2LIV', P: [0.3, 1.6, 2.6], L: [0, 2.1, -3.5], push: 0.06, fov: 44 },                         // 23a Mom and Dad, stuck
-      { at: 'it', tag: 'dan', fr: 'A2UP', P: [3.8, 1.8, -1.4], L: [-0.3, 1.9, 0], push: 0.08, fov: 40, trk: ['a2dan', [0, DY, 0], 1] }, // 23b me or nobody
+      { tag: 'liv', fr: 'LIV', P: [4.4, 3.2, 3.0], L: [-1.6, 1.4, -2.8], drift: DFF, beats: [B.crane('stuck', -12, { dur: 0.7 }), B.push('stuck', 0.8, 0.8)] },
+      { at: 'it', tag: 'dan', fr: 'UP', L: [-0.3, 2.1, 0.0], a: 92, e: -6, head: 0.15, drift: DD(0.2, 0.2, 0.1, 0.3),
+        beats: [B.pullOut('nobody', 3.3, 28, { dur: 0.6, lead: -0.05 })] },
     ],
+    // S29 over her pillow: the pile, Mia's back; whip down the hall to his warm doorway on "where" (dissolved in mid pull-out)
     24: [
-      { fr: 'A2UP', P: [0.6, 3.8, 1.5], L: [10.0, 0.0, -0.2], push: 0.05, fov: 44, roll: [0, 1.5] },                     // 24a the empty black hall
-      { at: 'her', tag: 'pile', fr: 'A2UP', P: [20.6, 3.6, -0.9], L: [16.6, 1.3, 0.1], push: 0.08, fov: 36 },          // 24b the pile, Mia, his doorway far
+      { tag: 'pile', fr: 'UP', P: [20.6, 3.3, -1.05], L: [17.1, 1.3, 0.0], dis: 0.15, drift: 0,   // far lookTo: any orbit drift round it travels the lens metres; the push and the whip carry the shot
+        beats: [B.push('every', 0.85, 1.1), { at: 'where', P: [18.6, 3.0, -0.6], lookTo: [1.0, 2.0, 0.0], dur: 0.6, ease: 'inOut' }, { at: 'thrown', P: [18.0, 2.95, -0.55], dur: 0.8, ease: 'out' }] },   // r8 fix: higher and to her left (she kneels up now: at 2.65 the lens sat in her hair)   // over her head (it is in her doorway) and under the door head
     ],
+    // S30 from the hall at his door: he throws; on "door" the lens flies back and up as the four things land in a line
     25: [
-      { fr: 'A2UP', P: [4.5, 1.8, -1.0], L: [-0.4, 1.9, 0], push: 0.06, fov: 40, trk: ['a2dan', [0, DY, 0], 1] },        // 25a he grabs and throws
-      { at: 'pillow', tag: 'line', fr: 'A2UP', P: [11.0, 3.6, 1.5], L: [4.0, 0.45, 0], push: 0.05, fov: 40 },            // 25b high from the hall back to his door: the line lands (QA_STORY: was the OTS P -1.2,2.9,-0.75 -> L 4,0.1,0.2, where his bed foot hid the pillow's landing, so "Pillow." played over the flying backpack; now pillow, backpack and both shoes land in a line on their words, him throwing in the doorway)
+      { tag: 'line', fr: 'UP', P: [4.2, 1.6, -1.25], L: [0.0, 1.9, 0.0], drift: DD(0.3, 0.15, 0.1, 0.3),
+        // r8 fix: back to the shotlist's (9.6, 3.2, 1.0) / (3.6, 0.3, 0): at 7.8 the last shoe landed a metre under the lens (a white slab)
+        beats: [{ at: 'door', P: [9.6, 3.2, 1.0], dur: 1.3, ease: 'inOut' }, B.whipTo('door', [3.6, 0.3, 0.0], { dur: 1.3 }),
+          B.crane('two', -6, { dur: 0.5 })] },
     ],
+    // S31 3/4 leading track: he hops pillow -> backpack -> shoe -> shoe toward the lens
     26: [
-      { fr: 'A2UP', P: [2.2, 1.9, 6.2], P1: [6.6, 1.9, 6.2], L: [2.6, 0.9, 0], push: 0, fov: 40, roll: [0, 1.5], trk: ['a2body', [0, 1.2, 0], 1] }, // 26a side track (QA: the look follows him only half way and sits lower, so the pillow / backpack / shoes on the black water stay in frame under him)
+      { fr: 'UP', trk: ['dan', [0, 1.2, 0], 0.75], L: [3.2, 1.2, 0], a: 74, e: 4, head: 0.055, drift: DF,
+        beats: [B.orbit('backpack', 10, { dur: 0.6 }), B.crane('shoe', 8, { dur: 0.5 })] },
     ],
+    // S32 OTS over Mia down the hall to him coming;  S33 DREAD 4: she stops screaming and freezes
     27: [
-      { tag: 'ots', fr: 'A2UP', P: [19.6, 3.2, 1.0], L: [6.6, 1.9, 0], push: 0.08, fov: 32 },                            // 27a OTS over Mia: he's coming
-      { at: 'she', tag: 'mia', fr: 'A2UP', P: [12.0, 1.7, -0.8], L: [16.6, 1.7, 0], push: 0.08, fov: 40, trk: ['a2mia', [0, DY, 0], 1] }, // 27b she freezes
+      { tag: 'ots', fr: 'UP', P: [18.3, 2.8, 0.85], L: [6.6, 1.9, 0.0], drift: DFF, beats: [B.push('coming', 0.9, 0.7)] },
+      { at: 'she', tag: 'mia', fr: 'UP', L: [16.0, 1.9, 0.25], a: -100, e: -4, head: 0.1, hm: HM, drift: DR,
+        beats: [B.push('stopped', 0.78, 1.3, { ease: 'inOut' })] },                                    // the dread creep in as she freezes
     ],
   };
 

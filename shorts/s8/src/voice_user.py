@@ -16,7 +16,7 @@ TEMPO = float(os.environ.get('TEMPO', '1.0'))  # speed-up, pitch kept (atempo); 
 # speech/silence from the signal: 10 ms RMS frames, silent = 30 dB under the loud speech level
 HOP = int(0.01 * SR); env = np.sqrt(np.convolve(src ** 2, np.ones(HOP) / HOP, 'same')[::HOP] + 1e-12)
 dB = 20 * np.log10(env); THR = np.percentile(dB, 95) - 30
-def snap(t0, d, reach=0.45, need=0.05):
+def snap(t0, d, reach=0.45, need=0.05, fail=None):
     # walk from t0 in direction d until 'need' seconds of continuous silence are found; cut in the middle of that silence
     i = int(t0 / 0.01); run = 0; lim = int(reach / 0.01)
     for k in range(lim):
@@ -24,7 +24,7 @@ def snap(t0, d, reach=0.45, need=0.05):
         if j < 0 or j >= len(dB): break
         run = run + 1 if dB[j] < THR else 0
         if run >= int(need / 0.01): return (j - d * run // 2) * 0.01
-    return t0 + d * 0.05
+    return t0 + d * 0.05 if fail is None else fail
 def fade(x, n=int(0.012 * SR)):
     x = x.copy(); r = np.linspace(0, 1, n); x[:n] *= r; x[-n:] *= r[::-1]; return x
 out = [np.zeros(int(LEAD * SR))]; t = LEAD; timing = []; CP = []
@@ -37,6 +37,12 @@ for i in range(len(old['timing'])):
             # Whisper often stretches word ends, so only the neighbour's START/END are trusted here
             prv = [w for w in TR if w[1] <= a + 0.005 and w[0] < a - 0.005]; nxt = [w for w in TR if w[0] >= b - 0.005 and w[1] > b + 0.005]
             a0 = snap(a, -1); b0 = snap(b, +1)
+            # no silence before the start because Whisper glued this line's first word onto the previous word's end
+            # ("lift. Me?", "two. It"): the real gap is just AFTER a, so cut there, or the line opens on the previous word's tail
+            w1 = next((w for w in TR if w[0] >= a - 0.01), None)
+            if snap(a, -1, fail=False) is False and w1:
+                f = snap(a, +1, fail=False)
+                if f is not False and f < w1[1] - 0.1: a0 = f
             quiet = lambda t0, t1: (int(t0 / 0.01) + int(np.argmin(dB[int(t0 / 0.01):max(int(t0 / 0.01) + 1, int(t1 / 0.01))]))) * 0.01
             # no clean silence before the next/previous word (the voice runs lines together): cut at the quietest 10 ms between them
             if prv and a0 <= prv[-1][0] + 0.05: a0 = quiet(max(prv[-1][1] - 0.05, a - 0.45), a)
@@ -46,7 +52,7 @@ for i in range(len(old['timing'])):
                 if a - 0.01 <= s and e <= b + 0.01:
                     # merge whisper's split "p" ".m." tokens
                     if words and re.fullmatch(r"\.?m\.?[,.]?", w) and words[-1]['w'].lower() == 'p': words[-1]['w'] = 'PM'; words[-1]['e'] = round(t + e - a0, 3); continue
-                    words.append({'w': w, 's': round(t + s - a0, 3), 'e': round(t + e - a0, 3)})
+                    words.append({'w': w, 's': round(t + max(s, a0) - a0, 3), 'e': round(t + e - a0, 3)})
             t += len(seg) / SR
             if k < len(rngs) - 1:
                 g = min(IN_MAX, max(0.1, rngs[k + 1][0] - b - 0.08)); out.append(np.zeros(int(g * SR))); t += g

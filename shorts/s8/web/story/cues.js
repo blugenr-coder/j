@@ -5,8 +5,9 @@
 //                       from the lens for one-shots) and measures how much of the BLACK NIGHT FLOOR is in frame (its bed).
 //   ambience(E, H, st)  per frame: maps the story looks to the house beds (house_night / house_eve / house_day / house_dawn),
 //                       and turns the engine's outdoor lake lap off (this film has no lake: its water is the floor).
-//   beats(E, H)         once, after the dry run: the non-diegetic beats (boom, 6 stings, crash-zoom rushes, drones, swells,
-//                       the UI ticks and pings), the floor's bed, and every object cue whose source was seen in frame.
+//   beats(E, H)         once, after the dry run: r8 (STYLE_REF8 2.5) the few non-diegetic weights (the hook's sub rumble,
+//                       the climax boom, risers into a few reveal cuts), the floor's bed, and every object cue whose source
+//                       was seen in frame. The sub thump on every hard cut is the engine's (scene.js buildEvents part 3).
 // Cue ids are the ones src/audio.py knows (ONE / GAIN). New for s8 there (all synthesized): blackwater (the floor's bed),
 // plop (a thing lands on the black water and bobs: size, soft), glug (a thing goes under: dur, deep), spread (a floor turns
 // black), bob, nightlight (flick s of buzz + the click-out), snore, squeaker (Mia's plush duck), plush (a stuffed animal set
@@ -30,9 +31,8 @@
 //    (office / day / morning / sunrise / evening, unless the look is flagged night), and inside its spread front when the
 //    floor has one (act1's uFront: 0b, 2, 16a, 41c). Its level follows how much of the frame is floor (0.55-1.0); the
 //    pieces cross-fade across cuts, so a cut from floor to floor never restarts it.
-//  * Non-diegetic (no source, anywhere): boom (the hook), sting (the 6 white flashes), zoom (0.12 s before EVERY crash zoom an
-//    act authors: the sound never pushes a move the picture does not make), drone, swell, whoosh, tick1 (the 1-2-3 count
-//    cards), ping (the twist's outlines), swish on the 10b camera swing.
+//  * Non-diegetic (no source, anywhere), r8: subrumble (the hook, 0.4-2.4 s), subboom (the climax on "crashed", with the
+//    one shake), riser (RISERS: into the hard cut nearest each anchor). No stings, swells, drones, rushes, ticks or pings.
 //  * cues.js OWNS THE SOUND (one place, every object cue gated). Cues an act pushes in its events(H) are NOT mixed: they are
 //    listed in window.SND_ACT_IGNORED and one console warning, so nothing ungated reaches the mix and nothing is doubled.
 //    Set ACT_CUES = 'keep' below to let them through.
@@ -82,113 +82,80 @@ const C = (...ids) => ({ ch: ids });
 // while: [from, to] -> the cue lasts while the source is in frame (dur, cut at the edge). fit: true -> the sound is cut
 // (0.12 s fade) at the next cut, so an object's sound never carries into a shot without the object.
 // Extra fields pass to audio.py: g, dur, size, soft, deep, hard, heavy, n, flick. flickTo (nightlight): the click lands there.
+// r8 (STYLE_REF8 2.5): FEW, BIG story sounds, only on picture events whose object is on screen: the floor turning black,
+// things landing on the black water (plops) and going under (glugs), the duck, the guards being thrown and landing, the
+// crash onto her bed. No rustles, ticks, snores, TV / clockwork beds, gasps or camera swishes (the reference has none).
+// The weight of the cut comes from the engine's cut_hit on every hard cut (scene.js buildEvents part 3), not from here.
 const OBJ = [
-  // ACT 1 — the rule, the neighbour, Daniel, Mia, the promise, the guards planted
-  { i: 0, while: ['floor', ['water', 0.3]], id: 'spread', g: 0.9, src: 'floor' },                                 // 0b: the planks turn black (front from "floor" to "water")
-  { i: 1, at: { start: 0.06 }, id: 'glug', dur: 0.9, deep: 1.15, g: 0.3, src: 'floor' },                         // 1a: something just went under (the ring)
-  { i: 1, at: { start: 0.2 }, id: 'bubbles', dur: 1.0, g: 0.35, src: 'floor' },                                  //     a few bubbles rise and pop
-  { i: 2, at: 'sunset', id: 'swish', g: 0.3, src: C('mom', 'dad'), proxy: ['couch'] },                           // 2a: feet yanked up onto the couch
-  { i: 3, while: [{ start: 0 }, { sub: 1, w: 'small' }], id: 'tv', src: 'tv' },                                  // 3a: the TV murmur (in frame only)
-  { i: 3, at: ['floats', 0.05], id: 'bob', g: 0.6, src: 'floaters' },                                            // 3b: the sneaker and the bath duck tip and bob
-  { i: 4, while: [{ start: 0 }, 'sinks'], id: 'windup', g: 0.8, src: 'robot' },                                  // 4a-4b: the robot's clockwork, marching on
-  { i: 4, at: 'stand', id: 'plop', size: 0.22, g: 0.6, src: 'robot', proxy: ['sneaker'] },                        // 4a: it hops onto the floating sneaker (it dips)
-  { i: 4, at: 'sinks', id: 'glug', dur: 1.1, g: 0.8, src: 'sneaker', proxy: ['robot'] },                         // 4b: sneaker and robot go under
-  { i: 4, at: ['sinks', 0.12], id: 'bubbles', dur: 0.9, g: 0.4, src: 'sneaker', proxy: ['robot'] },
-  { i: 5, at: 'hopped', id: 'plop', size: 0.45, g: 0.55, src: 'boxes' },                                         // 5a: onto the first box (it dips)
-  { i: 5, at: ['fridge', 0.1], id: 'plop', size: 0.42, g: 0.5, src: 'boxes' },                                   // 5b: box, box, box
+  // ACT 1: the rule, the neighbour, Daniel, Mia, the promise, the guards planted
+  { i: 0, while: ['floor', ['water', 0.3]], id: 'spread', g: 0.9, src: 'floor' },                                 // S01: the planks turn black (front from "floor" to "water")
+  { i: 1, at: ['touch', 0.04], id: 'plop', size: 0.12, soft: true, g: 0.45, src: 'floor' },                       // S01: the toe dip on "Touch"
+  { i: 3, at: ['floats', 0.05], id: 'bob', g: 0.6, src: 'floaters' },                                            // S05: the sneaker and the bath duck tip and bob
+  { i: 4, at: 'stand', id: 'plop', size: 0.22, g: 0.6, src: 'robot', proxy: ['sneaker'] },                        // S06: the robot hops onto the floating sneaker
+  { i: 4, at: 'sinks', id: 'glug', dur: 1.1, g: 0.85, src: 'sneaker', proxy: ['robot'] },                        // S06: sneaker and robot go under
+  { i: 4, at: ['sinks', 0.12], id: 'bubbles', dur: 0.9, g: 0.35, src: 'sneaker', proxy: ['robot'] },
+  { i: 5, at: 'hopped', id: 'plop', size: 0.45, g: 0.55, src: 'boxes' },                                         // S07: a box-hop thud per hop
+  { i: 5, at: ['fridge', 0.1], id: 'plop', size: 0.42, g: 0.5, src: 'boxes' },
   { i: 5, at: 'pizza', id: 'plop', size: 0.42, g: 0.5, src: 'boxes' },
   { i: 5, at: 'boxes', id: 'plop', size: 0.42, g: 0.5, src: 'boxes' },
   { i: 5, at: 'for', id: 'plop', size: 0.45, g: 0.5, src: 'boxes' },
-  { i: 5, at: 'snack', id: 'fridge', g: 0.9, src: 'fridge' },                                                    //     the fridge door yanked open, its light
-  ...[0, 1, 2, 3, 4, 5].map(k => ({ i: 6, at: { from: 'every', to: 'him', f: k / 5 }, id: 'glug', dur: 0.75, deep: 1.15 - 0.04 * k, g: 0.5 - 0.03 * k, src: 'boxes' })), // 6a: every box sinks behind him
-  { i: 6, at: ['every', 0.1], id: 'bubbles', dur: 1.2, g: 0.3, src: 'boxes' },
-  { i: 6, at: 'slept', id: 'snore', g: 0.8, src: C('nbr', 'a1nbr') },                                                     // 6b: asleep on the fridge (him in frame)
-  { i: 6, at: 'morning', id: 'snore', g: 0.7, fit: true, src: C('nbr', 'a1nbr') },
-  { i: 7, at: 'over', id: 'bodyfall', g: 0.7, src: C('dan') },                                                   // 7b: the trip
-  { i: 8, at: 'dark', id: 'blanket', g: 0.3, src: C('mia'), proxy: ['miaBed'] },                                 // 8b: the duvet pulled up
-  { i: 11, at: ['mia', 0.05], id: 'plush', heavy: 0.4, g: 0.5, src: 'guards' },                                  // 11a: she sets the elephant down
-  { i: 11, at: ['animals', 0.1], id: 'plush', heavy: 0.3, g: 0.25, src: 'guards' },                              // 11b: the puppy at her door, far
-  { i: 13, at: 'tripped', id: 'squeaker', hard: 0.6, g: 0.5, src: 'duck' },                                      // 13b: a stumble every two steps
-  { i: 13, at: 'guard', id: 'plush', g: 0.4, src: 'guards' },
-  { i: 13, at: 'two', id: 'plush', g: 0.4, src: 'guards' },
-  { i: 13, at: 'steps', id: 'plush', heavy: 0.7, g: 0.4, src: 'guards' },
-  { i: 14, at: 'duck', id: 'squeaker', hard: 1.0, g: 1.0, src: 'duck' },                                         // 14a: his sneaker on the duck
-  { i: 14, at: 'flat', id: 'bodyfall', g: 0.9, src: C('dan') },                                                  // 14b: flat on his face
-  { i: 14, at: ['flat', 0.12], id: 'plush', g: 0.35, src: 'guards' },                                            //     the frog and the bunny bounce
-  { i: 14, at: 'threw', id: 'swish', g: 0.35, src: C('dan') },                                                   // 14c: armfuls through her door
-  { i: 14, at: 'guard', id: 'swish', g: 0.3, src: C('dan') },
-  { i: 14, at: ['every', 0.12], id: 'plush', g: 0.4, src: 'guards', proxy: ['miaBed'] },                         //     landing in a heap on her bed
-  { i: 14, at: ['onto', 0.1], id: 'plush', g: 0.4, src: 'guards', proxy: ['miaBed'] },
-  { i: 14, at: ['bed', 0.05], id: 'plush', heavy: 0.6, g: 0.5, src: 'guards', proxy: ['miaBed'] },
-  { i: 14, at: ['bed', 0.05], id: 'blanket', g: 0.25, src: 'miaBed', proxy: ['guards'] },
-  // ACT 2 — the night: the nightlight dies, Danny, the door, his own stuff, the jumps
-  { i: 16, at: 'bed', id: 'blanket', g: 0.2, src: C('dan'), proxy: ['danBed'] },                                 // 16b: on his bed
-  { i: 17, while: [{ start: 0 }, { sub: 1, w: 'nightlight' }], id: 'tick', g: 0.6, src: 'clock' },               // 17a: the twin-bell clock
-  { i: 17, at: 'eleven', id: 'tick1', tock: true, g: 1.0, src: 'clock' },                                        //     the minute hand clicks onto 12
-  { i: 17, at: 'nightlight', flickTo: 'died', id: 'nightlight', g: 1.0, src: 'nightlight' },                     // 17b: flickers from "nightlight", clicks out on "died"
-  { i: 18, at: { sub: 1, w: "i'm" }, id: 'blanket', g: 0.3, src: C('mia'), proxy: ['miaBed'] },                  // 18b: the duvet thrown off, she crawls
-  { i: 19, at: 'opened', id: 'door_open', g: 0.8, src: 'danDoor', proxy: ['dan'] },                              // 19b: the door swings out
-  { i: 19, at: ['opened', 0.06], id: 'creak', g: 0.4, src: 'danDoor', proxy: ['dan'] },
-  { i: 21, at: { start: 0.15 }, id: 'blanket', g: 0.25, src: 'miaBed', proxy: ['mia'] },                         // 21a: her hand patting for the bed edge
-  { i: 21, at: 'where', id: 'blanket', g: 0.2, src: 'miaBed', proxy: ['mia'] },
-  { i: 25, at: 'door', id: 'swish', g: 0.45, src: C('dan') },                                                    // 25a: the pillow hurled out past the lens
-  { i: 25, at: 'pillow', id: 'plop', size: 0.6, soft: true, g: 0.6, src: 'pillow' },                             // 25b: each lands on its word
+  ...[0, 1, 2].map(k => ({ i: 6, at: { from: 'every', to: 'sank', f: k / 2 }, id: 'glug', dur: 0.8, deep: 1.15 - 0.06 * k, g: 0.5 - 0.05 * k, src: 'boxes' })), // S07: glugs on "sank"
+  { i: 7, at: ['first', 0.1], id: 'glug', dur: 0.9, deep: 1.2, g: 0.45, src: 'boxes' },                          // S10: the imagined box goes under
+  { i: 14, at: 'duck', id: 'squeaker', hard: 1.0, g: 1.0, src: 'duck' },                                         // S17: his sneaker on the duck
+  { i: 14, at: 'flat', id: 'bodyfall', g: 0.9, src: C('dan') },                                                  //      flat on his face
+  { i: 14, at: ['every', 0.12], id: 'plush', g: 0.45, src: 'guards', proxy: ['miaBed'] },                        // S18: the guards thrown, landing in a heap on her bed
+  { i: 14, at: ['onto', 0.1], id: 'plush', g: 0.45, src: 'guards', proxy: ['miaBed'] },
+  { i: 14, at: ['bed', 0.05], id: 'plush', heavy: 0.6, g: 0.55, src: 'guards', proxy: ['miaBed'] },
+  // ACT 2: the night: the nightlight dies, Danny, the door, his own stuff, the jumps
+  { i: 17, at: 'nightlight', flickTo: 'died', id: 'nightlight', g: 1.0, src: 'nightlight' },                     // S21: flickers from "nightlight", clicks out on "died"
+  { i: 19, at: 'opened', id: 'door_open', g: 0.8, src: 'danDoor', proxy: ['dan'] },                              // S23: the door latch on "opened"
+  { i: 25, at: 'pillow', id: 'plop', size: 0.6, soft: true, g: 0.6, src: 'pillow' },                             // S30: a thud per landing, on its word
   { i: 25, at: 'backpack', id: 'plop', size: 0.55, g: 0.6, src: 'pack' },
   { i: 25, at: 'two', id: 'plop', size: 0.3, g: 0.5, src: 'shoes' },
   { i: 25, at: 'shoes', id: 'plop', size: 0.3, g: 0.5, src: 'shoes' },
-  { i: 26, at: 'pillow', id: 'plop', size: 0.35, soft: true, g: 0.55, src: 'pillow', proxy: ['dan'] },           // 26a: his foot on each (dips, a ring)
-  { i: 26, at: ['pillow', 0.06], id: 'bubbles', dur: 0.5, g: 0.2, src: 'pillow' },
+  { i: 26, at: 'pillow', id: 'plop', size: 0.35, soft: true, g: 0.55, src: 'pillow', proxy: ['dan'] },           // S31: a squish per hop
   { i: 26, at: 'backpack', id: 'plop', size: 0.35, g: 0.55, src: 'pack', proxy: ['dan'] },
-  { i: 26, at: ['backpack', 0.06], id: 'bubbles', dur: 0.5, g: 0.2, src: 'pack' },
   { i: 26, at: 'shoe', id: 'plop', size: 0.3, g: 0.5, src: 'shoes', proxy: ['dan'] },
   { i: 26, at: 'shoe#1', id: 'plop', size: 0.3, g: 0.5, src: 'shoes', proxy: ['dan'] },
-  { i: 26, at: ['shoe#1', 0.06], id: 'bubbles', dur: 0.6, g: 0.2, src: 'shoes' },
-  { i: 28, at: { from: 'behind', to: 'sank', f: 0 }, id: 'glug', dur: 0.9, g: 0.45, src: 'pillow' },             // 28a: behind him, everything sinks
+  { i: 28, at: { from: 'behind', to: 'sank', f: 0 }, id: 'glug', dur: 0.9, g: 0.45, src: 'pillow' },             // S34: glugs behind him
   { i: 28, at: { from: 'behind', to: 'sank', f: 0.5 }, id: 'glug', dur: 0.9, g: 0.4, src: 'pack' },
   { i: 28, at: { from: 'behind', to: 'sank', f: 1 }, id: 'glug', dur: 0.9, g: 0.4, src: 'shoes' },
-  { i: 28, at: ['sank', 0.1], id: 'bubbles', dur: 0.9, g: 0.25, src: 'shoes', proxy: ['pack', 'pillow'] },
-  { i: 29, at: 'started', id: 'glug', dur: 1.4, g: 0.6, src: 'shoes' },                                          // 29a ECU: the last sneaker going down
-  { i: 29, while: [['started', 0.2], { sub: 1, w: 'two' }], id: 'bubbles', g: 0.4, src: 'shoes' },
-  { i: 31, at: 'threw', id: 'swish', g: 0.4, src: C('mia') },                                                    // 31a: she hurls the duck
-  { i: 31, at: 'landed', id: 'plop', size: 0.3, g: 0.6, src: 'duck' },                                           // 31b: it lands one jump ahead
-  { i: 31, at: 'jump', id: 'glug', dur: 0.8, g: 0.5, src: 'shoes' },                                             //     the shoe goes under as he leaps
-  { i: 31, at: ['jump', 0.18], id: 'squeaker', hard: 0.8, g: 0.6, fit: true, src: 'duck' },                      //     he lands on the duck (the callback to 14)
-  { i: 32, at: 'bunny', id: 'plop', size: 0.32, g: 0.6, src: 'bunny' },                                          // 32a: the bunny sails in
-  { i: 32, at: 'jump', id: 'plush', g: 0.3, src: 'bunny', proxy: ['dan'] },                                      //     he hops onto it
-  { i: 32, at: 'frog', id: 'plop', size: 0.32, g: 0.6, src: 'frog' },                                            // 32b: the frog plops down
-  { i: 32, at: 'jump#1', id: 'plush', g: 0.3, src: 'frog', proxy: ['dan'] },                                     //     his socked foot on it
-  { i: 32, at: ['each', 0.1], id: 'glug', dur: 1.0, g: 0.4, src: 'duck' },                                       // 32c: the duck and the bunny sinking behind him
-  { i: 32, at: ['each', 0.15], id: 'bubbles', dur: 1.2, g: 0.3, src: 'duck', proxy: ['bunny'] },
-  { i: 33, at: { sub: 1, w: 'too' }, id: 'swish', g: 0.6, src: C('mia') },                                       // 33b: the heavy throw out of her door
-  { i: 33, at: 'landed', id: 'plop', size: 1.0, g: 0.9, src: 'bear' },                                           //     the bear flops down short (a heavy plop)
-  { i: 33, at: 'short', id: 'gasp1', g: 0.5, src: C('mia') },                                                    //     Mia gasps
-  { i: 34, at: { start: 0.35 }, id: 'plush', heavy: 0.8, g: 0.35, src: 'bear', proxy: ['dan'] },                 // 34a: the short hop onto the bear
-  { i: 34, at: 'bear', id: 'glug', dur: 1.3, deep: 1.35, g: 0.6, src: 'bear' },                                  // 34b: the bear already sinking
-  { i: 34, at: ['bear', 0.1], id: 'bubbles', dur: 1.0, g: 0.35, src: 'bear' },
-  { i: 35, at: { start: 0.3 }, id: 'glug', dur: 1.2, deep: 1.4, g: 0.5, src: 'bear' },                           // 35a: pushed half under by his launch
-  // ACT 3 — the crash, the twist, the end
-  { i: 36, at: 'crashed', id: 'bodyfall', g: 0.9, src: C('dan'), proxy: ['miaBed'] },                            // 36a: onto her bed
-  { i: 36, at: ['crashed', 0.03], id: 'blanket', g: 0.5, src: C('dan'), proxy: ['miaBed'] },
-  { i: 36, at: ['crashed', 0.12], id: 'plush', heavy: 0.6, g: 0.45, src: 'guards' },                             //     the plushies bounce up
-  { i: 36, at: 'bed', id: 'glug', dur: 1.0, deep: 1.3, g: 0.25, src: 'bear' },                                   //     through the door: the bear's ears go under
-  { i: 39, at: 'morning', id: 'squeaker', hard: 0.5, g: 0.3, src: 'duck' },                                      // 39a (memory): only if the duck is in frame
-  { i: 40, at: 'line', id: 'plush', g: 0.3, src: 'guards' },                                                     // 40a: both setting guards down
-  { i: 40, at: 'guards', id: 'plush', g: 0.3, src: 'guards' },
-  { i: 41, while: [{ sub: 2, u: 0.41 }, { next: 0 }], id: 'spread', g: 0.7, src: 'floor' },                      // 41c: the hall turns black round the line
-  { i: 41, at: { sub: 2, u: 0.41, dt: 0.7 }, id: 'bob', g: 0.4, src: 'guards' },                                 //     the guards lift and float
+  { i: 29, at: 'started', id: 'glug', dur: 1.4, deep: 1.25, g: 0.65, src: 'shoes' },                             // S35: the slow glug of the last shoe (then silence)
+  { i: 29, at: ['started', 0.15], id: 'bubbles', dur: 1.0, g: 0.3, src: 'shoes' },
+  { i: 31, at: 'threw', id: 'swish', g: 0.45, src: C('mia') },                                                   // S37: she hurls the duck (a guard thrown)
+  { i: 31, at: 'landed', id: 'plop', size: 0.3, g: 0.6, src: 'duck' },                                           //      it lands one jump ahead
+  // THE SIGNATURE SFX: the duck squeak as he lands on it, with the SQUEAK caption ([31, 'jump', 0.08], 0.5 s); louder than
+  // any other object cue (the reference's conch: +3.4 dB over the median word). Needs the voice's ~1.5 s gap after "Jump."
+  { i: 31, at: ['jump', 0.08], id: 'squeaker', hard: 1.0, g: 2.6, src: 'duck', sig: true },                     // (not cut at the next cut: it rings its 0.5 s with the caption)
+  { i: 32, at: 'bunny', id: 'plop', size: 0.32, g: 0.6, src: 'bunny' },                                          // S38: a squish per landing
+  { i: 32, at: 'jump', id: 'plush', g: 0.35, src: 'bunny', proxy: ['dan'] },
+  { i: 32, at: 'frog', id: 'plop', size: 0.32, g: 0.6, src: 'frog' },
+  { i: 32, at: 'jump#1', id: 'plush', g: 0.35, src: 'frog', proxy: ['dan'] },
+  { i: 33, at: { sub: 1, w: 'too' }, id: 'swish', g: 0.6, src: C('mia') },                                       // S39: the heavy throw out of her door
+  { i: 33, at: 'landed', id: 'plop', size: 1.0, g: 0.9, src: 'bear' },                                           //      the bear flops down short (a heavy plop)
+  { i: 34, at: { start: 0.35 }, id: 'plush', heavy: 0.8, g: 0.4, src: 'bear', proxy: ['dan'] },                 // S40: the short hop onto the bear
+  { i: 34, at: 'bear', id: 'glug', dur: 1.6, deep: 1.4, g: 0.65, src: 'bear' },                                  // S41: the slow sinking glug
+  { i: 34, at: ['bear', 0.15], id: 'bubbles', dur: 1.2, g: 0.3, src: 'bear' },
+  { i: 35, at: ['not', -0.05], id: 'swish', g: 0.55, src: C('dan') },                                            // S42: the leap over the lens (the riser follows into S43)
+  // ACT 3: the crash, the twist, the end
+  { i: 36, at: 'crashed', id: 'bodyfall', g: 1.0, src: C('dan'), proxy: ['miaBed'] },                            // S43: the crash onto her bed (+ the boom, the shake)
+  { i: 36, at: ['crashed', 0.1], id: 'plush', heavy: 0.7, g: 0.5, src: 'guards' },                               //      the plushies bounce up
+  ...[0, 1, 2, 3].map(k => ({ i: 38, at: { start: 0.12 + 0.5 * k }, id: 'plush', heavy: 0.15, g: 0.16, src: 'guards' })), // S46: a soft tap per hop down the line
+  { i: 40, at: 'guards', id: 'plush', g: 0.35, src: 'guards' },                                                  // S47: a soft plush set-down on "guards"
+  { i: 41, while: [{ sub: 2, u: 0.41 }, { next: 0 }], id: 'spread', g: 0.6, src: 'floor' },                      // (only if the ending floor turns black on screen)
 ];
 const ACT_CUES = 'ignore';
-// the 6 white flashes (docs/shotlist.md 0.3): sting on the word (snapped to the act's crash when one is within 0.35 s)
-const STINGS = [[1, 'under'], [18, 'danny'], [22, 'stop'], [29, 'two'], [33, 'short'], [36, 'crashed']];
-// the shot list's crash zooms: a rush 0.12 s before each, ONLY in the ?snd=all preview when the act has no crash in that line
-const CRASH_PLAN = [[15, 'no'], [18, 'danny'], [22, 'stop'], [29, 'two'], [30, 'guards']];
+// non-diegetic, r8: the hook's opening sub rumble, the one climax boom (with the shake), and risers into a few reveal cuts.
+// No stings, swells, drones, crash-zoom rushes, count ticks or pings.
+// risers (0.35-0.45 s, peaking on the cut) into the hard cut nearest each anchor (within 0.3 s); the engine adds its own
+// where a sub-shot has `riser` (S43). The reference: 7 of 50 cuts.
+const RISERS = [[15, 'mia', 0.4], [18, 'danny', 0.4], [22, 'i', 0.4], [30, { start: 0 }, 0.35], [37, "they're#1", 0.45], [38, { start: 0 }, 0.4]];
+// the planned SFX caption (docs/shotlist_r8.md): added here only if no act / test made one, and only if the squeak was placed
+const SIG_CAP = { at: [31, 'jump', 0.08], dur: 0.5, text: 'SQUEAK' };
 // ?snd=all only, while the world has no black floor yet: where the shot list has the floor in frame ([line, from, to, g])
-const WATER_PLAN = [[0, 'floor', { next: 0 }, 0.8], [1, { start: 0 }, 'nobody', 0.8], [2, { start: 0 }, { next: 0 }, 0.6], [3, { start: 0 }, { next: 0 }, 0.9],
-  [4, { start: 0 }, { next: 0 }, 0.8], [5, { start: 0 }, { next: 0 }, 0.8], [6, { start: 0 }, { sub: 1, w: 'he' }, 0.8], [7, { sub: 2, w: "i'd" }, { next: 0 }, 0.6],
-  [8, { sub: 1, w: 'scared' }, { next: 0 }, 0.55], [16, 'down', { next: 0 }, 0.8], [18, { start: 0 }, { next: 0 }, 0.55], [19, { start: 0 }, { next: 0 }, 0.6],
-  [20, { start: 0 }, { next: 0 }, 1.0], [21, { start: 0 }, { next: 0 }, 0.6], [22, { start: 0 }, { next: 0 }, 0.7], [23, { start: 0 }, { next: 0 }, 0.7],
-  [24, { start: 0 }, { sub: 1, w: 'her' }, 0.9], ...[25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35].map(i => [i, { start: 0 }, { next: 0 }, 0.8]),
-  [36, { start: 0 }, { next: 0 }, 0.6], [37, { start: 0 }, { next: 0 }, 0.55], [38, { start: 0 }, { next: 0 }, 0.9], [41, { sub: 2, u: 0.41 }, { next: 0 }, 0.9]];
+const WATER_PLAN = [[0, 'floor', { next: 0 }, 0.8], [1, { start: 0 }, { next: 0 }, 0.8], [3, { start: 0 }, { next: 0 }, 0.9],
+  [4, { start: 0 }, { next: 0 }, 0.8], [5, { start: 0 }, { next: 0 }, 0.8], [6, { start: 0 }, { next: 0 }, 0.8], [16, 'down', { next: 0 }, 0.8],
+  ...[18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 38].map(i => [i, { start: 0 }, { next: 0 }, 0.7])];
 // the house beds by look (sets.js story looks + the engine's); outdoors (0a) keeps the lake's dusk
 // (matched on the look's NAME, so the acts' own looks count too: a1moonLR, a1sunsetKIT, a3black... and sets.js's moonhall,
 // evening, sunrise...; a look with `night: true` and no daytime word in its name is night)
@@ -424,36 +391,29 @@ export function beats(E, H) {
   S.inBeats = true;
   const has = (id, t, tol = 0.3) => S.pushed.some(e => e.id === id && Math.abs(e.t - t) < tol);
   const put = (t, id, o = {}, tol = 0.3) => { if (!has(id, t, tol)) H.push(t, id, o); };
-  const crashes = []; for (const [k, L] of Object.entries(H.E.SUBS)) for (const o of L) if (o.s.crash) crashes.push(H.shotStart(+k) + o.tc);
-  const crashNear = t => { let best = null; for (const tc of crashes) if (Math.abs(tc - t) < 0.35 && (best === null || Math.abs(tc - t) < Math.abs(best - t))) best = tc; return best; };
-  const cuts = []; for (let i = 0; i < H.TIMING.timing.length; i++) { const L = H.E.SUBS[i]; if (L && L.length) for (const o of L) cuts.push(H.shotStart(i) + o.t0); else cuts.push(H.shotStart(i)); }
+  // the cut list: the engine's (r8: E.CUTS holds every hard cut / dissolve, cont shots across lines are not cuts), else
+  // every sub-shot / line start
+  const CUTL = (H.E.CUTS && H.E.CUTS.length) ? H.E.CUTS : null;
+  const cuts = [];
+  if (CUTL) for (const c of CUTL) cuts.push(c.t);
+  else for (let i = 0; i < H.TIMING.timing.length; i++) { const L = H.E.SUBS[i]; if (L && L.length) for (const o of L) cuts.push(H.shotStart(i) + o.t0); else cuts.push(H.shotStart(i)); }
   cuts.push(H.TOTAL); cuts.sort((a, b) => a - b);
   const cutAfter = t => cuts.find(c => c > t + 1e-3) ?? H.TOTAL;
   const opts = c => { const o = {}; for (const k of ['g', 'dur', 'size', 'soft', 'deep', 'hard', 'heavy', 'n', 'tock']) if (c[k] !== undefined) o[k] = c[k]; return o; };
   const W = (i, w) => wordT(H, i, w);
 
-  // ---- non-diegetic: the hook boom, the stings (white flashes) on their words, a rush before every crash zoom ----
-  put(0.02, 'boom', { g: 0.45 });
-  for (const [i, w] of STINGS) { const tw = W(i, w), tc = crashNear(tw); put(tc ?? tw, 'sting'); }
-  for (const tc of crashes) put(tc - 0.12, 'zoom');
-  if (S.all) for (const [i, w] of CRASH_PLAN) { const tw = W(i, w) - 0.04; if (!crashNear(tw)) put(tw - 0.12, 'zoom'); }
-  const drone = (a, b) => put(a, 'drone', { dur: +(b - a).toFixed(3) });
-  drone(W(0, 'every') - 0.04, H.L(1).end + 0.3);                     // the hook: the floor turns -> nobody comes back up
-  drone(W(17, 'died'), H.L(22).end + 0.3);                           // the nightlight dies -> "MIA, STOP!"
-  drone(H.shotStart(28), W(36, 'crashed'));                          // halfway, out of stuff -> the crash onto her bed
-  put(W(9, 'scream') - 0.3, 'swell', { g: 0.5 });                    // (GAIN swell 0.4) "scream at night"
-  put(W(36, 'crashed') - 1.6, 'swell', { g: 1.2 });                  // the slow-motion jump rises into the crash
-  put(W(37, 'path') - 1.3, 'swell', { g: 1.0 });                     // "They're a path."
-  put(W(38, 'exactly') - 1.5, 'swell', { g: 1.0 });                  // the diagram
-  put(W(39, 'path') - 1.4, 'swell', { g: 0.6 });                     // the remembered mornings
-  put(anchor(H, 41, { sub: 2, u: 0.41 }) - 1.3, 'swell', { g: 1.0 }); // the hall turns black round the finished line
-  put(anchor(H, 7, { sub: 2, w: "i'd" }) - 0.18, 'whoosh', { g: 0.65 }); // into the imagined 7c
-  put(H.shotStart(35) + 0.05, 'whoosh_slow', { g: 0.9 });           // the slow-motion launch
-  put(anchor(H, 10, { sub: 1, w: 'fingers' }), 'swish', { g: 0.45 }); // the 10b camera swing behind him
-  for (const w of ['three', 'seconds', 'then']) put(W(4, w), 'tick1', { g: 1.3 }, 0.05);   // the 1-2-3 count cards (UI)
-  for (const w of ['one', 'two']) put(W(29, w), 'tick1', { g: 1.3 }, 0.05);                // "1..." "2..."
-  { const a = W(38, 'guard'), b = W(38, 'steps') + 0.3;                                      // the 9 spot outlines light up, door to door
-    for (let k = 0; k < 9; k++) put(a + (b - a) * k / 8, 'ping', { n: k, g: 1.0 }, 0.01); }
+  // ---- non-diegetic (r8, STYLE_REF8 2.5): the hook's sub rumble, the climax boom, risers into a few reveal cuts ----
+  put(0.4, 'subrumble', { dur: 2.0, g: 1.0 });                        // S01: the opening sub rumble (ref 0.5-2.4 s, all weight below 60 Hz)
+  const tc = W(36, 'crashed');                                        // S43: riser (engine, sub-shot riser) -> hard cut + thump 1.4 -> boom + shake on "crashed"
+  put(tc, 'subboom', { g: 1.0 });
+  S.risers = [];
+  if (CUTL) for (const [i, a, d] of RISERS) {
+    const ta = typeof a === 'string' ? W(i, a) : anchor(H, i, a);
+    let best = null; for (const c of CUTL) if (!c.dis && Math.abs(c.t - ta) < 0.3 && (!best || Math.abs(c.t - ta) < Math.abs(best.t - ta))) best = c;
+    if (!best) { S.risers.push({ line: i, at: a, status: 'no hard cut near' }); continue; }
+    if (best.s && best.s.riser) { S.risers.push({ line: i, at: a, t: +best.t.toFixed(2), status: 'engine riser' }); continue; }
+    H.push(best.t - d, 'riser', { dur: d, g: 0.9 }); S.risers.push({ line: i, at: a, t: +best.t.toFixed(2), status: 'pushed' });
+  }
 
   // ---- the black floor's bed: one piece per run (level by how much of the frame is floor), cross-faded across cuts ----
   const runs = S.wet.filter(r => r.e - r.s >= 0.25);
@@ -476,12 +436,13 @@ export function beats(E, H) {
       continue;
     }
     if (q.seen) put(q.t, c.id, c.fit ? { ...base, cut: +(cutAfter(q.t) - q.t + 0.1).toFixed(3) } : base, 0.05); else skipped++;
+    if (q.seen && c.sig && H.E.sfxCap && H.E.SFXCAPS && !H.E.SFXCAPS.length) H.E.sfxCap(SIG_CAP.at, SIG_CAP.dur, SIG_CAP.text); // the SQUEAK caption, if nobody made one
     S.report.push({ line: c.i, id: c.id, src: q.src, via: q.via, t: +q.t.toFixed(2), status: q.seen ? (S.all ? 'pushed (snd=all)' : 'pushed') : q.use ? 'not in frame' : 'no source' });
   }
 
   window.SND_ACT_IGNORED = S.actCues;
   if (S.actCues.length) console.warn(`cues.js: ${S.actCues.length} sound cues pushed by the acts' events(H) were not mixed (cues.js owns the sound, gated on the screen): ` + S.actCues.map(c => `${c.id}@${c.t}`).join(' '));
-  window.SND_REPORT = S.report; window.SND_MISSING_WORDS = S.missingWords; window.SND_MS = Math.round(S.ms || 0);
+  window.SND_RISERS = S.risers; window.SND_REPORT = S.report; window.SND_MISSING_WORDS = S.missingWords; window.SND_MS = Math.round(S.ms || 0);
   window.SND_WET = runs.map(r => [+r.s.toFixed(2), +r.e.toFixed(2), +(r.gs / r.n).toFixed(2)]);
   if (S.all) console.warn('cues.js: ?snd=all PREVIEW: object cues ungated' + (S.plan ? ', the floor bed from WATER_PLAN' : '') + ' (never for the final)');
   if (S.missingWords.length) console.warn('cues.js: cue words not in the voice (fell back to mid-line): ' + S.missingWords.join(' '));

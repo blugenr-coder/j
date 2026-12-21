@@ -36,8 +36,14 @@
 //     SET.creep(o) -> c; c.set(y, h)         the black creep: o's materials turn black below world y (water y + h)
 //     SET.floorLook({ amp, glint })          ripple amplitude / glint for this frame
 //   LR stairs: their StairTread_k turn black glossy with the LR floor.
-// LOOKS (story looks; all hemi <= 1.1, crushed blacks): sunset, evening, moonhall, dark, sunrise. Their key light comes in through
-// the window of the set the camera is in (hall window -Z, LR front windows +Z, kitchen window -Z); sunset lights every Window.
+// LOOKS (story looks, r8: lifted readable moonlight + bright soft days, see the LOOKS block and docs/LOOK_R8.md): moonhall, dark,
+// indoor, a1moonLR / a1moonKIT / a1memoryKIT / a1nightMR, sunset, a1sunset, evening, a1evening, a1sunsetLR / a1sunsetKIT, sunrise,
+// a1sunrise, a1sunriseKIT, day, a1day, office. Their key light comes in through the window of the set the camera is in (hall window
+// -Z, LR front windows +Z, kitchen window -Z); sunset lights every Window. A look's env (image-based fill) is set in after().
+// r8 style switches (docs/ENGINE_R8.md §1). The project lens is fov 85 (three.js vertical, 9:16 = hFOV 54.5 deg), chosen on the lens
+// test in docs/LENS_R8.md: 90-95 only for rooms / top-downs / crash close-ups with the faces inside the middle 60 % of the width,
+// never above 95 (R6 blocks at the frame edge stretch). Add any other CAM field to THIS object (one export only).
+export const CAM = { fov: 85 };
 export const UP = [300, 0, 0], LIV = [420, 0, 0], KIT = [460, 0, 0];
 export const HALL = UP, DANR = [294.4, 0, 0], MIAR = [321.6, 0, 0];   // (old placeholder names: the rooms are in UP now)
 export const ASSETS = [
@@ -51,26 +57,61 @@ export const ASSETS = [
   // story props (the acts place / animate them)
   ...['duck', 'frog', 'bunny', 'bear', 'elephant', 'penguin', 'lion', 'unicorn', 'puppy', 'cat', 'turtle', 'owl'].map(n => 'gd_plush_' + n),
   'gd_pillow', 'gd_backpack_float', 'gd_sneaker', 'gd_nightlight', 'gd_alarm_clock', 'gd_rubber_duck', 'gd_toy_robot', 'gd_remote',
-  'gd_pizza_box', 'gd_pickle_jar', 'gd_blanket_drape', 'gd_hands', 'gd_robe_skirt', 'shoe', 'cw_pizza_slice'];
+  'gd_pizza_box', 'gd_pickle_jar', 'gd_blanket_drape', 'gd_hands', 'gd_robe_skirt', 'shoe', 'cw_pizza_slice',
+  'gd_duvet', 'gd_duvet_lap'];   // FIX r8: Mia's duvet (src/models/gd_duvet.py), on SET.miaBed
 // Daniel = av2_daniel (glasses: true), Mia = av2_sophie (+ the hair face-window fix), Mom / Dad = av2_mom / av2_dad, the neighbour
 // = av_crowd_10 (beard, bushy hair) in a terry bathrobe (gd_robe_skirt + code shells), av_crowd_31 = the kid on the kitchen chair.
 export const RBX_ASSETS = ['av2_daniel', 'av2_sophie', 'av2_mom', 'av2_dad', 'av_crowd_10', 'av_crowd_31'];
 export const GUARDS = ['duck', 'frog', 'bunny', 'bear', 'elephant', 'penguin', 'lion', 'unicorn', 'puppy', 'cat', 'turtle', 'owl'];
 export const PATH = GUARDS.slice(0, 9);   // Spot_1..9 in this order
-const BLACK = { deep: 0x010204, shallow: 0x070a10, foam: 0x2a3040, glint: 2.5, fmin: 0.55, fmax: 1.0 };
+// the black water: a near-black body, a glossy mirror that is weak head-on (Fmin) and strong at grazing angles (Fmax). r8: Fmin
+// 0.55 -> 0.16, so the lifted moonlit rooms do not lift the water: it still reads black and glossy (docs/LOOK_R8.md).
+const BLACK = { deep: 0x05070b, shallow: 0x0a0d14, foam: 0x2a3040, glint: 2.5, fmin: 0.16, fmax: 0.9 };
 // sun[2] = the key's direction (toward the light) when the camera is in the UPSTAIRS (hall window, -Z); after() mirrors it to +Z
-// in the living room (front windows). The town uses it as given.
+// in the living room (front windows). The town uses it as given (the sunset looks in the town: the engine's SUN_DUSK).
+//
+// r8 LOOKS (docs/LOOK_R8.md; STYLE_REF8 §2.3). The reference is bright, soft and desaturated (median Y 137, p2 38, S 0.25, a* +3, no
+// vignette); #8 is mostly a night story, so: a lifted, readable moonlight (mean Y >= 65, p2 >= 7) with the black water kept black,
+// and bright, soft, near-neutral day / evening interiors (Y 120-150, p2 >= 25). Each look: AgX exposure (exp), a hemisphere fill,
+// an image-based fill (env: [sky, horizon, ground, intensity], built in build()), the key through the set's window (sun), the 2D
+// grade (sat / con / bri: no sepia, no split tone, no vignette) and a bloom threshold that only lets real highlights glow
+// (bloom [b, c] = brightness / contrast of the bright-pass; its strength is POST.bloom 0.28). Every act uses these names; act1 /
+// act3's own fallback looks (addLook / lk) only apply when sets.js has none of that name.
+const BLOOM_R8 = [0.52, 4.0, 0.28];
+// FIX r8 (night look): softer, less blue moonlight and +15 % exposure (the user: "dark shots"; night b* was -12 median, the reference
+// night is a pale grey-blue). hemi / key / env move toward a neutral moon grey; the acts' own blue fills are softened in after().
+const NIGHT = o => ({ sky: 'night', fog: [0x000000, 200, 600], night: true, indoor: true, water: 0xb0bccc, waterLook: BLACK,
+  hemi: [0xa2aecb, 0x4e4c56, 1.12], sun: [0xd2d9ec, 2.9, [-0.12, 1.0, -0.8]], exp: 1.28, env: [0xa4b0cc, 0x5c6476, 0x28292e, 0.52],
+  sat: 0.95, con: 0.97, bri: 1.03, bloom: BLOOM_R8, ...o });
+const WARM = o => ({ sky: 'dusk', fog: [0x000000, 200, 600], night: false, indoor: true, water: 0x7a7080,
+  hemi: [0xc0d8f8, 0x7a746e, 1.0], sun: [0xffe8d8, 2.6, [0.25, 0.21, -1]], exp: 1.1, env: [0xc4d6f2, 0xd0ccc6, 0x62605a, 0.5],
+  sat: 0.92, con: 0.98, bri: 1.02, bloom: BLOOM_R8, ...o });
+const DAY = o => ({ sky: 'day', fog: [0x000000, 200, 600], night: false, indoor: true, water: 0x8fa3a8,
+  hemi: [0xe6eeff, 0x9a8e80, 1.0], sun: [0xfff2e2, 2.8, [0.4, 0.75, -1]], exp: 0.96, env: [0xdfe8ff, 0xe4e0da, 0x86807a, 0.55],
+  sat: 1.05, con: 0.98, bri: 1.02, bloom: BLOOM_R8, ...o });
 export const LOOKS = {
-  sunset: { sky: 'dusk', fog: [0x7a4a50, 70, 340], hemi: [0xffc0a0, 0x4a2818, 0.72], sun: [0xffa060, 2.6, [0.3, 0.2, -1]], exp: 1.06, night: false,
-    water: 0x7a7080, grade: 'saturate(1.3) contrast(1.15) sepia(0.08)', bloom: [0.62, 3.0, 0.65], amb: 'dusk' },
-  evening: { sky: 'dusk', fog: [0x000000, 200, 600], hemi: [0xffc8a0, 0x4a2c20, 0.74], sun: [0xffa458, 2.7, [0.25, 0.21, -1]], exp: 1.06, night: false, indoor: true,
-    water: 0x7a7080, grade: 'saturate(1.3) contrast(1.15) sepia(0.12)', bloom: [0.62, 3.0, 0.65] },
-  moonhall: { sky: 'night', fog: [0x000000, 200, 600], hemi: [0x5a72b0, 0x141018, 0.82], sun: [0xa8bce8, 1.9, [-0.12, 1.0, -0.8]], exp: 1.28, night: true, indoor: true,
-    water: 0xb0bccc, waterLook: BLACK, grade: 'saturate(1.08) contrast(1.2) brightness(1.02)', bloom: [0.72, 3.6, 0.75] },
-  dark: { sky: 'night', fog: [0x000000, 200, 600], hemi: [0x3a4a7a, 0x0a0a10, 0.55], sun: [0x9ab0e8, 1.0, [-0.12, 1.0, -0.8]], exp: 1.3, night: true, indoor: true,
-    water: 0xb0bccc, waterLook: BLACK, grade: 'saturate(1.0) contrast(1.22) brightness(1.02)', bloom: [0.75, 3.4, 0.7] },
-  sunrise: { sky: 'dawn', fog: [0x000000, 200, 600], hemi: [0xffd8d4, 0x5a3c34, 0.8], sun: [0xffa47a, 2.8, [-0.6, 0.2, -1]], exp: 1.08, night: false, indoor: true,
-    water: 0x8fa3a8, grade: 'saturate(1.26) contrast(1.12) brightness(1.04) sepia(0.12)', bloom: [0.62, 3.2, 0.62] },
+  // night (moonlight through the window; the black water on)
+  moonhall: NIGHT({}),
+  dark: NIGHT({ hemi: [0x96a4c6, 0x44424c, 0.98], sun: [0xc6d0ea, 2.1, [-0.12, 1.0, -0.8]], env: [0x96a4c6, 0x4e566a, 0x222328, 0.44] }),  // after the nightlight dies
+  indoor: NIGHT({}),                                                     // (engine fallback name)
+  a1moonLR: NIGHT({ sun: [0xd2d9ec, 2.5, [0.35, 1.0, 1]] }),             // living room (front windows +Z)
+  a1moonKIT: NIGHT({ sun: [0xd2d9ec, 2.6, [0.25, 1.0, -1]] }),           // the neighbour's kitchen (window -Z)
+  a1memoryKIT: NIGHT({ sun: [0xd2d9ec, 2.4, [0.25, 1.0, -1]] }),
+  a1nightMR: NIGHT({ sun: [0xc6d0ea, 2.0, [1, 1.1, 0.35]] }),           // Mia's room (her window)
+  // evening / sunset (warm key, near-neutral fill: a* within +-4 where the set allows it)
+  sunset: WARM({ fog: [0x7a4a50, 70, 340], sun: [0xffdcc0, 2.6, [0.3, 0.2, -1]], amb: 'dusk', indoor: false }),
+  a1sunset: WARM({ fog: [0x7a4a50, 70, 320], sun: [0xffdcc0, 2.8, [0.3, 0.2, -1]], exp: 1.25, indoor: false }),   // the town (key = SUN_DUSK there)
+  evening: WARM({}),
+  a1evening: WARM({ sun: [0xffe8d8, 2.7, [0.55, 0.24, -1]] }),
+  a1sunsetLR: WARM({ sun: [0xffdcc0, 2.8, [0.55, 0.22, 1]] }),
+  a1sunsetKIT: WARM({ sun: [0xffdcc0, 2.7, [0.4, 0.25, -1]] }),
+  // morning (sunrise: a soft low key; day / office: bright, soft daylight)
+  sunrise: WARM({ sky: 'dawn', water: 0x8fa3a8, sun: [0xffe8d4, 2.7, [-0.6, 0.2, -1]] }),
+  a1sunrise: WARM({ sky: 'dawn', water: 0x8fa3a8, sun: [0xffe8d4, 2.7, [-0.6, 0.2, -1]] }),
+  a1sunriseKIT: WARM({ sky: 'dawn', water: 0x8fa3a8, sun: [0xffe8d4, 2.7, [0.6, 0.22, -1]] }),
+  day: DAY({ fog: [0xeccaa0, 60, 290], indoor: false }),
+  a1day: DAY({}),
+  office: DAY({}),
 };
 const MINE = new Set(Object.keys(LOOKS));
 const KEYDIR = {};   // look name -> its key direction array (kept: after() rebuilds sun[2] per set)
@@ -130,7 +171,9 @@ const BF_FS = /* glsl */`
     vec3 col = mix(body, refl, F);
     vec3 Hv = normalize(uLightDir + V); float nh = max(dot(n, Hv), 0.0);
     float tw = vn(p * 3.0 + uWave * vec2(0.35, -0.25));
-    col += uLightCol * uGlint * (1.0 + 2.0 * pk) * (pow(nh, 900.0) * 4.0 + pow(nh, 160.0) * 0.06) * (0.3 + 1.7 * tw * tw);
+    // FIX r8: the moon's specular glint is only strong in the window's light patch; elsewhere (inside the bedrooms, under the beds) the
+    // moon is behind the walls, and the full glint made a blown white blob on the water at a low lens (L36 under her bed)
+    col += uLightCol * uGlint * (0.05 + 2.95 * pk) * (pow(nh, 900.0) * 4.0 + pow(nh, 160.0) * 0.06) * (0.3 + 1.7 * tw * tw);
     float lip = smoothstep(0.18, 0.0, uFront.z - fr) * step(uFront.z, 900.0);
     col += vec3(0.5, 0.55, 0.65) * lip * 0.35;
     gl_FragColor = vec4(col, 1.0);
@@ -222,6 +265,16 @@ export function build(E) {
   at(UPG, 'in_toy_box', -8.2, 0, 4.9, PI, 0.9, { ToyPaint: 0x2a5a9a });
   // Mia's room (x 16.2 .. 27): bed right inside the door (foot x 16.3), nightstand with the nightlight + clock, wardrobe, toy box
   SET.miaBed = at(UPG, 'bed', 18.3, 0, 0, -PI / 2, 1, { Blanket: 0xf08ab0, Sheet: 0xffffff, Pillow: 0xfff0f6, BedWood: 0xf4e8ee, StarYellow: 0xffd860 });
+  // FIX r8: Mia's duvet. The `bed` asset's own 'Duvet' sheet (thin, flat, clipped at the foot) and its 'SheetCuff' are hidden on
+  // her bed; gd_duvet ('made': puffy, top ~1.0, turned down at the pillow) / gd_duvet_lap (folded to her waist, a hump over her legs;
+  // she sits on the sheet at 0.87) take the bed's exact transform. SET.miaDuvet(mode) picks one for the frame: 'made' (default),
+  // 'lap', 'off'. reset() puts it back to 'made' every frame, so an act calls it in its shot when it wants the lap.
+  if (SET.miaBed) SET.miaBed.traverse(n => { if (n.isMesh && /^(Duvet|SheetCuff)/.test(n.name)) { n.visible = false; HOME.push({ o: n, parent: n.parent, p: n.position.clone(), q: n.quaternion.clone(), s: n.scale.clone(), v: false }); } });
+  ST.duvets = { made: at(UPG, 'gd_duvet', 18.3, 0, 0, -PI / 2, 1), lap: at(UPG, 'gd_duvet_lap', 18.3, 0, 0, -PI / 2, 1) };
+  for (const d of Object.values(ST.duvets)) if (d) d.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  if (ST.duvets.lap) HOME[HOME.length - 1].v = false;
+  SET.miaDuvet = mode => { for (const [k, d] of Object.entries(ST.duvets)) if (d) d.visible = k === mode; };
+  { const t = ST.duvets.made && ST.duvets.made.getObjectByName('Top'); if (t) { t.updateWorldMatrix(true, false); MAP.MiaDuvetTop = t.getWorldPosition(v3(0, 0, 0)); } }
   SET.miaStand = at(UPG, 'nightstand', 19.7, 0, -2.0, 0, 1, { Wood: 0xf6eef2, DarkWood: 0xe8d8e0 });
   at(UPG, 'in_wardrobe', 25.2, 0, -5.55, 0, 1, { WardrobeWood: 0xf6e6ee }); at(UPG, 'in_toy_box', 22.4, 0, -5.3, 0.1, 1);
   at(UPG, 'in_poster', 22.6, 3.2, 5.99, PI, 1.3, { PosterArt: 0xffc0d8 }); at(UPG, 'in_rug', 21.6, 0.004, 2.6, -0.1, 1, { RugWool: 0xe890b0 });
@@ -241,7 +294,7 @@ export function build(E) {
   SET.pendant = at(UPG, 'in_ceiling_lamp', 8.0, 5.5, 0, 0, 1);
   if (SET.pendant) SET.pendant.traverse(n => { if (n.isMesh && n.material.name === 'LampGlass') { n.material = n.material.clone(); n.material.name = 'PendantShade'; n.material.emissive && n.material.emissive.set(0x000000); } });
   // sconce lights (evening / sunset only)
-  ST.sconceL = ['SconceA', 'SconceB'].map(n => { const l = new THREE.PointLight(0xffc080, 0, 7, 2); if (MAP[n]) l.position.copy(MAP[n]); world.add(l); return l; });
+  ST.sconceL = ['SconceA', 'SconceB'].map(n => { const l = new THREE.PointLight(0xffd8b4, 0, 7, 2); /* r8: less orange */ if (MAP[n]) l.position.copy(MAP[n]); world.add(l); return l; });
   // Daniel's door: a hinge group at DoorHinge_Dan (0, 0, 0.9), the leaf along -Z when closed; opens out into the hall (+X)
   {
     const hinge = new THREE.Group(); hinge.name = 'DanDoor'; hinge.position.set(0, 0, 0.9); UPG.add(hinge);
@@ -325,7 +378,7 @@ export function build(E) {
   const KG = SET.kitchen = grp('Kitchen', FRAMES.KIT);
   const K = (x, y, z) => v3(KIT[0] + x, KIT[1] + y, KIT[2] + z);
   SET.kitchenRoom = place('cw_kitchen_room', v3(0, 0, 0), 0, 1, null, { parent: KG, shadow: true });
-  { const wf = SET.kitchenRoom.getObjectByName('WallFront'); if (wf) { wf.visible = false; } }
+  { const wf = SET.kitchenRoom.getObjectByName('WallFront'); if (wf) { wf.visible = false; ST.kWallFront = wf; } }   // (r8: back while the lens is inside, after())
   SET.kitchenRoom.traverse(n => { if (n.isMesh && n.material.name === 'LitOutside') { n.material = n.material.clone(); ST.litOut = n.material; ST.litOut0 = { c: n.material.color.getHex(), e: n.material.emissive ? n.material.emissive.getHex() : 0, ei: n.material.emissiveIntensity ?? 1, map: n.material.map }; } });
   SET.fridge = at(KG, 'cw_fridge', -6.4, 0, -5.4, 0, 1);
   if (SET.fridge) {   // the fridge notes (s7's claw note -> a pizza doodle, the list -> milk / eggs / PICKLES)
@@ -391,23 +444,44 @@ export function build(E) {
     const c = { set: (y, h = 0) => { U0.uWY.value = y; U0.uCreep.value = h; }, off: () => { U0.uCreep.value = -99; } }; ST.creeps.push(c); return c;
   };
   SET.frameOf = p => (p.x > 280 && p.x < 345 ? 'up' : p.x > 395 && p.x < 444 ? 'liv' : p.x > 444 && p.x < 490 ? 'kit' : 'town');
+  // r8 LOOK (docs/LOOK_R8.md): image-based fill. A look's env: [sky, horizon, ground, k] is a soft gradient sphere turned into a
+  // PMREM environment (scene.environment, intensity k): the sky/bounce fill of the reference's soft daylight, and the readable
+  // moonlit fill at night. The black floors are Reflector shaders and take no light from it (they stay black).
+  E.WATER_LOOKS.blackfloor = E.WATER_LOOKS.blackfloor || BLACK;
+  ST.pmrem = new THREE.PMREMGenerator(E.renderer); ST.envs = {};
+  ST.envOf = (top, mid, bot) => { const key = [top, mid, bot].join(); if (ST.envs[key]) return ST.envs[key];
+    const sc = new THREE.Scene(), g = new THREE.SphereGeometry(10, 48, 24), pos = g.attributes.position, col = [];
+    const ct = new THREE.Color(top), cm = new THREE.Color(mid), cb = new THREE.Color(bot), c = new THREE.Color();
+    for (let k = 0; k < pos.count; k++) { const y = pos.getY(k) / 10; if (y >= 0) c.copy(cm).lerp(ct, Math.pow(y, 0.6)); else c.copy(cm).lerp(cb, Math.pow(-y, 0.45)); col.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    sc.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    const rt = ST.pmrem.fromScene(sc, 0.04); g.dispose(); return (ST.envs[key] = rt.texture); };
+  for (const L of Object.values(LOOKS)) if (L.env) ST.envOf(L.env[0], L.env[1], L.env[2]);   // made at boot, not mid-render
+  // r8 LOOK: the world (rooms, furniture, town; NOT the cast, the guards or the acts' story props) is desaturated in its albedo,
+  // the reference's pastel PBR world (S 0.25, a* +3), so the 2D grade can stay mild and the characters keep their colour. The
+  // red runner rugs carry most of the a* of our hall shots: they get more.
+  const DESAT = { MiaDuvet: 0.88, MiaDuvetCuff: 0.88, HallRunnerRug: 0.5, HallRug: 0.5, RugWool: 0.55, MiaPaper: 0.6, HallFloor: 0.66, DanFloor: 0.66, MiaFloor: 0.66, LivFloor: 0.66, KitFloor: 0.66 }, DESAT_K = 0.72;
+  const desat = m => { if (!m || !m.isMeshStandardMaterial || m.userData.r8desat !== undefined) return;
+    const k = DESAT[m.name] ?? DESAT_K; m.userData.r8desat = k; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+    m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m, sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { float lw = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(vec3(lw), diffuseColor.rgb, ${k.toFixed(3)}); }`); };
+    m.customProgramCacheKey = () => (pk ? pk.call(m) : '') + '|r8desat' + k; m.needsUpdate = true; };
+  const skip = new Set(Object.values(SET.guards || {}));
+  const walk = o => { if (skip.has(o)) return; if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(desat); for (const c of o.children) walk(c); };
+  walk(world);
 }
 
 // ===================================================================================================== CAST
-// QA_FINAL: the round-eye face kinds -> their dot-eye c_* match (for every character who must NOT read as wearing glasses)
-export const NOGLASS = { normal: 'f_c_neutral', happy: 'f_c_neutral', talk: 'f_c_talk_open', blank: 'f_c_worried', worried: 'f_c_worried',
-  scared: 'f_c_worried_open', shock: 'f_c_gasp', sad: 'f_c_sad', smile: 'f_c_smug', grin: 'f_c_grin' };
+// r8 (lead decision): every character uses the original round-eye faces again (the QA_FINAL NOGLASS dot-eye remap is gone).
+// Daniel alone wears glasses (glasses: true: drawn on every face he has); he is the narrator.
 export function cast(E) {
   const { makeChar, CH, THREE, G, canvasTex } = E;
   makeChar('dan', { av: 'av2_daniel', glasses: true });   // Daniel: glasses on EVERY face, blue hoodie, the narrator
-  // QA_FINAL (glasses rule): only Daniel (and Mom, whose avatar wears real glasses) may read as wearing glasses. The lake
-  // round-eye faces (neutral, happy, worried, terror, shock, ...: big white eyes in a thick black rim) read as a pair of glasses
-  // on Mia / Dad / the neighbour at phone size (seen on 2, 8, 10, 12, 17b, 23, 40), so those characters get the dot-eye c_* faces
-  // of the same Town-Story-Engine set for every round-eye expression (NOGLASS; setFace maps the kind before drawing).
-  makeChar('mia', { av: 'av2_sophie', fmap: { ...NOGLASS, sad: 'f_c_cry' } });   // Mia, 8 (her plan's sad face is c_cry)
+  makeChar('mia', { av: 'av2_sophie' });                   // Mia, 8: the round-eye faces
   makeChar('mom', { av: 'av2_mom' });
-  makeChar('dad', { av: 'av2_dad', fmap: NOGLASS });
-  makeChar('nbr', { av: 'av_crowd_10', fmap: NOGLASS });  // the neighbour (beard, bushy hair), in his bathrobe
+  makeChar('dad', { av: 'av2_dad' });
+  makeChar('nbr', { av: 'av_crowd_10' });                  // the neighbour (beard, bushy hair), in his bathrobe
   // boat2 QA_LOOK fix kept (as s7): cut a face window out of Sophie's ponytail hair so Mia's eyes read (head-local, the face looks down -Z)
   const faceWin = (id, zc, ytop, xw) => { const mh = CH[id] && CH[id].P.HeadMesh && CH[id].P.HeadMesh.children.find(n => n.isMesh && /Accessory/.test(n.name));
     if (!mh) return; let g = mh.geometry.clone(); if (g.index) g = g.toNonIndexed(); const p = g.attributes.position, keep = [];
@@ -418,7 +492,8 @@ export function cast(E) {
     for (const [k, a] of Object.entries(g.attributes)) { const n = a.itemSize, arr = new a.array.constructor(keep.length * 3 * n);
       keep.forEach((i, q) => { for (let j = 0; j < 3 * n; j++) arr[q * 3 * n + j] = a.array[i * n + j]; }); ng.setAttribute(k, new THREE.BufferAttribute(arr, n, a.normalized)); }
     ng.computeBoundingSphere(); mh.geometry = ng; };
-  faceWin('mia', -0.5, 0.3, 0.5);
+  miaHair(E);           // FIX r8: no strands through her chest / arms (replaces faceWin('mia', -0.5, 0.3, 0.5), whose window it keeps)
+  miaPajamas(E);        // FIX r8: pajama trousers instead of the white boots at night (after() swaps them in)
   // Dad at home: no sou'wester, no satchel (av2_dad's outdoor accessories)
   if (CH.dad) CH.dad.g.traverse(n => { if (n.isMesh && /hat|satchel|bag|souwest/i.test(n.name)) n.visible = false; });
   // the neighbour's bathrobe (ASSETS 5.8, until av8_neighbor exists): terry shells on the torso and arms (R6 stud units: torso
@@ -438,10 +513,91 @@ export function cast(E) {
   }
 }
 
+// FIX r8 (Mia's model). av2_sophie's 'Swirly Playful Ponytail' is one rigid accessory on the head: 9 pieces (head-local, face
+// -Z; the torso is x +-1, z +-0.5, its top at y -0.5; the arms are x +-1..2). Long front strands (y down to -2.4, z < -0.5) and
+// the back hair's outer strands (|x| up to 1.39 at z 0..0.5) hung through her chest and arms in every pose that is not standing
+// straight (sitting, crawling, reaching, hugging). The fix keeps the look (bangs, the side locks at her cheeks, the long back hair):
+//  - the pieces that hang entirely in front below the chin (4 curls) are removed;
+//  - the bangs piece is cut at the chin line (y -0.62), plus the old face window (QA_LOOK: her eyes read under the bangs);
+//  - below the shoulders the back hair is drawn in behind her back (|x| <= 0.92, z >= 0.56), blended over y -0.45 .. -0.85, so
+//    it hangs down her back and never enters the torso or the arms;
+//  - the two shoulder curls behind are moved back 0.14 off the arm tops.
+function miaHair(E) {
+  const { CH, THREE } = E;
+  const mh = CH.mia && CH.mia.P.HeadMesh && CH.mia.P.HeadMesh.children.find(n => n.isMesh && /Accessory/.test(n.name));
+  if (!mh) return;
+  let g = mh.geometry.clone(); if (g.index) g = g.toNonIndexed();
+  const P = g.attributes.position, nT = P.count / 3;
+  // pieces: weld by position, union-find over the triangles
+  const key = new Map(), wid = new Int32Array(P.count);
+  for (let i = 0; i < P.count; i++) { const k = `${P.getX(i).toFixed(4)},${P.getY(i).toFixed(4)},${P.getZ(i).toFixed(4)}`; let w = key.get(k); if (w === undefined) { w = key.size; key.set(k, w); } wid[i] = w; }
+  const par = new Int32Array(key.size).map((_, i) => i), f = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  for (let t = 0; t < nT; t++) { const a = f(wid[3 * t]), b = f(wid[3 * t + 1]), c = f(wid[3 * t + 2]); par[b] = a; par[f(c)] = a; }
+  const comp = new Int32Array(nT), box = new Map();
+  for (let t = 0; t < nT; t++) { const c = comp[t] = f(wid[3 * t]); let b = box.get(c); if (!b) box.set(c, b = [9, -9, 9, -9, 9, -9]);
+    for (let j = 0; j < 3; j++) { const x = P.getX(3 * t + j), y = P.getY(3 * t + j), z = P.getZ(3 * t + j);
+      b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y); b[4] = Math.min(b[4], z); b[5] = Math.max(b[5], z); } }
+  const kind = c => { const b = box.get(c);
+    if (b[3] < -0.5 && b[5] < 0) return 'drop';                     // front curls below the chin
+    if (b[5] < -0.3 && b[3] > 0.3) return 'bangs';                  // the bangs + front locks
+    if (b[4] > -0.05 && b[2] < -1.5) return 'back';                 // the long back hair
+    if (b[4] > 0.3 && b[3] < -0.4) return 'curl';                   // the two shoulder curls behind
+    return 'keep'; };
+  const keep = [];
+  for (let t = 0; t < nT; t++) { const k = kind(comp[t]); if (k === 'drop') continue;
+    if (k === 'bangs') { let cx = 0, cz = 0, cy = 0, y0 = 9, y1 = -9;
+      for (let j = 0; j < 3; j++) { const i = 3 * t + j; cx += P.getX(i) / 3; cy += P.getY(i) / 3; cz += P.getZ(i) / 3; y0 = Math.min(y0, P.getY(i)); y1 = Math.max(y1, P.getY(i)); }
+      if (cy < -0.62) continue;                                     // below the chin
+      if (cz < -0.5 && y0 < 0.3 && y1 > -0.62 && Math.abs(cx) < 0.64) continue; }   // the face window (as faceWin; verify r8: widened 0.5 -> 0.64 so the cheek locks no longer cross her eyes in 3/4 views)
+    keep.push(t); }
+  // the long back hair below the nape (y < -0.6) becomes a 'tail' carried by the TORSO (not the head): with the head raised in a
+  // crawl (lines 20-28) a head-carried tail hung straight down through her chest; on the torso it lies along her back in any pose
+  const cy = t => (P.getY(3 * t) + P.getY(3 * t + 1) + P.getY(3 * t + 2)) / 3;
+  const onTail = t => { const k = kind(comp[t]); return (k === 'back' || k === 'curl') && cy(t) < -0.6; };
+  const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const make = list => { const ng = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(g.attributes)) { const n = a.itemSize, arr = new a.array.constructor(list.length * 3 * n);
+      list.forEach((t, q) => { for (let j = 0; j < 3 * n; j++) arr[q * 3 * n + j] = a.array[t * 3 * n + j]; }); ng.setAttribute(name, new THREE.BufferAttribute(arr, n, a.normalized)); }
+    const Q = ng.attributes.position;
+    list.forEach((t, q) => { const k = kind(comp[t]);
+      for (let j = 0; j < 3; j++) { const i = 3 * q + j; let x = Q.getX(i), y = Q.getY(i), z = Q.getZ(i);
+        if (k === 'back') { const w = sm(-0.45, -0.85, y); x *= 1 - w * 0.34; z = z + w * (0.56 + (z - 0.01) * 0.64 - z); }
+        if (k === 'curl') { z += 0.14; x *= 0.92; }
+        Q.setXYZ(i, x, y, z); } });
+    ng.computeVertexNormals(); ng.computeBoundingSphere(); ng.computeBoundingBox(); return ng; };
+  const headL = keep.filter(t => !onTail(t)), tailL = keep.filter(onTail);
+  mh.geometry = make(headL);
+  // the tail: same material, parented to the torso mesh (the head joint's parent) at the head mesh's REST transform, so at rest it
+  // meets the head part exactly (no duplicated triangles: no z-fight); its normals are welded across the cut by position
+  const HM = CH.mia.P.HeadMesh, HJ = HM.parent, TM = HJ && HJ.parent;
+  if (TM && tailL.length) { const tg = make(tailL); const tail = new THREE.Mesh(tg, mh.material); tail.name = 'MiaHairTail'; tail.castShadow = tail.receiveShadow = true;
+    HJ.updateMatrix(); HM.updateMatrix(); mh.updateMatrix(); tail.applyMatrix4(new THREE.Matrix4().multiplyMatrices(HJ.matrix, HM.matrix).multiply(mh.matrix)); TM.add(tail); }
+}
+
+// FIX r8: Mia's pajama trousers (lilac flannel, little white stars) on both legs at night; her white tall boots (whose relief
+// print read as a "grey patterned box" on the bed in the sitting close-ups) by day. after() swaps the leg materials per frame.
+function miaPajamas(E) {
+  const { CH, THREE, canvasTex } = E; if (!CH.mia) return;
+  const legs = ['LegL', 'LegR'].map(k => CH.mia.P[k] && CH.mia.P[k].children.find(n => n.isMesh)).filter(Boolean);
+  if (!legs.length) return;
+  const t = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#b49ee0'; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 2600; k++) { const x = (k * 73) % w, y = (k * 151) % h; g.fillStyle = k % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(60,40,110,0.07)'; g.fillRect(x, y, 2, 2); }
+    g.fillStyle = 'rgba(255,255,255,0.10)'; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 1);   // soft flannel ribs
+    g.fillStyle = '#fbf7ff';
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) { const cx = (i + 0.5 + 0.5 * (j % 2)) * w / 5, cy = (j + 0.5) * h / 5, r0 = 7, r1 = 3;
+      g.beginPath(); for (let q = 0; q < 10; q++) { const a = q * Math.PI / 5 - Math.PI / 2, r = q % 2 ? r1 : r0; g.lineTo(((cx + r * Math.cos(a)) % w + w) % w, cy + r * Math.sin(a)); } g.closePath(); g.fill(); } });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); t.colorSpace = THREE.SRGBColorSpace;
+  const pj = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, name: 'MiaPajama' });
+  ST_PJ.legs = legs.map(m => ({ m, day: m.material, pj }));
+}
+const ST_PJ = { legs: [] };
+
 // ===================================================================================================== PER FRAME
 export function reset(E, t, i) {
   for (const h of HOME) { const o = h.o; if (o.parent !== h.parent) h.parent.add(o); o.position.copy(h.p); o.quaternion.copy(h.q); o.scale.copy(h.s); o.visible = h.v; }
   if (!ST) return;
+  for (const [l, c] of ST.lightC0 || []) l.color.copy(c);   // undo last frame's night softening (after()) before the shot runs
+  if (ST.lightC0) ST.lightC0.length = 0;
   const S_ = E.SET;
   ST.rings.length = 0; ST.bub.length = 0; ST.floorO = {}; ST.frontO = {}; ST.flo = {}; ST.doorSet = false;
   for (const c of ST.creeps) c.off();
@@ -459,15 +615,29 @@ export function after(E, t, i) {
   // ---- the key through the set's window (story looks only)
   let kd = null;
   if (MINE.has(name)) {
-    const d = name === 'sunset' && fr === 'town' ? KEYDIR.sunsetTown : KEYDIR[name];
+    const d = /sunset/.test(name) && fr === 'town' ? KEYDIR.sunsetTown : KEYDIR[name];
     kd = new THREE.Vector3(d[0], d[1], fr === 'liv' ? Math.abs(d[2]) : d[2]).normalize();
     sun.position.copy(sun.target.position).addScaledVector(kd, 80); sun.updateMatrixWorld();
   }
   const night = !!(L && L.night);
+  for (const l of ST_PJ.legs) l.m.material = night ? l.pj : l.day;   // FIX r8: Mia's pajama trousers at night
+  // FIX r8 night look: the acts' cool fills / spots (0xa8c0ff, 0xa8bce8, 0x9fb4e8 ...) made the night frames read deep blue (b* -12
+  // to -21). At night every bluish light (b > r) is pulled 45 % toward a pale moon grey for this frame (reset() restores the act's
+  // colour, so it never compounds); warm practicals (nightlight, lamps) are untouched.
+  if (night) { if (!ST.lights || ST.lightsN !== E.scene.children.length) { ST.lights = []; E.scene.traverse(n => { if (n.isLight && !n.isHemisphereLight && !n.isAmbientLight) ST.lights.push(n); }); ST.lightsN = E.scene.children.length; }
+    ST.lightC0 = ST.lightC0 || []; const mc = ST.moonGrey || (ST.moonGrey = new THREE.Color(0xdfe3ee));
+    for (const l of ST.lights) { const c = l.color; if (!(c.b > c.r + 0.02) || l === E.sun) continue; ST.lightC0.push([l, c.clone()]);
+      const y = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; c.lerp(ST._g = (ST._g || new THREE.Color()).copy(mc).multiplyScalar(y / 0.888), 0.45); } }
+  // ---- r8 wide lens (docs/LENS_R8.md): the kitchen's front wall is hidden so lenses beyond it can look in, but a wide lens INSIDE
+  // the room looking to +Z (or along the side walls) saw the night outside through the gap: the wall is there while the lens is in
+  if (ST.kWallFront) { const c = camera.position, K0 = E.FRAMES.KIT; ST.kWallFront.visible = c.x > K0.x - 8.3 && c.x < K0.x + 8.3 && c.z < K0.z + 6.3 && c.y < 5.5; }
+  // ---- r8 image-based fill (the look's env; looks without one: none, as before)
+  if (L && L.env) { E.scene.environment = ST.envOf(L.env[0], L.env[1], L.env[2]); E.scene.environmentIntensity = L.env[3]; }
+  else { E.scene.environment = null; E.scene.environmentIntensity = 1; }
   // ---- practical lights
   const evening = name === 'evening' || name === 'sunset';
   for (const m of ST.sconceMats) m.emissiveIntensity = evening ? m.userData.k : 0.0;
-  ST.sconceL.forEach(l => (l.intensity = evening && fr === 'up' ? 2.2 : 0));
+  ST.sconceL.forEach(l => (l.intensity = evening && fr === 'up' ? 1.8 : 0));
   if (name === 'sunset') E.setWindows(1);
   ST.danLampLight.intensity = night && fr === 'up' && i >= 14 ? 3.2 : 0;
   const nk = ST.nlK ?? 0;
@@ -483,7 +653,11 @@ export function after(E, t, i) {
     const on = ST.floorO[k] ?? night;
     w.visible = !!on; if (!on) continue;
     const u = w.material.uniforms, b = w.userData.box;
-    u.uTime.value = E.T; u.uWave.value = E.T * 0.6; u.uAmp.value = ST.flo.amp ?? 0.35; u.uGlint.value = ST.flo.glint ?? 2.5;
+    u.uTime.value = E.T; u.uWave.value = E.T * 0.6; u.uAmp.value = ST.flo.amp ?? 0.35;
+    // r8: the floor's body and Fresnel come from the look (lifted rooms must not lift the water: a lower head-on reflectance)
+    const wl = (L && L.waterLook) || BLACK;
+    u.uGlint.value = ST.flo.glint ?? wl.glint ?? 2.5; u.uFmin.value = wl.fmin ?? 0.55; u.uFmax.value = wl.fmax ?? 1.0;
+    u.uDeep.value.set(wl.deep ?? BLACK.deep); u.uShallow.value.set(wl.shallow ?? BLACK.shallow);
     u.uLightDir.value.copy(lightDir); u.uLightCol.value.set(lightCol);
     const rs = ST.rings.filter(r => r[0] >= b[0] - 1 && r[0] <= b[1] + 1 && r[1] >= b[2] - 1 && r[1] <= b[3] + 1).slice(-8);
     u.uRings.value.forEach((v, j) => { const g = rs[j]; if (g) v.set(g[0], g[1], g[2], g[3]); else v.set(0, 0, 0, 0); });

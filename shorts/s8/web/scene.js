@@ -6,6 +6,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import * as SETS from './story/sets.js';
 import ACT1 from './story/act1.js';
@@ -15,10 +19,55 @@ import * as CUES from './story/cues.js';
 const Q = new URLSearchParams(location.search);
 const PULL = +(Q.get('pull') || 1); // camera distance multiplier around its look point (same lens)
 const W = +(Q.get('w') || 1080), H = +(Q.get('h') || 1920);
+const FPS = +(Q.get('fps') || 30); // the render's frame rate (render.js / render_range.js pass it): the one-off shake flips sign per frame
+// lens preview (docs/ENGINE_R8.md "Lens"): ?lens=85 renders every sub-shot at fov 85 and moves the camera toward its look point
+// so the subject keeps its size (d x tan(f0/2) / tan(85/2)); ?lensk=1.6 then pulls everything 1.6x further out (13 % -> 8 % heads)
+const LENS = Q.get('lens') ? +Q.get('lens') : 0, LENSK = +(Q.get('lensk') || 1);
 const PI = Math.PI;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, u) => a + (b - a) * u;
 const ease = u => u * u * (3 - 2 * u);
+// r8 eases (STYLE_REF8 2.1: bell = inOut ~35 %, arrive-and-settle = out ~40 %, build-to-a-stop = in ~25 %); cubic
+const easeIn = u => u * u * u, easeOut = u => 1 - (1 - u) * (1 - u) * (1 - u);
+const easeInOut = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+const EASES = { lin: u => u, in: easeIn, out: easeOut, inOut: easeInOut, bell: easeInOut, smooth: ease, snap: u => 1 - Math.pow(1 - u, 5) };
+const easeBy = (k, u) => (EASES[k || 'lin'] || EASES.lin)(clamp(u));
+// ---------- r8 style switches (docs/ENGINE_R8.md). sets.js may export CAM / POST / ACTING / CAPCFG objects to override
+// fields before boot; the acts may also change E.CAM.x etc. at build time (they are read every frame). ----------
+const CAM = {
+  fov: 85,          // project default lens (three.js vertical fov on 9:16) for every sub-shot that sets no fov
+  drift: 0.2,       // always-on drift in frame widths / s (0 = locked); a sub-shot sets drift: 0 | number | { v, yaw, pitch, push, mode }
+  driftGain: 1.8,   // calibration: drift v x this = the angular rate, so that the reference's own flow tool (work_camera/flow.py +
+                    // pershot.py) reads ~v as the median image speed (an orbit around L leaves the subject still; measured on r8_engine)
+  roll: false,      // false: every authored roll is ignored (roll 0) unless the sub-shot says rollOK: true (true top-downs)
+  cutOffset: -0.05, // a line's cut relative to its first word (s): -0.05 = one frame before (old); +0.03 = the reference (0-2 frames after)
+  tail: 1.1,        // seconds of picture after the last word (no fade)
+  headM: 0.46,      // head-mesh height used by `head:` framing (Daniel 0.46 u; Mia 0.41)
+  shakeFrames: 13, shakeX: 0.028, shakeY: 0.019, shakeDecay: 0.8, // the one-off shake (STYLE_REF8 2.1 BOOM)
+  thump: true,      // a cut_hit sub thump on every hard cut (0.4 of the dissolves, -3 dB)
+  musicOff: 0,      // music entry point in music/user_bg.wav (s), passed to audio.py through events.json
+};
+const POST = {
+  tone: 'agx',      // 'agx' | 'aces'
+  sat: 0.82, con: 0.98, bri: 1.0, // default 2D grade (a look's own sat / con / bri win); no sepia
+  legacyGrade: false, // true: a look's old 'grade' filter string is used as before
+  bloom: 0.28,      // bloom strength (a look's bloomK wins; its old bloom[2] is ignored unless legacyGrade)
+  vignette: 0, split: 0, flashes: false, fadeOut: 0, // the r8 look has none of these
+  dof: true,        // depth of field on sub-shots with dof: (BokehPass); false switches it off everywhere
+};
+const ACTING = {
+  talk: false,      // false: pose option talk is ignored (no mouth flaps, nods or word gestures: the reference has no lip-sync)
+  blink: 30, blinkDur: 2 / 30, // one 2-frame blink per ~30 s per character (normal face only)
+  f: 3.25, z: 0.7,  // acting spring (E.act / E.holdW / E.poseSeq): 98 % in ~4.5 frames, ~5 % overshoot (STYLE_REF8 3.4 / 6)
+};
+const CAPCFG = {
+  font: 'CapB', weight: 700, xh: 0.038, // Inter Bold, x-height 3.8 % of the width
+  stroke: 0.007, shadow: 0.0045, shadowA: 0.8, y: 0.66, maxW: 0.86, // hard black stroke 0.7 % W per side, small hard shadow
+  lower: true, keep: ['Daniel', 'Danny', 'Mia', 'Mom', 'Dad', 'Mommy', 'Daddy', 'Mr', 'Mrs', 'I', "I'm", "I'd", "I'll", "I've"],
+  holdLast: 0.7,    // the last word stays up this long after it ends
+};
+for (const [k, o] of Object.entries({ CAM, POST, ACTING, CAPCFG })) if (SETS[k]) Object.assign(o, SETS[k]);
+if (Q.get('dof') === '0') POST.dof = false; // A/B test switch
 const seg = (u, a, b) => clamp((u - a) / (b - a)); // 0..1 inside [a,b]
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 // damped spring step response, 0 -> 1 with overshoot (6 Hz, zeta 0.45: ~15% overshoot, still after ~0.2 s)
@@ -35,7 +84,7 @@ const glCanvas = document.createElement('canvas');
 const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1); renderer.setSize(W, H, false);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = POST.tone === 'aces' ? THREE.ACESFilmicToneMapping : THREE.AgXToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const out = document.getElementById('out'); out.width = W; out.height = H;
 const ctx = out.getContext('2d');
 
@@ -644,7 +693,7 @@ function actLayer(B, ch, list, t) {
 // local time (shot seconds) of the n-th occurrence of a narration word in the current line; `fb` (a fraction of the shot)
 // if the recording does not have the word (s7: build/timing.json is a Piper PLACEHOLDER until the user records; check its words).
 function wd(word, n = 0, fb = 0.5) {
-  const W = lineWords(), s0 = CUR.i === 0 ? 0 : TIMING.timing[CUR.i].start - 0.05, key = word.toLowerCase();
+  const W = lineWords(), s0 = shotStart(CUR.i), key = word.toLowerCase();
   for (const w of W) if (w.w.toLowerCase().replace(/[^a-z0-9']/g, '') === key && n-- === 0) return w.s - s0;
   return fb * CUR.d;
 }
@@ -700,7 +749,8 @@ function setOpacity(ch, a) {
 function S(id, pos, ry = 0, p = {}) {
   const ch = CH[id]; ch.g.visible = !ch.o.reflOnly; ch.g.userData.active = true;
   ch.g.position.copy(pos); ch.g.rotation.y = ry;
-  if (p.face) ch.setFace(p.face);
+  const tl = FACE_TL[id], tf = tl && (tl.force || !p.face) ? faceAt(id, curT) : null; // r8: the story-time face timeline (E.faceTL)
+  if (tf) ch.setFace(tf); else if (p.face) ch.setFace(p.face);
   if (p.noRefl) ch.g.userData.noRefl = true;
   pose(ch, p); return ch;
 }
@@ -712,6 +762,7 @@ function face2(from, to) { return Math.atan2(to.x - from.x, to.z - from.z); } //
 //   (from 'closest') pedal (phase)  kick  drag  walker  carry  ride (+ rideSwing, rideT, rideLean)  lookPh  lookSgn
 //   act: [[t0, clip, o], ...] real R6 clips cross-faded on a timeline   emote / et / eo: one clip
 function pose(ch, p) {
+  if (p.talk && !ACTING.talk) p = { ...p, talk: 0 }; // r8: no lip flap, nods or word gestures (ACTING.talk)
   const P = ch.P, B = ch.B, t = p.t || 0, tt = t * ch.rate + ch.ph * 17, g = ch.g;
   for (const k of JK) { B[k].q.identity(); B[k].p.set(0, 0, 0); }
   const crowd = /^[cpr]\d/.test(ch.id), live = p.calm ? 0.4 : 1;
@@ -854,7 +905,8 @@ function pose(ch, p) {
   for (const k of JK) { P[k].quaternion.copy(B[k].q); P[k].position.copy(ch.base[k]).add(B[k].p); }
   if (p.lie) g.rotation.set(-PI / 2, g.rotation.y + PI, 0); // on the back, head toward -Z (the pillow), face up
   // blink now and then (normal faces only)
-  if (!p.talk && ch.face === 'normal') { const bp = 2.6 + 1.8 * ch.ph, x = (t + ch.ph * 5) % bp; if (x < 0.12) ch.setFace('closed'); }
+  // (r8: one 2-frame blink per ~ACTING.blink s per character, on story time so it does not restart at every cut)
+  if (!p.talk && ch.face === 'normal' && ACTING.blink > 0) { const bp = ACTING.blink * (0.85 + 0.3 * ch.ph), x = (curT + ch.ph * 23) % bp; if (x < ACTING.blinkDur) ch.setFace('closed'); }
   if (p.lookAt) ch._lk = { to: p.lookAt, w: p.lookW ?? 1 };
 }
 // heads that look at the camera or at the nearest person: resolved after the shot has placed the camera
@@ -929,39 +981,77 @@ function bakePhoto(stage, camPos, camLook, o = {}) {
   });
 }
 
-// ---------- camera: authored sub-shots ----------
+// ---------- camera: authored sub-shots (r8 grammar: docs/ENGINE_R8.md) ----------
 // Every narration line has a hand-written list of sub-shots in SUB (below the shots). Each one starts on a chosen word of
-// the line (or, for the placeholder-voice lines 24-32, at a fraction u of the line) and defines the camera at its start
-// and end; the move between them is linear in time (constant speed), like the reference: push-ins, pans with a little
-// roll, the odd pull-out, and crash zooms (a fast zoom in the first 0.22 s, then hold) on story beats. No random framing.
-// Sub-shot fields (all optional except at):
+// the line (or at a fraction u of the line) and defines the camera at its start and end. r8 adds, on top of the old
+// fields: eased base moves (ease), beats (several eased camera moves per sub-shot timed on words: dolly crash-ins, snap
+// pull-outs, whips, cranes, orbits, look-tos, the one shake), an always-on deterministic drift, shots that run on across
+// line boundaries (cont), dissolves (dis), per-cut sound (thump / riser), framing by head size (head) and depth of field (dof).
+// Old sub-shot fields (all optional except at):
 //   at: 'word' (first occurrence at/after the previous cut) | u (number, fraction of the line)   tag: content switch for the shot fn
 //   fr: 'K'  coordinates are local to the frame registered as FRAMES.K (sets.js: E.FRAMES.BED = v3(300, 0, 0) for a room far away)
 //   at: 'word#n'  the n-th occurrence (0-based) of a repeated word in the line (from 'closest')
 //   L, L1: look-at target start / end      P, P1: camera position start / end (P1 defaults to a push of `push` toward L)
 //   a, e, r: orbit instead of P: yaw (deg, 0 = camera on the +Z side), elevation (deg, > 0 above), distance;  pan / de: yaw / elevation change
-//   push: image-scale change (0.1 = 10 % closer; negative = pull-out)   fov, fov1   roll: [deg0, deg1]
-//   crash: zoom factor - 1 (0.35 = 35 %), crashAt: word | u (default: the cut)   trk: ['id', [ox, oy, oz], w] target follows a character
-//   (trk id may also name an Object3D registered in TRACK: sets.js E.TRACK.boat = boatGroup)   shake (amplitude; the lake never shakes)
+//   push: image-scale change (0.1 = 10 % closer; negative = pull-out)   fov, fov1   roll: [deg0, deg1] (IGNORED unless rollOK / CAM.roll)
+//   crash: (legacy fov) zoom factor - 1, crashAt: word | u   trk: ['id', [ox, oy, oz], w] target follows a character / TRACK object
+//   shake (legacy sinusoid amplitude; r8 uses the one-off beat { shake: 1 } instead)
+// r8 fields: ease ('lin' | 'in' | 'out' | 'inOut' | 'snap': remaps the old linear L/P/a/e/r/push/pan/de move), beats: [...],
+//   drift (0 | fw/s | { v, yaw, pitch, push, mode: 'dir' | 'wander' }), head (orbit framing: r from the head size, e.g. 0.08),
+//   hm (head-mesh height for head, default CAM.headM), cont (first entry of a line: no cut, the previous sub-shot runs on),
+//   dis (dissolve seconds into this sub-shot, 0.1-0.2), thump (false | gain), riser (true | seconds), air (false: no lead-in),
+//   dof (true | { focus, aperture, maxblur }), shakeAt ('word': the one-off shake), rollOK (allow roll on a true top-down)
 const RING_AX = 1.25; // the ringing arm's forward angle (rad) for pose 'ring'
 const FRAMES = {}, TRACK = {}; // named local frames for sub-shot coordinates / trackable objects (filled by the story)
 let SUB = {}; // line -> authored sub-shot list (merged from the acts at boot)
 function hash(a, b) { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); }
-const SUBS = {}; // line -> [{ t0, t1 (shot-local seconds), s (spec), tc (crash time) }]
+const SUBS = {}; // line -> [{ t0, t1 (line-local seconds; t0 < 0 for a cont entry), s (spec), tc (legacy crash), seg, tag }]
+const SEGS = []; // camera segments = shots as seen: { id, T0, T1 (absolute), s, lines, beats (resolved, absolute T), Tc }
+const CUTS = []; // every hard cut / dissolve after t 0: { t, line, seg, s, dis, pi, pk (the outgoing line / sub index) }
+const normW = w => w.toLowerCase().replace(/[^a-z0-9']/g, '');
 function lineWordTime(i, word, after) { // absolute time of `word` in line i at/after `after`
-  const key = word.toLowerCase().replace(/[^a-z0-9']/g, ''), W = TIMING.timing[i].words || [];
-  for (const w of W) if (w.s >= after - 0.02 && w.w.toLowerCase().replace(/[^a-z0-9']/g, '') === key) return w.s;
-  for (const w of W) if (w.w.toLowerCase().replace(/[^a-z0-9']/g, '') === key) return w.s;
+  const key = normW(word), W = TIMING.timing[i].words || [];
+  for (const w of W) if (w.s >= after - 0.02 && normW(w.w) === key) return w.s;
+  for (const w of W) if (normW(w.w) === key) return w.s;
   return null;
 }
+// absolute time of a word anywhere in the story between `from` and `to` ('word#n' = the n-th occurrence at/after from)
+function wordAbs(word, from = 0, to = 1e9) {
+  const [wn, nn] = word.split('#'), key = normW(wn); let n = +(nn || 0);
+  for (const tm of TIMING.timing) {
+    if (!tm.words || tm.end < from - 0.05) continue;
+    for (const w of tm.words) { if (w.s < from - 0.02 || w.s > to) continue; if (normW(w.w) === key && n-- === 0) return w.s; }
+  }
+  return null;
+}
+// a story time: number (absolute s) | [line, 'word', offset] | 'word@line' (+ offset as a 2nd arg)
+function atAbs(at, off = 0) {
+  if (typeof at === 'number') return at + off;
+  if (typeof at === 'string') { const [w, l] = at.split('@'); at = [+l, w]; }
+  const [i, w, o = 0] = at, x = w === undefined ? shotStart(i) : lineWordTime(i, w.split('#')[0], shotStart(i));
+  if (x === null) { console.warn('story time: word missing', i, w); return shotStart(i) + o + off; }
+  return x + o + off;
+}
+// default length / ease of a beat by what it does
+function beatDefaults(b) {
+  if (b.shake) return { dur: 0.43, ease: 'lin' };
+  if (b.dolly !== undefined && b.dolly < 1) return { dur: 0.5, ease: 'inOut' };  // crash dolly-in (peak ~2-3 fw/s at k 0.4)
+  if (b.dolly !== undefined && b.dolly > 1) return { dur: 0.6, ease: 'out' };    // snap pull-out (arrives fast, settles)
+  if (b.pan || b.lookTo) return { dur: 0.5, ease: 'inOut' };                     // whip
+  if (b.orbit || b.crane) return { dur: 0.7, ease: 'out' };
+  return { dur: 0.7, ease: 'inOut' };
+}
 function buildSubs() {
-  for (const [k, list] of Object.entries(SUB)) {
-    const i = +k; if (i >= TIMING.timing.length) continue;
-    const s0 = shotStart(i), s1 = i + 1 < TIMING.timing.length ? shotStart(i + 1) : TOTAL, d = s1 - s0;
+  SEGS.length = 0; CUTS.length = 0; for (const k in SUBS) delete SUBS[k];
+  const N = TIMING.timing.length; let last = null;
+  for (let i = 0; i < N; i++) {
+    const s0 = shotStart(i), s1 = i + 1 < N ? shotStart(i + 1) : TOTAL, d = s1 - s0, list = SUB[i];
+    if (!list || !list.length) { if (i > 0) CUTS.push({ t: s0, line: i, seg: null, s: {} }); last = null; continue; }
     const res = (at, prev, fb) => {
       if (typeof at === 'number') return at * d;
+      if (at === undefined) return fb;
       if (at.includes('#')) { // 'word#n': the n-th occurrence of a repeated word (0-based), still keyed to the word
-        const [wn, n] = at.split('#'), key = wn.toLowerCase().replace(/[^a-z0-9']/g, ''), hits = (TIMING.timing[i].words || []).filter(o => o.w.toLowerCase().replace(/[^a-z0-9']/g, '') === key);
+        const [wn, n] = at.split('#'), key = normW(wn), hits = (TIMING.timing[i].words || []).filter(o => normW(o.w) === key);
         if (hits[+n]) return Math.max(prev, hits[+n].s - s0 - 0.04); console.warn('cut word missing', i, at); return fb;
       }
       const w = lineWordTime(i, at, s0 + prev); if (w === null) { console.warn('cut word missing', i, at); return fb; }
@@ -970,92 +1060,212 @@ function buildSubs() {
     const out = []; let prev = 0;
     list.forEach((s, j) => {
       const t0 = j === 0 ? 0 : res(s.at, prev, prev + (d - prev) / (list.length - j + 1));
-      out.push({ t0, s }); prev = t0;
+      out.push({ t0, s, tag: s.tag || '' }); prev = t0;
     });
-    out.forEach((o, j) => { o.t1 = j + 1 < out.length ? out[j + 1].t0 : d; o.tc = o.s.crashAt !== undefined ? res(o.s.crashAt, o.t0, o.t0) : o.t0; });
-    SUBS[i] = out;
+    out.forEach((o, j) => { o.t1 = j + 1 < out.length ? out[j + 1].t0 : d; });
+    out.forEach((o, j) => {
+      const s = o.s;
+      if (j === 0 && s.cont) { // no cut: the previous line's last sub-shot runs on through this entry
+        if (!last) throw new Error(`line ${i}: cont, but line ${i - 1} has no sub-shot list to continue`);
+        const g = last; g.T1 = s0 + o.t1; g.lines.push(i);
+        o.seg = g; o.s = g.s; o.tag = s.tag || g.s.tag || ''; o.t0 = g.T0 - s0; o.tc = g.Tc - s0;
+        g.pend.push({ beats: s.beats || [], base: s0, line: i, shakeAt: s.shakeAt });
+        return;
+      }
+      const g = { id: SEGS.length, T0: s0 + o.t0, T1: s0 + o.t1, s, lines: [i], line: i, k: j, beats: [],
+        pend: [{ beats: s.beats || [], base: s0 + o.t0, line: i, shakeAt: s.shakeAt }] };
+      g.Tc = s.crashAt !== undefined ? s0 + res(s.crashAt, o.t0, o.t0) : g.T0;
+      o.seg = g; o.tc = g.Tc - s0; SEGS.push(g);
+      if (g.T0 > 0.01) CUTS.push({ t: g.T0, line: i, seg: g, s });
+    });
+    SUBS[i] = out; last = out[out.length - 1].seg;
+  }
+  // beats: resolve their times (absolute), fill defaults, sort
+  let shakes = 0;
+  for (const g of SEGS) {
+    for (const P of g.pend) {
+      const list = P.beats.slice(); if (P.shakeAt) list.push({ at: P.shakeAt, shake: 1 });
+      for (const b0 of list) {
+        const b = { ...beatDefaults(b0), ...b0 }; let T;
+        if (typeof b.at === 'number') T = P.base + b.at;                                  // seconds after the cut (or the cont line's start)
+        else if (b.at && typeof b.at === 'object' && !Array.isArray(b.at)) T = g.T0 + b.at.u * (g.T1 - g.T0); // { u }: fraction of the shot
+        else if (Array.isArray(b.at)) T = atAbs(b.at);                                     // [line, 'word', off]
+        else if (typeof b.at === 'string') { T = wordAbs(b.at, P.base, g.T1 + 0.3); if (T === null) { console.warn('beat word missing', P.line, b.at); T = P.base + 0.5; } }
+        else T = P.base;
+        b.T = T + (b.lead || 0); if (b.shake) shakes++; g.beats.push(b);
+      }
+    }
+    g.beats.sort((a, b) => a.T - b.T); delete g.pend;
+  }
+  if (shakes > 1) console.warn(`r8: ${shakes} shakes authored (the reference has exactly one, on the biggest impact)`);
+  // the outgoing sub-shot of every cut (for dissolves)
+  for (const c of CUTS) {
+    c.pi = shotAt(c.t - 0.002); const L = SUBS[c.pi]; c.pk = undefined;
+    if (L) { const lt = c.t - 0.002 - shotStart(c.pi); let k = 0; for (let j = 0; j < L.length; j++) if (lt >= L[j].t0) k = j; c.pk = k; }
+    c.dis = c.s && c.s.dis ? clamp(c.s.dis, 0.04, 0.4) : 0;
   }
 }
-// which sub-shot is on screen: sets CUR.k / CUR.tag / CUR.su (0..1 inside it) / CUR.st (local seconds since its cut)
-function pickSub() {
-  const L = SUBS[CUR.i]; CUR.sub = null; CUR.k = 0; CUR.tag = ''; CUR.su = CUR.lt / CUR.d; CUR.st = CUR.lt;
-  if (!L) return; let k = 0; for (let j = 0; j < L.length; j++) if (CUR.lt >= L[j].t0) k = j;
-  const o = L[k]; CUR.sub = o; CUR.k = k; CUR.tag = o.s.tag || ''; CUR.st = CUR.lt - o.t0; CUR.su = clamp(CUR.st / Math.max(0.01, o.t1 - o.t0));
+// which sub-shot is on screen: sets CUR.k / CUR.tag / CUR.su (0..1 inside its segment) / CUR.st (seconds since its cut, across
+// lines for a cont shot) / CUR.seg. F = { k } forces a sub-shot (the outgoing side of a dissolve; su may run a little past 1).
+function pickSub(F) {
+  const L = SUBS[CUR.i]; CUR.sub = null; CUR.seg = null; CUR.k = 0; CUR.tag = ''; CUR.su = CUR.lt / CUR.d; CUR.st = CUR.lt;
+  if (!L) return; let k = 0;
+  if (F && F.k !== undefined) k = F.k; else for (let j = 0; j < L.length; j++) if (CUR.lt >= L[j].t0) k = j;
+  const o = L[k], g = o.seg; CUR.sub = o; CUR.seg = g; CUR.k = k; CUR.tag = o.tag; CUR.st = CUR.T - g.T0;
+  CUR.su = clamp(CUR.st / Math.max(0.01, g.T1 - g.T0), 0, F ? 1.3 : 1);
 }
 const tagIs = (...a) => a.includes(CUR.tag);
-// local time (shot seconds) where sub-shot `tag` starts (for timing content to a cut)
-function subT(tag) { const L = SUBS[CUR.i]; if (L) for (const o of L) if (o.s.tag === tag) return o.t0; return 0; }
-const _c0 = v3(0, 0, 0), _c1 = v3(0, 0, 0), _cd = v3(0, 0, 0);
+// local time (line seconds) where sub-shot `tag` starts (for timing content to a cut; negative if it began on an earlier line)
+function subT(tag) { const L = SUBS[CUR.i]; if (L) for (const o of L) if (o.tag === tag) return o.t0; return 0; }
+// framing helpers: distance for a head size (share of the frame height) at a vertical fov, and the horizontal fov
+const headR = (head, fov = CAM.fov, hm = CAM.headM) => hm / (2 * head * Math.tan(fov * PI / 360));
+const hfovOf = f => 2 * Math.atan(Math.tan(f * PI / 360) * W / H) * 180 / PI;
+const _c0 = v3(0, 0, 0), _c1 = v3(0, 0, 0), _cd = v3(0, 0, 0), _bv = v3(0, 0, 0), _bd0 = v3(0, 0, 0), _bd1 = v3(0, 0, 0);
+const _bq = new THREE.Quaternion(), _bq2 = new THREE.Quaternion();
+function rotY(v, deg) { const a = deg * PI / 180, c = Math.cos(a), s = Math.sin(a), x = v.x, z = v.z; v.x = x * c + z * s; v.z = -x * s + z * c; return v; }
+function elev(v, deg) {
+  const r = v.length(), h = Math.hypot(v.x, v.z), az = h > 1e-6 ? Math.atan2(v.x, v.z) : 0;
+  const el = clamp(Math.atan2(v.y, h) + deg * PI / 180, -1.553, 1.553);
+  return v.set(Math.sin(az) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r);
+}
+// one beat at progress w (0..1, already eased) on camera position C and look point L. O = the sub-shot's frame origin.
+//   dolly: k (distance x k: < 1 crash in, > 1 pull out)  r: absolute distance   orbit / crane: deg around L (yaw / elevation)
+//   pan / tilt: deg, camera stays (whip)   lookTo: [x, y, z] turn in place onto a point   P: [x, y, z] camera to a point (L stays)
+//   moveTo: [x, y, z] carry the rig so L reaches the point (truck / track)   move: [dx, dy, dz] carry the rig by a delta
+function applyBeat(b, w, C, L, O) {
+  const F = a => v3(a[0], a[1], a[2]).add(O);
+  if (b.move) { _bv.set(b.move[0], b.move[1], b.move[2]).multiplyScalar(w); C.add(_bv); L.add(_bv); }
+  if (b.moveTo) { _bv.copy(F(b.moveTo)).sub(L).multiplyScalar(w); C.add(_bv); L.add(_bv); }
+  if (b.P) C.lerp(F(b.P), w);
+  if (b.orbit || b.crane) { _bv.subVectors(C, L); if (b.orbit) rotY(_bv, b.orbit * w); if (b.crane) elev(_bv, b.crane * w); C.copy(L).add(_bv); }
+  if (b.dolly !== undefined || b.r !== undefined) {
+    _bv.subVectors(C, L); const r = Math.max(1e-3, _bv.length()), k = b.r !== undefined ? b.r / r : b.dolly;
+    C.copy(L).add(_bv.multiplyScalar(Math.pow(k, w)));
+  }
+  if (b.pan || b.tilt) { _bv.subVectors(L, C); if (b.pan) rotY(_bv, b.pan * w); if (b.tilt) elev(_bv, b.tilt * w); L.copy(C).add(_bv); }
+  if (b.lookTo) {
+    const T = F(b.lookTo); _bd0.subVectors(L, C); _bd1.subVectors(T, C);
+    const r0 = Math.max(1e-3, _bd0.length()), r1 = Math.max(1e-3, _bd1.length()); _bd0.normalize(); _bd1.normalize();
+    _bq.setFromUnitVectors(_bd0, _bd1); _bq2.identity().slerp(_bq, w);
+    L.copy(C).add(_bd0.applyQuaternion(_bq2).multiplyScalar(Math.exp(lerp(Math.log(r0), Math.log(r1), w))));
+  }
+}
+// the always-on drift: an orbit / crane around L and a slow push, in frame widths per second of image motion (deterministic:
+// direction and wobble come from the segment id). mode 'dir' (default) keeps one direction with +-18 % speed wobble;
+// 'wander' is bounded smooth noise (it drifts back and forth, for long holds that must not travel).
+function applyDrift(g, s, T, hf, C, L) {
+  const d = s.drift !== undefined ? s.drift : CAM.drift; if (!d) return;
+  const o = typeof d === 'number' ? { v: d } : d, v = o.v ?? CAM.drift; if (!v) return;
+  const x = Math.max(0, T - g.T0), sd = g.id * 1.618 + 0.37;
+  const yaw = o.yaw ?? (hash(sd, 1) > 0.5 ? 0.75 : -0.75), pitch = o.pitch ?? (hash(sd, 2) - 0.5) * 0.5, push = o.push ?? 0.2;
+  const D = k => {
+    const p = hash(sd, k) * 2 * PI;
+    if (o.mode === 'wander') return ((Math.sin(0.55 * x + p) - Math.sin(p)) / 0.55 * 0.62 + (Math.sin(1.13 * x + 2 * p) - Math.sin(2 * p)) / 1.13 * 0.5) / 0.56; // unit RMS speed
+    return x + 0.18 * (Math.sin(0.9 * x + p) - Math.sin(p)) / 0.9;
+  };
+  const deg = v * CAM.driftGain * hf; _bv.subVectors(C, L);
+  if (yaw) rotY(_bv, yaw * deg * D(3)); if (pitch) elev(_bv, pitch * deg * D(4));
+  if (push) _bv.multiplyScalar(Math.exp(-push * v / 0.45 * D(5))); // a push of p ln/s moves the median feature ~0.45 p fw/s
+  C.copy(L).add(_bv);
+}
 // cam(p0, p1, l0, l1, u, fov, shake, t): a line WITH an authored sub-shot list ignores the arguments (cam() is enough;
 // the engine calls it itself if a shot did not); a line without one gets the linear move p0 -> p1 looking l0 -> l1.
-function cam(p0, p1, l0, l1, u, fov = 50, shake = 0, t = 0) {
-  const o = CUR.sub; let roll = 0, f = fov, zoom = 1; CUR.camDone = true;
+function cam(p0, p1, l0, l1, u, fov = CAM.fov, shake = 0, t = 0) {
+  const o = CUR.sub; let roll = 0, f = fov, zoom = 1, g = null, s = null; CUR.camDone = true; CUR.dof = null;
   if (!o && !p0) return;
   camera.up.set(0, 1, 0);
+  const C = camera.position, T = CUR.T;
   if (!o) { // fallback for a line without an authored list: the shot's own move, linear, nothing added
-    const e = clamp(u); camera.position.copy(p0).lerp(p1, e); _c0.copy(l0).lerp(l1, e);
+    const e = clamp(u); C.copy(p0).lerp(p1, e); _c0.copy(l0).lerp(l1, e);
   } else {
-    const s = o.s, su = CUR.su, O = s.fr ? FRAMES[s.fr] : null;
+    s = o.s; g = o.seg; const su = easeBy(s.ease, CUR.su), O = s.fr ? FRAMES[s.fr] : null;
     if (s.fr && !O) throw new Error('unknown sub-shot frame ' + s.fr);
-    const V = a => v3(a[0], a[1], a[2]).add(O || _cd.set(0, 0, 0));
+    const org = O || _cd.set(0, 0, 0), V = a => v3(a[0], a[1], a[2]).add(org);
     const La = V(s.L), Lb = s.L1 ? V(s.L1) : La.clone();
     _c0.copy(La).lerp(Lb, su);
     if (s.trk) { const ob = CH[s.trk[0]] ? CH[s.trk[0]].g : TRACK[s.trk[0]], of = s.trk[1] || [0, 1.5, 0], w = s.trk[2] ?? 1; ob.updateMatrixWorld(true); ob.getWorldPosition(_c1).add(v3(of[0], of[1], of[2])); _c0.lerp(_c1, w); }
+    f = s.fov1 !== undefined ? lerp(s.fov ?? fov, s.fov1, su) : (s.fov ?? fov);
     const k = 1 / (1 + (s.push || 0)); // distance factor at the end of the sub-shot
     if (s.a !== undefined) {
-      const a = (s.a + (s.pan || 0) * su) * PI / 180, el = (s.e + (s.de || 0) * su) * PI / 180, r = s.r * lerp(1, k, su);
-      camera.position.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)).multiplyScalar(r).add(_c0);
+      const r0 = s.r ?? headR(s.head ?? 0.08, f, s.hm ?? CAM.headM);
+      const a = (s.a + (s.pan || 0) * su) * PI / 180, el = (s.e + (s.de || 0) * su) * PI / 180, r = r0 * lerp(1, k, su);
+      C.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)).multiplyScalar(r).add(_c0);
     } else {
       const Pa = V(s.P), Pb = s.P1 ? V(s.P1) : Pa.clone().sub(La).multiplyScalar(k).add(La);
-      camera.position.copy(Pa).lerp(Pb, su);
+      C.copy(Pa).lerp(Pb, su);
     }
-    if (s.roll) roll = lerp(s.roll[0], s.roll[1], su) * PI / 180;
-    f = s.fov1 !== undefined ? lerp(s.fov || fov, s.fov1, su) : (s.fov || fov);
-    if (s.crash) zoom = 1 + s.crash * ease(clamp((CUR.lt - o.tc) / 0.22));
+    if (s.roll && (CAM.roll || s.rollOK)) roll = lerp(s.roll[0], s.roll[1], su) * PI / 180;
+    if (s.crash) zoom = 1 + s.crash * ease(clamp((T - g.Tc) / 0.22)); // legacy fov crash
+    const hf = hfovOf(f);
+    for (const b of g.beats) { if (b.shake || T < b.T) continue; applyBeat(b, easeBy(b.ease, (T - b.T) / Math.max(1e-3, b.dur)), C, _c0, org); }
+    applyDrift(g, s, T, hf, C, _c0);
     shake = s.shake ?? shake;
   }
-  if (PULL !== 1) camera.position.sub(_c0).multiplyScalar(PULL).add(_c0); // global pull-out (Q pull)
-  if (shake) { camera.position.x += Math.sin(t * 47) * shake; camera.position.y += Math.cos(t * 53) * shake; }
-  _c1.copy(_c0).sub(camera.position); if (Math.hypot(_c1.x, _c1.z) < 0.05 * _c1.length()) camera.up.set(0, 0, -1); // straight down
-  camera.lookAt(_c0); camera.rotateZ(roll);
+  if (LENS) { C.sub(_c0).multiplyScalar(Math.tan(f * PI / 360) / Math.tan(LENS * PI / 360) * LENSK).add(_c0); f = LENS; } // lens preview
+  if (PULL !== 1) C.sub(_c0).multiplyScalar(PULL).add(_c0); // global pull-out (Q pull)
+  if (shake) { C.x += Math.sin(t * 47) * shake; C.y += Math.cos(t * 53) * shake; } // legacy
+  _c1.copy(_c0).sub(C); if (Math.hypot(_c1.x, _c1.z) < 0.05 * _c1.length()) camera.up.set(0, 0, -1); // straight down
+  camera.lookAt(_c0);
+  if (g) { // the one-off shake: the sign flips every frame, x CAM.shakeDecay per frame, CAM.shakeFrames frames
+    const hf = hfovOf(f);
+    for (const b of g.beats) if (b.shake) {
+      const n = Math.floor((T - b.T) * FPS + 1e-4); if (n < 0 || n >= CAM.shakeFrames) continue;
+      const a = b.shake * Math.pow(CAM.shakeDecay, n) * (n % 2 ? -1 : 1);
+      camera.rotateY(CAM.shakeX * hf * a * PI / 180); camera.rotateX(-CAM.shakeY * hf * a * PI / 180);
+    }
+    if (s.dof && POST.dof) { // close-ups only: it ramps in while the lens closes from a head of D.from (15 %) to D.full (25 %)
+      const D = s.dof === true ? {} : s.dof, fd = D.focus ?? C.distanceTo(_c0), hm = s.hm ?? CAM.headM;
+      const r0 = headR(D.from ?? 0.15, f, hm), r1 = headR(D.full ?? 0.25, f, hm), k = D.always ? 1 : clamp((r0 - fd) / (r0 - r1));
+      if (k > 0) CUR.dof = { focus: fd, aperture: (D.aperture ?? 0.003) * k, maxblur: D.maxblur ?? 0.008 };
+    }
+  }
+  camera.rotateZ(roll);
   camera.fov = 2 * Math.atan(Math.tan(f * PI / 360) / zoom) * 180 / PI; camera.updateProjectionMatrix();
 }
 
-// ---------- captions ----------
+// ---------- captions (r8: one word, lower-case, no pop, held through the gaps; one CAPS SFX caption) ----------
 let CAPS = [], TIMING, TOTAL, FLASHES = [], curT = 0;
+const SFXCAPS = []; // { s, e, text }: E.sfxCap(at, dur, 'SQUEAK') (shown in place of the word caption)
+function capWord(w) {
+  let x = w.replace(/(\d):(\d)/g, '$1\u0001$2').replace(/[^A-Za-z0-9' \u0001-]/g, '').replace(/\u0001/g, ':').replace(/^-+|-+$/g, '');
+  if (CAPCFG.lower && !CAPCFG.keep.some(k => k.toLowerCase() === x.toLowerCase().replace(/'s$/, ''))) x = x.toLowerCase();
+  return x;
+}
 function buildCaptions() {
   CAPS = [];
   if (TIMING.timing[0].words) {
-    TIMING.timing.forEach((tm, i) => tm.words.forEach((o, j) => {
-      const nx = tm.words[j + 1] ? tm.words[j + 1].s : tm.end + 0.15;
-      CAPS.push({ words: [{ w: o.w, s: o.s, e: nx }], s: o.s, e: nx - 0.12, line: i });
-    }));
+    const all = []; TIMING.timing.forEach((tm, i) => tm.words.forEach(o => all.push({ ...o, line: i })));
+    all.forEach((o, j) => { // each word stays up until the next word starts, through pauses and across lines
+      const e = all[j + 1] ? all[j + 1].s : o.e + CAPCFG.holdLast;
+      CAPS.push({ txt: capWord(o.w), s: o.s, e, line: o.line });
+    });
     return;
   }
-  TIMING.timing.forEach((tm, i) => {
+  TIMING.timing.forEach((tm, i) => { // no word timing: spread the words over the line by length (fallback)
     const words = TIMING.lines[i].split(/\s+/);
     const weights = words.map(w => w.replace(/[^\w']/g, '').length + 2 + (/[.?!:]$/.test(w) ? 5 : /,$/.test(w) ? 2 : 0));
     const tot = weights.reduce((a, b) => a + b, 0); let acc = tm.start; const span = tm.end - tm.start;
-    const ws = words.map((w, j) => { const s = acc; acc += weights[j] / tot * span; return { w, s, e: acc }; });
-    // chunks of up to 3 words, break after punctuation
-    let cur = [];
-    ws.forEach((o, j) => { cur.push(o); if (cur.length === 3 || /[.?!,:]["”]?$/.test(o.w) || j === ws.length - 1) { CAPS.push({ words: cur, s: cur[0].s, e: cur[cur.length - 1].e, line: i }); cur = []; } });
+    words.forEach((w, j) => { const s = acc; acc += weights[j] / tot * span; CAPS.push({ txt: capWord(w), s, e: acc, line: i }); });
   });
 }
+function sfxCap(at, dur, text) { const s = atAbs(at); SFXCAPS.push({ s, e: s + dur, txt: String(text).toUpperCase() }); }
+let _xr = 0;
 function drawCaption(t) {
-  const c = CAPS.find(c => t >= c.s && t < c.e + 0.12); if (!c) return;
-  const txt = c.words.map(o => o.w).join(' ').replace(/(\d):(\d)/g, '$1\u0001$2').replace(/[^A-Za-z0-9' \u0001]/g, '').replace(/\u0001/g, ':'); // keeps '8:00'
-  const sc = 0.85 + 0.15 * spr(t - c.s, 9, 0.5);
-  ctx.save(); ctx.translate(W / 2, H * 0.66); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  let fs = Math.round(W * 0.085); ctx.font = `800 ${fs}px Cap`;
-  while (ctx.measureText(txt).width > W * 0.8 && fs > 30) { fs -= 3; ctx.font = `800 ${fs}px Cap`; }
-  ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.12; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-  ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = fs * 0.15; ctx.shadowOffsetY = fs * 0.04; ctx.strokeText(txt, 0, 0);
-  ctx.shadowColor = 'transparent'; ctx.fillStyle = '#fff'; ctx.fillText(txt, 0, 0);
+  const sx = SFXCAPS.find(c => t >= c.s && t < c.e), c = sx || CAPS.find(c => t >= c.s && t < c.e); if (!c || !c.txt) return;
+  const F = s => `${CAPCFG.weight} ${s}px ${CAPCFG.font}`;
+  if (!_xr) { ctx.font = F(200); _xr = ctx.measureText('x').actualBoundingBoxAscent / 200 || 0.55; } // x-height / font size
+  let fs = Math.round(CAPCFG.xh * W / _xr); ctx.font = F(fs);
+  while (ctx.measureText(c.txt).width > W * CAPCFG.maxW && fs > 20) { fs -= 2; ctx.font = F(fs); }
+  ctx.save(); ctx.translate(W / 2, H * CAPCFG.y); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.lineJoin = 'round'; ctx.miterLimit = 2; const lw = 2 * CAPCFG.stroke * W, so = CAPCFG.shadow * W;
+  ctx.fillStyle = ctx.strokeStyle = `rgba(0,0,0,${CAPCFG.shadowA})`; ctx.lineWidth = lw; // small hard shadow (no blur)
+  ctx.strokeText(c.txt, so, so); ctx.fillText(c.txt, so, so);
+  ctx.strokeStyle = '#000'; ctx.strokeText(c.txt, 0, 0); ctx.fillStyle = '#fff'; ctx.fillText(c.txt, 0, 0);
   ctx.restore();
 }
-// 2D grade per look: warm, contrasty and saturated like the reference (golden-hour Roblox 'Future' lighting)
-const GRADE = { // (a story look can carry its own: LOOKS.x.grade / LOOKS.x.bloom)
+// 2D grade per look. r8: one neutral, desaturated grade (POST.sat / con / bri, a look's own sat / con / bri win). The old
+// warm per-look filter strings (GRADE, a look's 'grade') are only used with POST.legacyGrade.
+const GRADE = {
   day: 'saturate(1.32) contrast(1.14) brightness(1.02) sepia(0.08)',
   dusk: 'saturate(1.25) contrast(1.14) sepia(0.06)',
   fog: 'saturate(1.05) contrast(1.08)',
@@ -1064,6 +1274,11 @@ const GRADE = { // (a story look can carry its own: LOOKS.x.grade / LOOKS.x.bloo
   office: 'saturate(1.28) contrast(1.14) sepia(0.1)',
   morning: 'saturate(1.34) contrast(1.13) brightness(1.05) sepia(0.1)', // closest
 };
+function gradeFilter() {
+  const L = curLook;
+  if (POST.legacyGrade) return L.grade || GRADE[curLookName] || GRADE.day;
+  return `saturate(${L.sat ?? POST.sat}) contrast(${L.con ?? POST.con}) brightness(${L.bri ?? POST.bri})`;
+}
 // cheap bloom: a quarter-size copy keeps only the bright parts (brightness + contrast act as a soft threshold),
 // is blurred at two radii and screened back on top: halos round the sun, lamps, windows and glints
 const BLOOM = { day: [0.62, 3.2, 0.55], dusk: [0.62, 3.0, 0.6], fog: [0.6, 3.0, 0.35], night: [0.72, 3.6, 0.75], indoor: [0.7, 3.4, 0.7], office: [0.62, 3.2, 0.5], morning: [0.62, 3.2, 0.55] };
@@ -1071,7 +1286,8 @@ const bc1 = document.createElement('canvas'), bc2 = document.createElement('canv
 bc1.width = Math.ceil(W / 4); bc1.height = Math.ceil(H / 4); bc2.width = Math.ceil(W / 12); bc2.height = Math.ceil(H / 12);
 const bx1 = bc1.getContext('2d'), bx2 = bc2.getContext('2d');
 function bloom() {
-  const [b, c, k] = curLook.bloom || BLOOM[curLookName] || BLOOM.day;
+  const [b, c, k0] = curLook.bloom || BLOOM[curLookName] || BLOOM.day, k = curLook.bloomK ?? (POST.legacyGrade ? k0 : POST.bloom);
+  if (!(k > 0)) return;
   bx1.filter = `brightness(${b}) contrast(${c}) saturate(1.3)`; bx1.drawImage(out, 0, 0, bc1.width, bc1.height); bx1.filter = 'none';
   bx2.filter = `blur(${(bc2.width / 90).toFixed(2)}px)`; bx2.drawImage(bc1, 0, 0, bc2.width, bc2.height); bx2.filter = 'none';
   bx1.filter = `blur(${(bc1.width / 160).toFixed(2)}px)`; bx1.globalCompositeOperation = 'copy'; bx1.drawImage(bc1, 0, 0); bx1.filter = 'none'; bx1.globalCompositeOperation = 'source-over';
@@ -1081,36 +1297,40 @@ function bloom() {
   ctx.restore();
 }
 function grade(t, shot, u) {
-  // warm light from above, cool shade at the bottom (a soft split tone), then the vignette
-  ctx.save(); ctx.globalCompositeOperation = 'soft-light';
-  const tone = ctx.createLinearGradient(0, 0, 0, H), nt = curLook.night && !curLook.indoor;
-  tone.addColorStop(0, nt ? 'rgba(90,130,200,0.3)' : 'rgba(255,190,110,0.2)'); tone.addColorStop(1, nt ? 'rgba(20,30,70,0.35)' : 'rgba(60,70,120,0.25)');
-  ctx.fillStyle = tone; ctx.fillRect(0, 0, W, H); ctx.restore();
-  const vg = ctx.createRadialGradient(W / 2, H * 0.47, H * 0.26, W / 2, H * 0.47, H * 0.66);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.6, 'rgba(10,5,0,0.22)'); vg.addColorStop(1, 'rgba(10,5,0,0.62)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-  // short fade-in at every cut, flashes on scares
-  for (const e of FLASHES) { const dt = t - e; if (dt >= 0 && dt < 0.4) { ctx.fillStyle = `rgba(255,255,255,${Math.pow(0.5, dt * 30 / 3) * 0.85})`; ctx.fillRect(0, 0, W, H); } }
-  const end = TOTAL - t; if (end < 1.2) { ctx.fillStyle = `rgba(0,0,0,${clamp(1 - end / 1.2)})`; ctx.fillRect(0, 0, W, H); }
+  // (r8: no split tone, no vignette, no white flashes, no fade: all four are 0 / off in POST; kept for older looks)
+  if (POST.split > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = POST.split;
+    const tone = ctx.createLinearGradient(0, 0, 0, H), nt = curLook.night && !curLook.indoor;
+    tone.addColorStop(0, nt ? 'rgba(90,130,200,0.3)' : 'rgba(255,190,110,0.2)'); tone.addColorStop(1, nt ? 'rgba(20,30,70,0.35)' : 'rgba(60,70,120,0.25)');
+    ctx.fillStyle = tone; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+  if (POST.vignette > 0) {
+    const vg = ctx.createRadialGradient(W / 2, H * 0.47, H * 0.26, W / 2, H * 0.47, H * 0.66), k = POST.vignette;
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.6, `rgba(10,5,0,${0.22 * k})`); vg.addColorStop(1, `rgba(10,5,0,${0.62 * k})`); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  }
+  if (POST.flashes) for (const e of FLASHES) { const dt = t - e; if (dt >= 0 && dt < 0.4) { ctx.fillStyle = `rgba(255,255,255,${Math.pow(0.5, dt * 30 / 3) * 0.85})`; ctx.fillRect(0, 0, W, H); } }
+  if (POST.fadeOut > 0) { const end = TOTAL - t; if (end < POST.fadeOut) { ctx.fillStyle = `rgba(0,0,0,${clamp(1 - end / POST.fadeOut)})`; ctx.fillRect(0, 0, W, H); } }
 }
 // ---------- timeline ----------
 // One shot function per narration line (from the acts). A shot runs every frame: (u = 0..1 through the line,
 // t = seconds since the line's cut, d = the line's duration, i = line index) -> sets the look, characters, props, camera.
 let SHOTS = [];
-function shotStart(i) { return i === 0 ? 0 : TIMING.timing[i].start - 0.05; }
+function shotStart(i) { return i === 0 ? 0 : TIMING.timing[i].start + CAM.cutOffset; }
 function shotAt(t) { let i = 0; for (let k = 0; k < TIMING.timing.length; k++) if (t >= shotStart(k)) i = k; return i; }
 const warned = new Set();
-function fallbackShot(u, t, d, i) { // a line no act covers: Daniel talking to camera in the day look (and a warning)
+function fallbackShot(u, t, d, i) { // a line no act covers: Daniel to camera in the day look (and a warning)
   if (!warned.has(i)) { warned.add(i); console.warn('no shot for line', i); }
-  look('day'); if (CH.dan) S('dan', v3(0, 0, 0), 0, { t, talk: 1 });
+  look('day'); if (CH.dan) S('dan', v3(0, 0, 0), 0, { t });
   camera.position.set(0.3, 1.25, -2.2); camera.lookAt(0, 1.45, 0); camera.fov = 40; camera.updateProjectionMatrix();
 }
 // stage(t): put the world in its state at time t (characters, props, camera, look) without drawing it.
 // renderFrame and the sound dry run both use it, so what you hear is what is on screen.
-function stage(t) {
+// F = { i, k } stages a forced line / sub-shot (the outgoing picture of a dissolve, which runs on past its cut).
+function stage(t, F = null) {
   curT = t;
-  const i = shotAt(t), s0 = shotStart(i), s1 = i + 1 < TIMING.timing.length ? shotStart(i + 1) : TOTAL;
+  const i = F ? F.i : shotAt(t), s0 = shotStart(i), s1 = i + 1 < TIMING.timing.length ? shotStart(i + 1) : TOTAL;
   const d = s1 - s0, lt = t - s0, u = clamp(lt / d);
-  Object.assign(CUR, { i, lt, d, T: t, memory: false, fill: undefined, noShadow: false, overlay: null, camDone: false }); pickSub();
+  Object.assign(CUR, { i, lt, d, T: t, memory: false, fill: undefined, noShadow: false, overlay: null, camDone: false, dof: null, forced: !!F }); pickSub(F);
   allChars.forEach(resetChar);
   if (SETS.reset) SETS.reset(E, t, i);
   (SHOTS[i] || fallbackShot)(u, lt, d, i);
@@ -1123,23 +1343,84 @@ function stage(t) {
   return { i, u };
 }
 const fill = new THREE.DirectionalLight(0xc8d8ff, 0); scene.add(fill, fill.target);
-function renderFrame(t) {
-  const { i, u } = stage(t);
+// depth of field (sub-shot dof:): RenderPass -> BokehPass -> OutputPass (tone mapping + sRGB), made on first use
+let composer = null, bokeh = null;
+function render3D() {
   warm.castShadow = warm.intensity > 0 && !!curLook.indoor; // the room light throws real shadows indoors
   sun.castShadow = !CUR.noShadow;
-  renderer.render(scene, camera);
-  ctx.filter = (curLook.grade || GRADE[curLookName] || GRADE.day) + (CUR.memory ? ' sepia(0.32) saturate(1.15) brightness(1.06)' : ''); ctx.drawImage(glCanvas, 0, 0); ctx.filter = 'none';
+  if (!CUR.dof) { renderer.render(scene, camera); return; }
+  if (!composer) {
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 })); composer.setPixelRatio(1); composer.setSize(W, H);
+    composer.addPass(new RenderPass(scene, camera)); bokeh = new BokehPass(scene, camera, { focus: 3, aperture: 0.004, maxblur: 0.006 });
+    composer.addPass(bokeh); composer.addPass(new OutputPass());
+  }
+  const u = bokeh.uniforms; u.focus.value = CUR.dof.focus; u.aperture.value = CUR.dof.aperture; u.maxblur.value = CUR.dof.maxblur;
+  composer.render();
+}
+const dc = document.createElement('canvas'); dc.width = W; dc.height = H; const dctx = dc.getContext('2d');
+function dissolveAt(t) { for (const c of CUTS) if (c.dis && t >= c.t && t < c.t + c.dis) return { c, w: (t - c.t) / c.dis }; return null; }
+function renderFrame(t) {
+  const D = dissolveAt(t);
+  if (D) { // the outgoing shot, run on past its cut, drawn under the incoming one (a 0.1-0.2 s dissolve during the moves)
+    stage(t, { i: D.c.pi, k: D.c.pk }); render3D();
+    dctx.filter = gradeFilter(); dctx.drawImage(glCanvas, 0, 0); dctx.filter = 'none';
+  }
+  const { i, u } = stage(t);
+  render3D();
+  ctx.filter = gradeFilter() + (CUR.memory ? ' sepia(0.32) saturate(1.15) brightness(1.06)' : ''); ctx.drawImage(glCanvas, 0, 0); ctx.filter = 'none';
+  if (D) { ctx.globalAlpha = 1 - D.w; ctx.drawImage(dc, 0, 0); ctx.globalAlpha = 1; }
   bloom(); grade(t, i, u);
   if (CUR.memory) { ctx.fillStyle = 'rgba(255,236,200,0.07)'; ctx.fillRect(0, 0, W, H); } // a memory: warm, soft, a little faded (closest)
-  if (CUR.overlay) CUR.overlay(ctx, W, H, t); // a shot's own 2D layer (an insert, a photo held to the lens...): under the caption
+  if (CUR.overlay) CUR.overlay(ctx, W, H, t); // a shot's own 2D layer (r8: the reference has NO 2D graphics; kept for old acts)
   drawCaption(t);
 }
+// ---------- acting helpers (r8): the camera acts, the characters strike a pose and hold it ----------
+const act = dt => spr(dt, ACTING.f, ACTING.z);     // acting spring (pose in ~4-5 frames); impacts keep spr(dt) (6 Hz)
+// weight that springs in at t0 and (optionally) out at t1: E.holdW(t, 1.2, 2.6)
+function holdW(t, t0, t1 = Infinity, f = ACTING.f, z = ACTING.z) { return spr(t - t0, f, z) * (t1 < Infinity ? 1 - spr(t - t1, f, z) : 1); }
+// pose to pose with holds: keys [[t0, { reach: 1, headX: 0.2, face: 'f_c_gasp' }], [t1, { point: 1 }], ...] -> pose options.
+// Numbers (and booleans) spring from one key to the next (a field a key leaves out springs back to 0); other fields
+// (face, lookAt ...) switch on their key. Spread it into S(): S('mia', p, ry, { t, ...E.poseSeq(t, keys) })
+function poseSeq(t, keys, o = {}) {
+  const out = {}; let prev = {}; const num = x => x === true ? 1 : typeof x === 'number' ? x : x ? null : 0;
+  for (const [tk, v] of keys) {
+    const w = spr(t - tk, o.f ?? ACTING.f, o.z ?? ACTING.z);
+    for (const k of new Set([...Object.keys(prev), ...Object.keys(v)])) {
+      const a = num(prev[k]), b = num(v[k]);
+      if (a !== null && b !== null) out[k] = (out[k] || 0) + (b - a) * w;
+      else if (t >= tk && v[k] !== undefined) out[k] = v[k];
+    }
+    prev = v;
+  }
+  return out;
+}
+// hard face swaps on story time (they carry across cuts): E.faceTL('mia', [[[15, 'screamed'], 'f_c_scream'], [[17, 'Mia'], 'normal']])
+// S() uses the timeline for a character whenever the shot passes no face.
+const FACE_TL = {};
+// o.force: the timeline also wins over a face the shot passes (while one of its entries is in effect)
+function faceTL(id, list, o = {}) { FACE_TL[id] = list.map(([at, f]) => ({ T: atAbs(at), f })).sort((a, b) => a.T - b.T); FACE_TL[id].force = !!o.force; }
+function faceAt(id, T) { let f = null; for (const e of FACE_TL[id] || []) if (T >= e.T) f = e.f; return f; }
+// beat makers (docs/ENGINE_R8.md): beats: [B.crashIn('stop', 0.35), B.pullOut('nobody', 3, 30), B.whip('photo', 70)]
+const B = {
+  crashIn: (at, k = 0.4, o = {}) => ({ at, dolly: k, dur: 0.5, ease: 'inOut', ...o }),
+  pullOut: (at, k = 3, crane = 0, o = {}) => ({ at, dolly: k, crane, dur: 0.6, ease: 'out', ...o }),
+  whip: (at, pan, o = {}) => ({ at, pan, dur: 0.5, ease: 'inOut', ...o }),
+  whipTo: (at, lookTo, o = {}) => ({ at, lookTo, dur: 0.5, ease: 'inOut', ...o }),
+  crane: (at, deg, o = {}) => ({ at, crane: deg, dur: 0.7, ease: 'out', ...o }),
+  orbit: (at, deg, o = {}) => ({ at, orbit: deg, dur: 0.8, ease: 'inOut', ...o }),
+  push: (at, k = 0.75, dur = 1.2, o = {}) => ({ at, dolly: k, dur, ease: 'inOut', ...o }),
+  track: (at, moveTo, dur = 0.8, o = {}) => ({ at, moveTo, dur, ease: 'inOut', ...o }),
+  shake: (at, amp = 1) => ({ at, shake: amp }),
+};
 
 // ---------- the helper API handed to the story files (docs/ENGINE.md) ----------
 let E = null, DRY = null;
 function makeAPI() {
   return {
     THREE, Reflector, PI, clamp, lerp, ease, seg, v3, spr, snap, pop, rng, hash, idHash,
+    // r8 (docs/ENGINE_R8.md): style switches, eases, beat makers, acting helpers, face timeline, SFX caption, framing
+    CAM, POST, ACTING, CAPCFG, EASES, easeBy, easeIn, easeOut, easeInOut, B, act, holdW, poseSeq, faceTL, faceAt, FACE_TL, sfxCap, SFXCAPS,
+    atAbs, wordAbs, headR, hfovOf, SEGS, CUTS, FPS, LENS,
     renderer, scene, camera, WIDTH: W, HEIGHT: H, ctx, glCanvas, Q,
     hemi, sun, warm, prac, red, fill,
     LOOKS, SKIES, paintSky, look, WATER_LOOKS, GRADE, BLOOM, get curLook() { return curLook; }, get curLookName() { return curLookName; },
@@ -1166,8 +1447,10 @@ async function boot() {
   try { loadClips(await (await fetch('../anims/r6.json')).json()); } catch (e) { console.warn('anims/r6.json missing: procedural walk only'); }
   const rb = [...new Set(SETS.RBX_ASSETS || [])];
   await Promise.all(rb.map(async n => RBX[n] = await loader.loadAsync(`../assets/rbx/${n}.glb`)));
-  await document.fonts.load('900 40px Cap'); await document.fonts.load('700 40px Fred'); await loadFaces();
-  TIMING = await (await fetch('../build/timing.json')).json(); TOTAL = TIMING.total + 1.6;
+  await document.fonts.load('900 40px Cap'); await document.fonts.load(`${CAPCFG.weight} 40px ${CAPCFG.font}`); await document.fonts.load('700 40px Fred'); await loadFaces();
+  TIMING = await (await fetch('../build/timing.json')).json();
+  { const lw = TIMING.timing[TIMING.timing.length - 1], we = lw.words && lw.words.length ? lw.words[lw.words.length - 1].e : lw.end;
+    TOTAL = Math.max(TIMING.total, we + CAM.tail); } // r8: CAM.tail s of picture after the last word, no fade (old: total + 1.6)
   if (SETS.LOOKS) Object.assign(LOOKS, SETS.LOOKS);
   E = makeAPI();
   SETS.build(E); SETS.cast(E); buildLampFx();
@@ -1183,14 +1466,21 @@ async function boot() {
       owner[i] = k; SHOTS[i] = fn;
     }
     for (const [key, list] of Object.entries(a.sub || {})) SUB[+key] = list;
+    for (const [id, l] of Object.entries(a.faces || {})) faceTL(id, l);           // r8: { faces: { mia: [[at, face], ...] } }
+    for (const c of a.sfxcaps || []) sfxCap(c.at, c.dur, c.text);                  // r8: { sfxcaps: [{ at, dur, text }] }
   });
   for (let i = 0; i < N; i++) if (!SHOTS[i]) console.warn('no shot for line', i);
   E.ACTS = ACTS;
+  // engine tests (docs/ENGINE_R8.md): ?test=name (TEST=name for src/render*.js) loads web/test/<name>.js, whose default export
+  // (E, { SUB, SHOTS }) may replace sub-shot lists / shot functions of some lines before the cut list is built
+  if (Q.get('test')) { const n = Q.get('test'); if (!/^[\w-]+$/.test(n)) throw new Error('bad test name');
+    const m = await import(`./test/${n}.js`); m.default(E, { SUB, SHOTS }); }
   buildCaptions(); buildSubs();
   window.EVENTS = buildEvents(); FLASHES = window.EVENTS.filter(e => e.id === 'sting').map(e => e.t);
   if (Q.get('lab')) window.LAB = { E, S, CH, cam, look, v3, camera, renderer, scene, allChars, resetChar, walk, pose, CUR, ctx, glCanvas, CLIPS, stage, setCurT: x => { curT = x; },
     // render one hand-set test frame: setup() places characters and the camera (camera.position / lookAt), no shot logic
     frame(setup) { allChars.forEach(resetChar); setup(); lookPass(); renderer.render(scene, camera); ctx.drawImage(glCanvas, 0, 0); } };
+  window.CUTS = CUTS.map(c => ({ t: c.t, line: c.line, dis: c.dis })); window.SEGS = SEGS.map(g => ({ T0: g.T0, T1: g.T1, lines: g.lines, beats: g.beats.length }));
   window.TOTAL = TOTAL; window.renderFrame = renderFrame; window.SUBS = SUBS; window.shotStart = shotStart; window.READY = true;
   if (Q.get('t')) renderFrame(+Q.get('t'));
 }
@@ -1282,6 +1572,18 @@ function buildEvents() {
   // ---------- 2. story beats, placed by hand (each act's events(H), then cues.js beats(H)) ----------
   for (const a of E.ACTS) if (a.events) a.events(H);
   if (CUES.beats) CUES.beats(E, H);
+  // ---------- 3. r8: the cut sounds, read off the cut list (STYLE_REF8 2.5) ----------
+  // a sub thump (cut_hit) on every hard cut and on 4 in 10 dissolves (-3 dB); a quiet 0.12 s air lead-in (cut_air) into every
+  // hard cut; a riser into the cuts whose sub-shot says riser. Per cut (the incoming sub-shot): thump: false | gain, air: false.
+  ev.push({ t: 0, id: 'music_cfg', off: CAM.musicOff });
+  if (CAM.thump) CUTS.forEach((c, n) => {
+    const s = c.s || {}; if (s.thump === false) return;
+    if (c.dis && s.thump === undefined && hash(n + 1, 77) > 0.4) return;
+    const g = (typeof s.thump === 'number' ? s.thump : 1) * (c.dis ? 0.708 : 1);
+    push(c.t, 'cut_hit', { g: +g.toFixed(3), dis: c.dis ? 1 : 0 });
+    if (!c.dis && s.air !== false) push(c.t - 0.13, 'cut_air', {});
+    if (s.riser) { const d = typeof s.riser === 'number' ? s.riser : 0.45; push(c.t - d, 'riser', { dur: d }); }
+  });
   return ev.sort((a, b) => a.t - b.t);
 }
 boot();

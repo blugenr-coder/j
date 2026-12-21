@@ -10,7 +10,7 @@ const mode = process.argv[2] || 'video';
 const W = +(process.argv[3] || 540), H = +(process.argv[4] || 960), FPS = +(process.argv[5] || 30);
 const OUT = process.env.OUT || 'build/preview';
 (async () => {
-  const { browser, page, grab, stats } = await openPage(W, H);
+  const { browser, page, grab, stats } = await openPage(W, H, `&fps=${FPS}`);
   const timing = JSON.parse(fs.readFileSync('build/timing.json'));
   if (mode === 'stills') {
     const dir = process.env.STILLS || 'build/stills'; fs.mkdirSync(dir, { recursive: true });

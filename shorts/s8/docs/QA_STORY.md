@@ -126,3 +126,72 @@ After the fixes the line 25 and 32 object cues still play: the cues.js boot repo
   - 32: the frog landing comes after the cut to 32c, so it is seen only from above.
   The shots are all word-relative, but these beats should be looked at again after the re-time.
 - Nothing was committed. The edits are in act files written by other agents, each marked `QA_STORY`.
+
+## R8-fix pass (2026-12-21, after the user's wip-still notes)
+
+A first-time-viewer read of the **fixed cut** (after the sets / act1 / act2 / act3 / hunt fixes for the floating Daniel, the dark
+shots, the fingers, Mia's duvet and model). The voice is now the user's own recording (build/timing.json, src 'user', 126.48 s);
+line numbers stay 0-based.
+
+**Method.** 15 / 50 / 85 % of all 42 lines (126 stills, 540x960, the normal engine page via `src/page.js`), labelled with the word
+being spoken and the frame's mean luma. Sheets: `qa_story/r8fix_sheet_00..06.jpg` (taken before the last two act3 tweaks below;
+those lines were re-shot). Word-labelled 4 fps strips of 5, 10, 18, 26, 28, 30, 33, 41 and 3 fps of 35-38. Scratch tools:
+`/tmp/claude-0/s/949951425115/scratchpad/s8fix/story/{shoot.js,sheet.py,strip.py}`.
+
+### What did not read, and the fixes (all in act3.js, marked `QA_STORY R8`)
+
+| line | did not read (before) | fix | evidence |
+|---|---|---|---|
+| **28** "Behind me, everything sank." | S34 looked straight back down the line from (9.7, 0.95, 0.55): his body covered the pillow, backpack and first shoe, which sink in a row directly behind him. On "everything sank" nothing was seen sinking. | sub[28]: low from the +Z side (P 9.2, 1.95, 1.75 -> L 3.6, 0.45, -0.75, a small wander). He stands at the right on the last shoe; past his left the first shoe goes under on "sank", the pillow and backpack at his door before it. On "Halfway" a 0.7 s move back up the hall (P 11.6, 2.1, 0.9) to him alone on the last shoe. This replaces the pull-out, which would have put the lens through the +Z wall from the new start. | `qa_story/r8fix_before_28.jpg`, `r8fix_after_28.jpg` |
+| **33** "Too heavy. It landed short." | The whip on "heavy" kept the landing spot (x 13, one step ahead of him) straight behind his back. On "landed short" only a brown corner showed at his hip. | sub[33]: from "Too" the lens flies 0.55 s along the -Z wall (z -1.55, clear of him) ahead of the bear and turns back (P 14.8, 2.9, -1.55 -> 12.4, 0.85, 0.2). The bear enters the frame and lands belly-up on the water at his feet with a ring, his terrified face above it. The push on "short" stays. A moon key near the landing (cool light at 13.2, 2.5, -0.9, 1.5) from "Too" + 0.3 s: that frame was luma 64, now 68.7. Mia heaving it reads on "Last, the big bear" before the move. | `r8fix_before_33.jpg`, `r8fix_after_33.jpg`, `r8fix_after_33_85.jpg` |
+| **38** "Exactly one jump apart." (the twist) | Two problems. The top-down from 13.5 up made the guards specks, with the garden filling the sides. The three ceilings were hidden for the whole shot, so the low hops down the hall showed night sky over the walls (a set edge). | The top-down is now at 10.6 (P 6.1, 10.6, 0 -> 8.3, 0, 0). It still fits the hall door to door, the guards are about 1.5x bigger, and less garden shows. The x tilt is kept: straight down at 9.9 flipped the frame sideways. The ceilings are hidden only from "Exactly" + 0.28 s, just before the rising lens reaches them. Hiding them later put the lens through the pendant lamp and the ceiling, which gave a white frame. A sliver of sky shows for about 3 frames as the lens rises out of the house. | `r8fix_before_38.jpg`, `r8fix_after_38.jpg`, `r8fix_after_38_rise.jpg` |
+
+### Line-by-line read (fixed cut)
+
+- **Reads on one watch:** all 42 lines, with the notes below.
+- **The rules:**
+  - 0-1: the sunset, the floor going glossy black, the yardstick touching it.
+  - 3: the parents safe on the sofa island, a duck floating.
+  - 4: the robot on a sneaker, sinking.
+  - 5-6: the neighbour hopping boxes to the fridge, the boxes sinking behind him, him asleep on the fridge.
+- **Mia's danger in the dark.** 17-18: the moon lamp dies and she screams in close-up. 18c: she crawls to the bed foot. 20-21: the
+  moonlit black hall, then her at the edge of her bed above the black floor.
+- **The jumps:**
+  - 25-26: four things on the water, then four hops.
+  - 28: they sink behind him (fixed).
+  - 29: the last shoe going under.
+  - 31: the duck lands right in front of him.
+  - 32: the bunny and frog hops.
+  - 33: the bear lands short at his feet (fixed).
+  - 34: the bear sinking, her bed far beyond.
+  - 35: a crouch, then the leap on "Not tonight".
+  - 36: the crash face down on her bed.
+- **The twist.** 37: the hug and his realisation close-up on "path". 38: one hop per beat over the evenly spaced guards, then the
+  top-down, door to door (sharper now). 39: he trips over them in the mornings.
+- **The fingers (no hand prop, no hand close-up), as the user asked.**
+  - 10: from behind him, his right arm is tucked behind his back, away from Mia, with a guilty grin to the lens on "crossed".
+  - 41: he kneels in the evening line with his arms down at his sides and an honest smile, Mia beyond, the guards receding.
+  - Both read from face and body. 10 reads as "hiding something" but not literally "crossed fingers"; 41's payoff carries it.
+- **Minor, left as is:**
+  - 5: the fridge is not in frame on the word "fridge" (16.92). It is first seen opened on "snack". The line still reads.
+  - 30c: the crash-in on "THEM!" ends as an eye-and-hair extreme close-up for about 0.3 s. It is by design (CRASH 4).
+  - 33: on the 0.55 s fly the bear passes the lower-left corner big for about 2 frames.
+
+### Checks
+
+- **Page errors:** 0 on every load.
+- **Mean luma (all 126 stills):** minimum 68 after the line 33 light (it was 64 there once the reverse went in). Line 38's rise
+  frames are 84-119.
+- **node --check:** passes on act3.js.
+- Only act3.js was edited in this pass, in 4 places. The other agents' fixes were not touched.
+
+### Not verified
+
+- No final render, no audio listening.
+- The cues.js boot warning (object cues not placed) was not itemised again. Line 28's glugs may now be placed, because their
+  sources are on screen.
+- The new line 28 / 33 moves were also checked as 360x640 24 fps range clips (read at 8 fps):
+  `/tmp/claude-0/s/949951425115/scratchpad/s8fix/story/clip/c28_strip.jpg` and `c33_strip.jpg`.
+  - No wall or prop clipping.
+  - The 33 fly passes close beside his left shoulder for about 2 frames at its start.
+  - The clips went to the default `build/preview*` (no OUT was set).

@@ -7,7 +7,9 @@
 # synthesized below. Nothing is downloaded.
 #
 # Buses: voice on top; 'fx' (hits, steps, bells, doors: the actions, not ducked: they sit between words or under them
-# at a low level) and 'bed' (ambience, water, crowd, drone: ducked under the voice) and the music (ducked harder).
+# at a low level) and 'bed' (ambience, water, crowd, drone: ducked under the voice, r8: -6 dB) and the music (r8: FLAT, 9.8 dB
+# under the speech, no ducking, entering at events 'music_cfg' off / MUSIC_OFF) and 'hits' (r8: cut_hit / cut_air / riser
+# from the cut list, set against the speech RMS, never ducked). No fade at the end.
 import json, os, subprocess, sys
 import numpy as np
 from scipy.signal import butter, sosfilt, resample_poly
@@ -876,6 +878,32 @@ def s8_amb(kind, d):
     else: return s7_amb(kind, d)
     return fades(fit(x, int(d * SR)), 0.03, 0.05)
 
+# ---------------- r8: the cut sounds (STYLE_REF8 2.5; web/scene.js buildEvents emits them from the cut list) ----------------
+# Each is made at unit level (its loudest 30 ms window = RMS 1) and set against the SPEECH RMS on the 'hits' bus (never
+# ducked, never soft-limited): cut_hit -18.5 dB (reference median -17.4, p25-p75 -20.8..-12.5), cut_air -30 dB, riser -20 dB.
+HIT_DB, AIR_DB, RISER_DB = -18.5, -30.0, -20.0
+def peak30(x):  # the loudest 30 ms window RMS
+    w = int(0.03 * SR); c = np.convolve(x ** 2, np.ones(w) / w, 'same'); return np.sqrt(np.max(c)) + 1e-12
+def cut_hit(d=0.6):
+    # a sub thump: sine sweep 75 -> 45 Hz + noise low-passed at 120 Hz; 5 ms attack, swelling to its peak at +0.07 s,
+    # about -8 dB by +0.20 s, a soft tail to +0.5 s; nothing added above ~90 Hz; mono
+    t = t_(d); f = 45 + 30 * np.exp(-t / 0.09)
+    x = np.sin(np.cumsum(2 * np.pi * f / SR)) + 0.35 * lp(noise(d), 120, 2) / 0.12
+    a = np.minimum(1, t / 0.005) * np.where(t < 0.07, 0.62 + 0.38 * np.sin(np.clip(t / 0.07, 0, 1) * np.pi / 2),
+                                            0.7 * np.exp(-(t - 0.07) / 0.11) + 0.3 * np.exp(-(t - 0.07) / 0.33))
+    x = lp(x * a, 95, 4); x[-int(0.02 * SR):] *= np.linspace(1, 0, int(0.02 * SR))
+    return x / peak30(x)
+def cut_air(d=0.13):  # the small lead-in into a hard cut: a short rising breath of air that stops on the cut
+    t = t_(d); x = bp(noise(d), 400, 3500) * (t / d) ** 2.2; x[-int(0.004 * SR):] *= np.linspace(1, 0, int(0.004 * SR))
+    return x / peak30(x)
+def riser(d=0.45):  # a proper riser (0.3-0.6 s) peaking on the cut: noise sweeping up + a low swell, cut off at the cut
+    t = t_(d); u = t / d; x = np.zeros_like(t)
+    for lo in (250, 600, 1400, 3000): x += bp(noise(d), lo, lo * 2.0) * u ** (1.5 + lo / 1500)
+    x += np.sin(np.cumsum(2 * np.pi * (60 + 50 * u) / SR)) * u ** 2 * 0.6
+    x[-int(0.006 * SR):] *= np.linspace(1, 0, int(0.006 * SR))
+    return x / peak30(x)
+HITS = {'cut_hit': (lambda e: cut_hit(), HIT_DB), 'cut_air': (lambda e: cut_air(), AIR_DB), 'riser': (lambda e: riser(e.get('dur', 0.45)), RISER_DB)}
+
 # ---------------- place the cues ----------------
 # GAIN: level of each cue (x the event's own 'g'); BED: cues on the ducked bus
 GAIN = {'bell': 0.42, 'bells': 0.25, 'handbell_hit': 0.22, 'curtain': 0.5, 'lock': 0.5, 'knock': 1.0, 'knock_in': 1.0, 'knock_glass': 0.9,
@@ -940,9 +968,28 @@ ONE.update({'blackwater': lambda e: blackwater(e.get('dur', 2.0)), 'plop': lambd
             'windup': lambda e: windup(e.get('dur', 1.5)), 'tv': lambda e: tv_bed(e.get('dur', 2.0)), 'fridge': lambda e: fridge(),
             'ping': lambda e: ping(e.get('n', 0)), 'whoosh_slow': lambda e: whoosh_slow(),
             'amb': lambda e: s8_amb(e['kind'], e.get('dur', 2.0))})
-fx = np.zeros(N); bed = np.zeros(N); miss = set()
+# s8 r8 (STYLE_REF8 2.5; web/story/cues.js beats): the two non-diegetic weights, on the 'hits' bus (dB re the speech RMS,
+# 30 ms peak, never ducked) like the engine's cut sounds. The music has no low end, so all the weight comes from these.
+def subrumble(d=2.0):  # the hook's opening sub rumble: 36-50 Hz tones + noise below 60 Hz, swelling in 0.5 s, fading out
+    t = t_(d); u = t / d
+    x = np.sin(np.cumsum(2 * np.pi * (44 - 8 * u) / SR)) + 0.6 * np.sin(np.cumsum(2 * np.pi * (31 + 3 * np.sin(2 * np.pi * 0.7 * t)) / SR))
+    x += 0.8 * lp(noise(d), 60, 4) / (np.std(lp(noise(d), 60, 4)) + 1e-9) * 0.35
+    a = np.minimum(1, t / 0.5) ** 1.5 * np.minimum(1, (d - t) / 0.9) ** 1.3
+    return lp(x * a, 80, 4) / peak30(lp(x * a, 80, 4))
+def subboom(d=1.6):  # the climax impact on "crashed" (with the one shake): a deep sweep 70 -> 30 Hz, 4 ms attack, long tail
+    t = t_(d); f = 30 + 40 * np.exp(-t / 0.18)
+    x = np.sin(np.cumsum(2 * np.pi * f / SR)) * np.minimum(1, t / 0.004) * (0.55 * np.exp(-t / 0.12) + 0.45 * np.exp(-t / 0.55))
+    x += lp(noise(d), 180, 2) * np.exp(-t / 0.05) * 4.0
+    x = lp(x, 150, 4); x[-int(0.03 * SR):] *= np.linspace(1, 0, int(0.03 * SR))
+    return x / peak30(x)
+HITS.update({'subrumble': (lambda e: subrumble(e.get('dur', 2.0)), float(os.environ.get('RUMBLE_DB', -14.0))),
+             'subboom': (lambda e: subboom(), float(os.environ.get('BOOM_DB', -10.0)))})
+fx = np.zeros(N); bed = np.zeros(N); hits = np.zeros(N); miss = set(); MUSIC_OFF = float(os.environ.get('MUSIC_OFF', 0))
 for e in ev['events']:
     i = e['id']
+    if i == 'music_cfg': MUSIC_OFF = float(os.environ.get('MUSIC_OFF', e.get('off', 0))); continue
+    if i in HITS:  # r8 cut sounds: unit level x the event's gain, set against the speech below
+        clip = HITS[i][0](e) * 10 ** (HITS[i][1] / 20) * e.get('g', 1); s = int(e['t'] * SR); clip = clip[:N - s]; hits[s:s + len(clip)] += clip; continue
     if i not in ONE: miss.add(i); continue
     clip = ONE[i](e) * GAIN[i] * e.get('g', 1)
     if 'cut' in e: clip = fades(clip[:int(e['cut'] * SR)].copy(), 0, 0.12)  # s7: an object sound ends with its shot (cues.js fit)
@@ -971,12 +1018,12 @@ if os.path.exists('music/user_bg.wav'):
     bg, bsr = _sf.read('music/user_bg.wav'); bg = bg.mean(1) if bg.ndim > 1 else bg
     if bsr != SR: bg = resample_poly(bg, SR, bsr)
     nz = np.where(np.abs(bg) > 1e-3)[0]; bg = bg[nz[0]:nz[-1]]          # trim silent edges
-    xf = int(2.0 * SR); ramp = np.linspace(0, 1, xf); music = bg.copy()
+    xf = int(2.0 * SR); ramp = np.linspace(0, 1, xf)
+    off = int(MUSIC_OFF * SR) % len(bg); music = bg[off:].copy()      # r8: enters at MUSIC_OFF s into the file, no fade-in
     while len(music) < N:                                               # loop with 2 s equal-power crossfades
         music = np.concatenate([music[:-xf], music[-xf:] * np.cos(ramp * np.pi / 2) + bg[:xf] * np.sin(ramp * np.pi / 2), bg[xf:]])
-    music = music[:N]; music *= 0.11 / (np.sqrt(np.mean(music ** 2)) + 1e-9)  # fixed loudness under the voice
-    fo = int(2.5 * SR); music[-fo:] *= np.linspace(1, 0, fo)            # fade out at the end
-    print('music: user track, looped', round(N / SR / (len(bg) / SR), 2), 'times')
+    music = music[:N]; music *= 0.11 / (np.sqrt(np.mean(music ** 2)) + 1e-9)  # (set against the voice below: flat, no ducking)
+    print('music: user track from', MUSIC_OFF, 's, looped', round(N / SR / (len(bg) / SR), 2), 'times')
 else:
     music = synth_music()
 
@@ -987,9 +1034,17 @@ voice = np.pad(voice, (0, max(0, N - len(voice))))[:N]
 venv = lp(np.abs(voice), 6)
 vk = np.clip(venv / (np.percentile(venv, 95) + 1e-6), 0, 1)
 fx = np.tanh(fx * 1.2) / 1.2                                            # soft-limit stacked hits (a sting on a boom on a knock)
-mix = voice * 1.0 + fx * 0.75 * (1 - 0.5 * vk) + bed * 0.75 * (1 - 0.4 * vk) + music * 0.3 * (1 - 0.55 * vk)
-# fade out the very end
-fo = int(1.2 * SR); end = int(TOTAL * SR); mix[end - fo:end] *= np.linspace(1, 0, fo); mix[end:] = 0
+# r8 (STYLE_REF8 2.5): the music FLAT at MUSIC_DB under the voice during the words (no ducking), the beds -6 dB, the cut
+# sounds against the speech RMS. Speech RMS = RMS of the voice where its envelope is above 10 % of its p95.
+MUSIC_DB = float(os.environ.get('MUSIC_DB', -9.8))
+talk = venv > 0.1 * np.percentile(venv, 95)
+v_rms = np.sqrt(np.mean(voice[talk].astype(np.float64) ** 2)) + 1e-9
+music *= v_rms / (np.sqrt(np.mean(music[talk] ** 2)) + 1e-9) * 10 ** (MUSIC_DB / 20)
+hits *= v_rms
+mix = voice * 1.0 + fx * 0.75 * (1 - 0.5 * vk) + bed * 0.75 * 0.5 * (1 - 0.4 * vk) + music + hits
+print(f'speech rms {20 * np.log10(v_rms):.1f} dBFS; music {MUSIC_DB} dB under it, flat; cut sounds', int(np.sum(hits != 0) > 0))
+# no fade at the end (the reference loops): only a 40 ms de-click on the last samples
+fo = int(0.04 * SR); end = int(TOTAL * SR); mix[end - fo:end] *= np.linspace(1, 0, fo); mix[end:] = 0
 mix = mix[:end]
 mix = mix / max(1e-6, np.max(np.abs(mix))) * 0.95
 # loudness: measure, set the gain, then a fast limiter holds the peaks under -1.9 dBFS. The limiter takes back about 1.5 LU
@@ -997,20 +1052,22 @@ mix = mix / max(1e-6, np.max(np.abs(mix))) * 0.95
 # final's loudness (-14.3 LUFS measured on lake_final.mp4; target -14.5, LUFS=... to change it).
 TARGET = float(os.environ.get('LUFS', -14.5))
 pcm = (mix * 32767).astype(np.int16).tobytes()
-def lufs(args):
+def meas(args):  # (integrated LUFS, true peak dBTP)
     m = subprocess.run(['ffmpeg', '-v', 'info', '-nostats', *args, '-af', 'loudnorm=I=-14:TP=-1.0:print_format=json', '-f', 'null', '-'],
                        input=pcm if args[0] == '-f' else None, capture_output=True, check=True).stderr.decode()
-    return float(json.loads(m[m.rindex('{'):m.rindex('}') + 1])['input_i'])
+    j = json.loads(m[m.rindex('{'):m.rindex('}') + 1]); return float(j['input_i']), float(j['input_tp'])
+def lufs(args): return meas(args)[0]
 I_in = lufs(['-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-'])
-gain = TARGET + 1.5 - I_in
-for _ in range(4):
+gain = TARGET + 1.5 - I_in; lim = 0.8   # the limiter's ceiling (linear); lowered if the true peak lands above -1 dBTP
+for _ in range(6):
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-',
-                    '-af', f'volume={gain:.2f}dB,alimiter=limit=0.8:attack=1:release=80:level=0', '-ar', str(SR), OUT], input=pcm, check=True)
-    I_out = lufs(['-i', OUT])
-    if abs(I_out - TARGET) < 0.15: break
+                    '-af', f'volume={gain:.2f}dB,alimiter=limit={lim:.3f}:attack=1:release=80:level=0', '-ar', str(SR), OUT], input=pcm, check=True)
+    I_out, TP = meas(['-i', OUT])
+    if abs(I_out - TARGET) < 0.15 and TP <= -1.0: break
+    if TP > -1.0: lim *= 10 ** ((-1.1 - TP) / 20)
     gain += (TARGET - I_out) * 1.4
-print(f'loudness {I_out:.1f} LUFS (target {TARGET})')
+print(f'loudness {I_out:.1f} LUFS (target {TARGET}), true peak {TP:.1f} dBTP (max -1.0)')
 if os.environ.get('STEMS'):  # debug: write the buses for inspection
     import soundfile as _sf
-    for k, x in (('fx', fx), ('bed', bed), ('music', music), ('voice', voice)): _sf.write(f'{os.environ["STEMS"]}/{k}.wav', x[:end].astype(np.float32), SR)
+    for k, x in (('fx', fx), ('bed', bed), ('music', music), ('voice', voice), ('hits', hits)): _sf.write(f'{os.environ["STEMS"]}/{k}.wav', x[:end].astype(np.float32), SR)
 print('mix ok', round(TOTAL, 2), 's')

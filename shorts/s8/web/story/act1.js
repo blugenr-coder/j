@@ -1,10 +1,10 @@
 // "Mia's Guards" (s8) - ACT 1: lines 0-13 (the rule: black-water floors after sunset, the 3-second float, the neighbour's
 // pizza boxes; Daniel trips over everything; Mia, the promise with crossed fingers, the guards planted down the hall).
 // Contract: export default (E) => ({ lines: [0, 13], shots: { i: (u, t, d, i) => {...} }, sub: { i: [sub-shots] }, events(H) {...} })
-// The cut: docs/shotlist.md act 1 (0-based lines), in the lake grammar with s7's ZOOMED-OUT camera: the same lens as boat2
-// (fov 38-44 here, never wider), faces at r 3.9-6 from the head (head ~10-15 % of the frame height), wides for the places,
-// no extreme close-up insert in this act (the act's inserts are props / the floor, no face over ~16 %). PULL stays 1.
-// Every cut is a WORD (`at:`) and every cue a word / cut (H.W, H.sub, H.at): the voice is a Piper placeholder.
+// The cut: docs/shotlist_r8.md S01-S16 (the r8 style, /home/user/j/shorts/refs/r8/STYLE_REF8.md) with the r8 engine API
+// (docs/ENGINE_R8.md): the project lens (fov 85), wide most of the time, eased beats on words, shots across lines (`cont`),
+// 0.12-0.18 s dissolves inside moves, bounded drift. The hook is one unbroken shot (lines 0-1 to "Nobody") with Daniel in frame 1.
+// No 2D graphics of any kind (no cards, counters, name cards, floor diagrams, sparkles): every beat reads from the world.
 //
 // HOW THIS FILE TALKS TO sets.js (built in parallel by the sets author; docs/shotlist.md §0.1 is the agreed map):
 //  * Frames: every sub-shot uses this act's own frames A1UP / A1LIV / A1KIT. They ARE FRAMES.UP / LIV / KIT when the real sets
@@ -39,7 +39,7 @@ try { for (const n of A1_GLB) if (!SETS.ASSETS.includes(n)) SETS.ASSETS.push(n);
 
 export default function act1(E) {
   const { THREE, Reflector, v3, PI, S, walk, look, cam: cam0, CH, SET, wd, snap, pop, spr, clamp, lerp, ease, seg, FRAMES, warm, prac,
-    place, G, RBX, AVMETA, world, canvasTex, planks, std, addBox, face2, CUR, tagIs, subT, rng, hash, scene, makeChar, LOOKS,
+    place, G, RBX, AVMETA, holdW, world, canvasTex, planks, std, addBox, face2, CUR, tagIs, subT, rng, hash, scene, makeChar, LOOKS,
     SUN_DUSK, setWindows, windowMats, hookReflector, FACES } = E;
   const V = a => (a && a.isVector3) ? a.clone() : v3(a[0], a[1], a[2]);
 
@@ -83,10 +83,11 @@ export default function act1(E) {
     water: 0x7a7080, grade: 'saturate(1.3) contrast(1.16) sepia(0.1)', bloom: [0.62, 3.0, 0.7] });
   addLook('a1sunsetKIT', { sky: 'dusk', fog: [0x000000, 200, 600], hemi: [0xffc8a0, 0x4a2818, 0.68], sun: [0xff9a50, 3.0, Ld(0.4, 0.25, -1)], exp: 1.08, night: false, indoor: true,
     water: 0x7a7080, grade: 'saturate(1.3) contrast(1.16) sepia(0.1)', bloom: [0.62, 3.0, 0.7] });
-  addLook('a1moonLR', { sky: 'night', fog: [0x000000, 200, 600], hemi: [0x5a72b0, 0x120e14, 0.5], sun: [0xa8bce8, 1.55, Ld(0.35, 1.0, 1)], exp: 1.28, night: true, indoor: true,
-    water: 0xb0bccc, waterLook: BLACK, grade: 'saturate(1.08) contrast(1.2) brightness(1.02)', bloom: [0.72, 3.6, 0.75] });
-  addLook('a1moonKIT', { sky: 'night', fog: [0x000000, 200, 600], hemi: [0x5a72b0, 0x120e14, 0.55], sun: [0xa8bce8, 1.5, Ld(0.25, 1.0, -1)], exp: 1.28, night: true, indoor: true,
-    water: 0xb0bccc, waterLook: BLACK, grade: 'saturate(1.08) contrast(1.2) brightness(1.02)', bloom: [0.72, 3.6, 0.75] });
+  // r8 fix (dark shots): lifted moonlight, less blue (the reference's night reads as a cool but bright room); the water stays black
+  addLook('a1moonLR', { sky: 'night', fog: [0x000000, 200, 600], hemi: [0x8a94bc, 0x2a2630, 0.82], sun: [0xc0cce8, 1.9, Ld(0.35, 1.0, 1)], exp: 1.5, night: true, indoor: true,
+    water: 0xb0bccc, waterLook: BLACK, grade: 'saturate(1.08) contrast(1.12) brightness(1.08)', bloom: [0.72, 3.6, 0.75] });
+  addLook('a1moonKIT', { sky: 'night', fog: [0x000000, 200, 600], hemi: [0x8a94bc, 0x2a2630, 0.85], sun: [0xc0cce8, 1.8, Ld(0.25, 1.0, -1)], exp: 1.5, night: true, indoor: true,
+    water: 0xb0bccc, waterLook: BLACK, grade: 'saturate(1.08) contrast(1.12) brightness(1.08)', bloom: [0.72, 3.6, 0.75] });
   addLook('a1sunriseKIT', { sky: 'dawn', fog: [0x000000, 200, 600], hemi: [0xffd8d0, 0x5a3c30, 0.75], sun: [0xffa070, 2.8, Ld(0.6, 0.22, -1)], exp: 1.1, night: false, indoor: true,
     water: 0x8fa3a8, grade: 'saturate(1.28) contrast(1.13) brightness(1.04) sepia(0.12)', bloom: [0.62, 3.2, 0.6] });
   addLook('a1day', { sky: 'day', fog: [0x000000, 200, 600], hemi: [0xfff0dc, 0x5a3c26, 0.9], sun: [0xffe2b0, 2.4, Ld(0.4, 0.75, -1)], exp: 1.05, night: false, indoor: true,
@@ -210,17 +211,6 @@ export default function act1(E) {
     return r;
   };
   // rings are given in world x / z with t0 in story seconds (uTime runs at 0.6 x the clock: the slow oily look)
-  // bubbles: tiny additive specks rising from a contact patch (under a foot / a sinking thing only)
-  const bubMat = new THREE.PointsMaterial({ color: 0xcfe0ff, size: 0.045, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
-  const bubGeo = new THREE.BufferGeometry(); bubGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 160), 3));
-  const BUB = gate(new THREE.Points(bubGeo, bubMat)); BUB.frustumCulled = false; world.add(BUB);
-  // bubbles(list): [[x, y, z, t0, dur, rad]] world, story seconds
-  const bubbles = list => { const a = bubGeo.attributes.position.array; let n = 0;
-    for (const [x, y, z, t0, dur, rad = 0.14] of list) { const age = E.T - t0; if (age < 0 || age > dur) continue;
-      for (let j = 0; j < 18 && n < 160; j++) { const per = 0.5 + 0.4 * hash(j, 3), ph = (age + hash(j, 7) * per) % per, k = ph / per;
-        const ang = hash(j, 11) * 2 * PI, rr0 = rad * Math.sqrt(hash(j, 13));
-        a[3 * n] = x + Math.cos(ang) * rr0; a[3 * n + 1] = y + 0.01 + k * 0.1; a[3 * n + 2] = z + Math.sin(ang) * rr0; n++; } }
-    for (let j = n; j < 160; j++) a[3 * j + 1] = -999; bubGeo.attributes.position.needsUpdate = true; if (n) show(BUB); };
   // black creep: materials of a floating thing darken below (water y + creep) in world space (a sinking thing "turns black")
   const creepify = root => { const U0 = { uWY: { value: 0 }, uCreep: { value: -9 } };
     const fix = m0 => { const m = m0.clone();
@@ -297,6 +287,8 @@ export default function act1(E) {
   }
   const tvLight = glight(new THREE.PointLight(0x7a9aff, 0, 12, 1.4)), lrSun = glight(new THREE.PointLight(0xffa060, 0, 16, 1.4));
   const cool = glight(new THREE.PointLight(0xb8c8ff, 0, 10, 1.6));   // the night face fill (placed per shot)
+  const doorFill = glight(new THREE.PointLight(0xffe2c0, 0, 4.5, 1.6)); // r8 fix: lifts Daniel's folded-back door leaf off black (hook, line 13)
+  const doorLit = (k = 2.2) => { doorFill.position.copy(U(1.35, 2.3, 0.75)); doorFill.intensity = k; };
 
   // ---------------------------------------------------------------- the neighbour's kitchen (cw_kitchen_room, x -8.3..8.3, z -6.8..6.8)
   if (!REAL.KIT) {
@@ -341,28 +333,6 @@ export default function act1(E) {
   if (!ST.tvGlow && SET.tvScreen) ST.tvGlow = [SET.tvScreen];
   if (!ST.sconceMats && SET.upstairsRoom) ST.sconceMats = byMat(SET.upstairsRoom, 'GlowSconce');
   const fridgeLight = glight(new THREE.PointLight(0xffe0b0, 0, 7, 1.5)), hoodLight = glight(new THREE.PointLight(0xffb060, 0, 9, 1.6));
-
-  // ---------------------------------------------------------------- the town at sunset (line 0a): s7's aerial ring, no claw props
-  ST.town = gate(grp(world, v3(0, 0, 0), 0, 'A1Town'));
-  if (SET.ringHouses && SET.ringHouses.length) {
-    // sets.js's own aerial ring: give every house its own Window material (kept in the engine's windowMats, so setWindows still
-    // drives them) so line 0a can light them house by house
-    ST.townWins = []; SET.ringHouses.forEach((h, k) => h && h.traverse(n => { if (!n.isMesh || Array.isArray(n.material) || n.material.name !== 'Window') return;
-      const m = n.material.clone(); n.material = m; if (E.windowMats && !E.windowMats.includes(m)) E.windowMats.push(m); ST.townWins.push({ m, k: hash(k, 5) }); }));
-  } else { const PAL = [{ Wall: 0xf2e2c4, Shutter: 0x2f5a46, DoorPaint: 0x8a2a24, Roof: 0x6a4a3a }, { Wall: 0xc9dcd8, Shutter: 0x24405c, DoorPaint: 0xd8a030, Roof: 0x4a4a52 },
-      { Wall: 0xf0c8b0, Shutter: 0x5a2a2a, DoorPaint: 0x2a5a3a, Roof: 0x5a3a30 }, { Wall: 0xe8e0a8, Shutter: 0x4a6a2a, DoorPaint: 0x2a3a6a, Roof: 0x6a5040 },
-      { Wall: 0xd8c8e0, Shutter: 0x3a2a5a, DoorPaint: 0xb04030, Roof: 0x3e3e48 }, { Wall: 0xf4f0e6, Shutter: 0x8a3020, DoorPaint: 0x1f4f6f, Roof: 0x5e4436 }];
-    const HM = ['house_a', 'house_c', 'house_b', 'house_d'], face0 = (x, z) => Math.atan2(-x, -z), list = [];
-    for (let k = 0; k < 10; k++) { const a = k / 10 * 2 * PI + 0.3; list.push([a, 27 + (k % 2) * 1.5]); }
-    for (let k = 0; k < 16; k++) { const a = k / 16 * 2 * PI + 0.1; list.push([a, 47 + (k % 3) * 2]); }
-    for (let k = 0; k < 22; k++) { const a = k / 22 * 2 * PI + 0.05; list.push([a, 70 + (k % 2) * 3]); }
-    ST.townHouses = list.map(([a, R], k) => { const x = Math.sin(a) * R, z = Math.cos(a) * R; return PL(HM[k % 4], ST.town, [x, 0, z], face0(x, z), 1, PAL[k % 6], { clone: true, shadow: R < 40 }); }).filter(Boolean);
-    for (let k = 0; k < 44; k++) { const a = k / 44 * 2 * PI + 0.11, R = 36 + (k % 5) * 9; const x = Math.sin(a) * R, z = Math.cos(a) * R; PL(['nt_oak', 'nt_pine_tall', 'nt_oak2', 'nt_birch'][k % 4], ST.town, [x, 0, z], k * 1.3, 0.8 + (k % 3) * 0.1, null, { shadow: false }); }
-    for (let k = 0; k < 8; k++) { const a = k / 8 * 2 * PI + 0.39, x = Math.sin(a) * 18, z = Math.cos(a) * 18; PL('st_lamp_classic', ST.town, [x, 0, z], face0(x, z), 1); }
-    PL('cw_clock_tower', ST.town, [-6, 0, -34], 0.3, 1); PL('cw_school', ST.town, [-30, 0, -14], PI / 3, 1);
-    const road = M(0x4a4648, { roughness: 0.95 }); for (const [w, d, x, z, ry] of [[160, 5, 0, -2, 0], [5, 160, 4, 0, 0], [5, 120, -38, 10, 0.4]]) B(ST.town, [w, 0.02, d], [x, 0.004, z], road, '', [0, ry, 0]);
-    // window lights of the town (each house its own Window material): come on house by house through the shot
-    ST.townWins = []; ST.townHouses.forEach((h, k) => h.traverse(n => { if (n.isMesh && n.material.name === 'Window') ST.townWins.push({ m: n.material, k: hash(k, 5) }); })); }
 
   // ============================================================================================ PROPS (agreed GLB or code)
   const PROP = {};
@@ -434,10 +404,7 @@ export default function act1(E) {
       for (let r = 3; r > 0; r--) { c.fillStyle = cols[(x + y * 2 + r) % cols.length]; c.fillRect(x * 64 + 32 - r * 9, y * 64 + 32 - r * 9, r * 18, r * 18); } c.fillStyle = '#f4efe0'; c.fillRect(x * 64 + 30, y * 64 + 30, 4, 4); } });
     const g = gate(grp(world, v3(0, -50, 0), 0, 'A1Blanket')), mat = new THREE.MeshStandardMaterial({ map: RT(t, 1.5, 1.5), roughness: 0.95, side: THREE.DoubleSide });
     B(g, [1.6, 0.06, 1.45], [0, 0.0, 0], mat); B(g, [1.6, 1.1, 0.05], [0, -0.55, 0.74], mat, '', [0.12, 0, 0]); return g; })();
-  // ---- Mia's duvet hump (line 8: she lies UNDER it, only her eyes above the edge)
-  PROP.duvet = (() => { const g = gate(grp(ST.up || world, v3(17.7, 0, 0), 0, 'A1Duvet')), t = canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#f08ab0'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 2; for (let x = 0; x < w; x += 32) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); c.beginPath(); c.moveTo(0, x); c.lineTo(w, x); c.stroke(); }
-      c.fillStyle = '#fff6b0'; for (let k = 0; k < 6; k++) { c.beginPath(); c.arc(16 + (k % 3) * 40, 16 + Math.floor(k / 3) * 64, 5, 0, 2 * PI); c.fill(); } });
-    const m = mesh(new THREE.SphereGeometry(1, 24, 12, 0, 2 * PI, 0, PI / 2), new THREE.MeshStandardMaterial({ map: RT(t, 3, 2), roughness: 0.95 }), g, [0, 0.9, 0]); m.scale.set(1.35, 0.44, 1.15); return g; })();
+  // (r8 fix: this act's own pink duvet dome is gone: line 8 uses sets.js's gd_duvet_lap, docs/FIX_NOTES_R8.md)
   // ---- R6 hand overlays (agreed gd_hands: HandCrossed / HandPinky; else code), parented to an arm at its end every frame
   const handMat = (id) => { const m = (CH[id] && AVMETA[CH[id].o.av]) ? AVMETA[CH[id].o.av].skin : [0.9, 0.75, 0.6]; return M(new THREE.Color().setRGB(m[0], m[1], m[2], THREE.SRGBColorSpace), { roughness: 0.6 }); };
   const ink = new THREE.MeshBasicMaterial({ color: 0x1a1010, side: THREE.BackSide });
@@ -449,7 +416,8 @@ export default function act1(E) {
       const sk = handMat(id); h.traverse(n => { if (n.isMesh) { n.castShadow = true; n.material = [].concat(n.material).map(m => m.name === 'Skin' ? sk : m); if (n.material.length === 1) n.material = n.material[0]; } }); }
     else { const mat = handMat(id); mesh(new THREE.BoxGeometry(0.34, 0.3, 0.2), mat, g, [0, -0.15, 0]); }
     return g; };
-  PROP.handX = makeHand('dan', 'crossed'); if (E.TRACK) E.TRACK.a1handX = PROP.handX; PROP.handP = makeHand('dan', 'pinky'); PROP.handM = makeHand('mia', 'pinky');
+  // r8 fix: NO hand / finger props in this act (the crossed-fingers and pinky overlays are gone: the beats read from faces
+  // and bodies in medium shots); makeHand stays for reference only and is never called
   const armEndCache = {};
   const armEnd = (id, side) => { const k = id + side; if (armEndCache[k]) return armEndCache[k]; const j = CH[id].P[side === 'R' ? 'ArmR' : 'ArmL'];
     j.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(j.matrixWorld).invert(), bb = new THREE.Box3(), tb = new THREE.Box3();
@@ -469,25 +437,8 @@ export default function act1(E) {
     T.traverse(n => { if (n.isMesh && n.parent === T && !/robe/i.test(n.material.name || '')) { n.material = n.material.clone(); n.material.color.set(0x8fc0e0); n.material.map = null; } });
     for (const a of ['ArmL', 'ArmR']) CH.a1nbr.P[a].traverse(n => { if (n.isMesh) { n.material = n.material.clone(); n.material.color.set(0x8fc0e0); n.material.map = null; } }); }
   // the kid on the kitchen chair (2b)
-  if (RBX.av_crowd_31 && !CH.a1kid) makeChar('a1kid', { av: 'av_crowd_31', fmap: SETS.NOGLASS });   // QA_FINAL: no glasses-look faces
+  if (RBX.av_crowd_31 && !CH.a1kid) makeChar('a1kid', { av: 'av_crowd_31' });   // r8: the original round-eye faces (NOGLASS removed)
   PROP.slice = has('cw_pizza_slice') ? gate(place('cw_pizza_slice', v3(0, -50, 0), 0, 1.4)) : null;
-
-  // ============================================================================================ 2D cards (CUR.overlay)
-  // upper third (0.16-0.30 H), white with a pop spring, clear of the one-word captions (0.60-0.72 H)
-  const card = (txt, sub, icon, k, y = 0.2) => (ctx, W, H) => { if (k <= 0.01) return; ctx.save(); const s = Math.min(1.12, k), cx = W / 2, cy = H * y;
-    ctx.translate(cx, cy); ctx.scale(s, s); ctx.globalAlpha = clamp(k * 1.5); const w = W * 0.78, h = H * 0.085;
-    ctx.fillStyle = 'rgba(16,20,34,0.78)'; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, h * 0.3); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = W * 0.006; ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; let fs = Math.round(W * 0.062); ctx.font = `900 ${fs}px Cap`; const room = w - (icon ? h * 1.35 : 0) - W * 0.04, tw = ctx.measureText(txt).width; if (tw > room) { fs = Math.floor(fs * room / tw); ctx.font = `900 ${fs}px Cap`; } ctx.fillText(txt, icon ? h * 0.62 : 0, 0); // QA: shrink to fit ("SMALL STUFF = FLOATS" ran under the icon and off the card)
-    if (icon) icon(ctx, -w / 2 + h * 0.62, 0, h * 0.42); if (sub) { ctx.font = `700 ${Math.round(W * 0.036)}px Fred`; ctx.fillText(sub, 0, h * 0.75); } ctx.restore(); };
-  const iconCheck = (ctx, x, y, r) => { ctx.fillStyle = '#3cc060'; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * PI); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = r * 0.28; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - r * 0.45, y); ctx.lineTo(x - r * 0.1, y + r * 0.38); ctx.lineTo(x + r * 0.5, y - r * 0.4); ctx.stroke(); };
-  const iconWave = (ctx, x, y, r) => { ctx.fillStyle = '#3a8ad8'; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * PI); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = r * 0.2; ctx.lineCap = 'round';
-    for (const dy of [-0.25, 0.2]) { ctx.beginPath(); for (let k = 0; k <= 12; k++) { const xx = x - r * 0.6 + k * r * 0.1; ctx.lineTo(xx, y + dy * r + Math.sin(k * 0.9) * r * 0.12); } ctx.stroke(); } };
-  const bigNum = (n, k) => (ctx, W, H) => { if (k <= 0.01) return; ctx.save(); ctx.translate(W / 2, H * 0.22); const s = Math.min(1.15, k); ctx.scale(s, s); ctx.globalAlpha = clamp(k * 1.4);
-    ctx.font = `900 ${Math.round(W * 0.22)}px Cap`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = W * 0.022; ctx.strokeStyle = 'rgba(10,14,30,0.9)'; ctx.strokeText(String(n), 0, 0); ctx.fillStyle = '#fff'; ctx.fillText(String(n), 0, 0); ctx.restore(); };
-  const nameCard = (k) => (ctx, W, H) => { if (k <= 0.01) return; ctx.save(); ctx.translate(W / 2, H * 0.19); const s = Math.min(1.12, k); ctx.scale(s, s); ctx.globalAlpha = clamp(k * 1.4);
-    ctx.font = `900 ${Math.round(W * 0.13)}px Cap`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = W * 0.02; ctx.strokeStyle = '#1a3a7a'; ctx.strokeText('DANIEL', 0, 0); ctx.fillStyle = '#fff'; ctx.fillText('DANIEL', 0, 0);
-    ctx.font = `700 ${Math.round(W * 0.04)}px Fred`; ctx.fillStyle = '#ffe9a8'; ctx.fillText('(me)', 0, W * 0.1); ctx.restore(); };
-  const both = (...fs) => (ctx, W, H, t) => fs.forEach(f => f && f(ctx, W, H, t));
 
   // ============================================================================================ per-frame helpers
   // the upstairs by day / evening / sunrise: stand-in on, the runner down, the sconces' glow
@@ -500,8 +451,16 @@ export default function act1(E) {
     gd.position.copy(U(sp.x, 0, sp.z)); gd.rotation.set(0, -PI / 2 + (hash(k, 9) - 0.5) * 0.5, 0); if (o.each) o.each(gd, k); } };
   const TOPPLE = (gd, k, t0, dir = 1) => { const x = clamp((E.T - t0) / 0.35); if (x <= 0) return; const e = spr(E.T - t0, 7, 0.5); gd.rotation.z = dir * 1.45 * Math.min(1, e); gd.position.y += 0.05 * Math.sin(PI * x); };
 
-  // ============================================================================================ SHOTS
+  // ============================================================================================ SHOTS (docs/shotlist_r8.md S01-S16)
+  // The r8 cut: fov 85 (CAM.fov), heads by `head:` / distance, the bounded drift presets, eased beats on words, shots across
+  // lines (`cont`), short dissolves during moves. No 2D cards, counters, name cards, floor diagrams or sparkles: every beat reads
+  // from the world (the props, the black floor's own ripples, the actors, the camera).
   const shots = {}, sub = {};
+  const { B: BT } = E;
+  const D0 = { v: 0.25, yaw: 0.4, pitch: 0.15, push: 0.25, mode: 'wander' }, DF = { v: 0.2, yaw: 0.12, pitch: 0.08, push: 0.2, mode: 'wander' }, DR = { v: 0.07, yaw: 0.5, pitch: 0.2, push: 0.3, mode: 'wander' };
+  // D1: short shots (< 4 s) with a near L: one-way drift (the wander presets pass through zero speed: 31 % of act 1 measured
+  // under 0.1 fw/s with them, the reference 8-17 %); DP: a far L in a big room, push only (no orbit to swing the lens out)
+  const D1 = { v: 0.26, yaw: 0.25, pitch: 0.12, push: 0.35 }, DP = { v: 0.22, yaw: 0, pitch: 0.1, push: 0.35 };
   const qE = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
   // body attitude without touching the Euler order (resetChar zeroes the rotation every frame; the order must stay XYZ):
   const pitch = (id, a, roll = 0) => CH[id].g.quaternion.multiply(qE(a, 0, roll));           // about the body's own X: a < 0 = falls forward
@@ -510,47 +469,87 @@ export default function act1(E) {
   const night = (k = 0.55) => { CUR.fill = k; };
   const coolAt = (p, k = 2.5, d = 9) => { cool.position.copy(p); cool.intensity = k; cool.distance = d; };
   const hideHats = id => { if (CH[id]) CH[id].g.traverse(n => { if (n.isMesh && /hat|satchel|bag|souwest/i.test(n.name)) hideNow(n); }); };
+  const AW = (i, w, fb) => { const x = E.lineWordTime(i, w, E.shotStart(i)); return x === null ? fb : x; };   // absolute word time
 
-  // ---------------------------------------------------------------- 0 "In this town, after sunset, every floor turns into black water."
-  shots[0] = (u, t, d) => {
-    if (tagIs('town')) {
-      look('a1sunset', v3(0, 0, 0)); show(ST.town);
-      // the windows come on house by house through the shot (a pure function of the shot time)
-      for (const w of ST.townWins) { const k = clamp((u * 1.6 - 0.15 - w.k * 0.7) / 0.12); w.m.emissive.set(0xffc060); w.m.emissiveIntensity = 1.6 * k; }
-    } else {
-      // inside the family's living room: the floor turns black from the window wall toward the lens, "floor" -> "water"
-      look('a1sunsetLR', LV(0, 0, 1)); livOn();
-      const a = wd('floor') - 0.15, b = wd('water') + 0.35, k = clamp((t - a) / (b - a));
-      if (ST.livWater) ST.livWater.set({ front: [LIV.x, LIV.z + 6.6, 0.2 + ease(k) * 13.4, 1], fd: [0, -1], glint: 1.4, amp: 0.3 });
-      lrSun.position.copy(LV(3.0, 2.6, 4.4)); lrSun.intensity = 2.2; prac.position.copy(LV(3.0, 2.0, -5.6)); prac.intensity = 2.4;
-      keyAt(LV(1, 1.5, -1), 1.4, v3(2, 2.6, -2.5), 0xffb070);
+  // ---------------------------------------------------------------- 0-1 THE HOOK (S01, 0.00 to "Nobody", one unbroken shot)
+  // "In this town, after sunset, every floor turns into black water. Touch it, and it pulls you under."
+  // Daniel at the hall window at sunset in frame 1; on "every" he runs for his room ahead of the black, which spreads from the
+  // window (the front reaches his bed foot on "black"); he jumps up onto the bed foot. On "Touch" he pokes the black with a
+  // yardstick, on "pulls" the water yanks it out of his hand and under, and he jerks back.
+  // r8 fix: he stands ON his duvet (top 1.03 at x -3.1..-0.49; the footboard rail is x -0.48..-0.32, top 1.27), not on the
+  // footboard line x -0.3 where he hung in the air in front of it
+  const DUVET = 1.01, BEDX = -1.15, WIN = U(7.2, 0, -2.2), POKE = U(0.9, SET.WY ?? 0.05, -0.6);
+  // Daniel's door folded back flat against the hall's +Z wall (the leaf at -90 deg stood in the hall as a big black slab
+  // in the hook and line 13): hinge (0, 0.9), leaf 1.8 long, the wall at z 2.2 -> up to ~133 deg is clear of the wall
+  // and, in this act's frames only, the leaf's navy lifted (a gated material getter: an emissive copy of the same navy) so the
+  // open leaf reads as his blue door, not a black slab at the frame edge; other acts see sets.js's own material untouched
+  let doorT = -1, doorHooked = false;
+  const hookDoor = () => { if (doorHooked || !(SET.danDoor && SET.danDoor.isObject3D)) return; doorHooked = true; SET.danDoor.traverse(n => { if (!n.isMesh || !/^Door/.test(n.material.name || '')) return;
+    let base = n.material; const lit = base.clone(); lit.emissive = base.color.clone().multiplyScalar(0.42); lit.emissiveIntensity = 1;
+    Object.defineProperty(n, 'material', { configurable: true, get: () => (doorT === E.T ? lit : base), set: v => { base = v; } }); }); };
+  const danDoorWide = () => { hookDoor(); doorT = E.T; if (SET.danDoorOpen) SET.danDoorOpen(1); if (SET.danDoor && SET.danDoor.isObject3D) SET.danDoor.rotation.y = -PI / 2 - 0.72; else if (ST.danDoor) ST.danDoor.rotation.y = -PI / 2; };
+  const stick = (() => { const g = gate(grp(world, v3(0, -50, 0), 0, 'A1Yardstick'));
+    const t = canvasTex(32, 512, (c, w, h) => { c.fillStyle = '#e8c45a'; c.fillRect(0, 0, w, h); c.fillStyle = '#3a2a14'; for (let y = 0; y < h; y += 16) c.fillRect(0, y, y % 64 ? 8 : 16, 2); });
+    mesh(new THREE.BoxGeometry(0.06, 0.018, 1), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }), g, [0, 0, 0.5]); return g; })();
+  const stickTo = (a, b) => { show(stick); stick.position.copy(a); stick.lookAt(b); stick.scale.set(1, 1, Math.max(0.01, a.distanceTo(b))); };
+  const handW = (id, side = 'R') => { const j = CH[id].P[side === 'R' ? 'ArmR' : 'ArmL'], e = armEnd(id, side); j.updateMatrixWorld(true); return j.localToWorld(v3(0, e.y + 0.1 * e.w, 0)); };
+  const hook = T => {
+    const tSun = AW(0, 'sunset', 1.44), tEv = AW(0, 'every', 2.22), tBl = AW(0, 'black', 3.34), tTo = AW(1, 'touch', 4.3), tPu = AW(1, 'pulls', 4.98), tUn = AW(1, 'under', 5.38);
+    look(T < tSun + 0.2 ? 'a1sunset' : 'a1evening', U(7.2, 0, 0)); upOn({ sconce: 1.2 });   // a1 looks: sets.js's window shaft (a flat wedge when the lens stands in it) stays off
+    danDoorWide(); doorLit(2.5); noShaft();   // hunt fix: the shaft's hard wedge showed on the first frames (t 0-0.4)
+    // the black: from the window, ~6 u/s, it reaches the bed foot (7.8 u) on "black", the whole floor ~2 s later
+    const t0 = tEv - 0.25, dist = Math.max(0, (T - t0) * 6.0);
+    if (T > t0 && SET.floorFront) SET.floorFront('up', dist / 21.7, WIN);
+    // the run: window -> his doorway (x 0.55, floor), then a real jump: crouch take-off, an arc over the footboard rail
+    // (feet clear 1.27 + margin at x -0.4), the landing on the duvet with a knee dip; a run stride never leaves the floor
+    const tR = tEv - 0.12, tJ = tR + 0.72, tL = tJ + 0.36, tB = tL + 0.18, X0 = 0.55;
+    if (T < tR) S('dan', U(7.0, 0, -1.0), -2.5, { t: T, face: 'normal', lookAt: U(7.4, 2.4, -3.0), lookW: 0.4 });
+    else if (T < tJ) { const k = clamp((T - tR) / (tJ - tR));
+      S('dan', U(lerp(7.0, X0, k * (2 - k) * 0.85 + 0.15 * k), 0, lerp(-1.0, 0, k)), PI / 2, { t: T, walk: T * 15, amp: 1, run: true, face: 'shock' }); }
+    else if (T < tL) { const k = clamp((T - tJ) / (tL - tJ)), x = lerp(X0, BEDX, k), y = lerp(0, DUVET, k) + 1.05 * Math.sin(PI * k);
+      S('dan', U(x, y, 0), PI / 2, { t: T, face: 'shock', act: [[0, 'jump']] });
+      limb('dan', 'LegL', 0.65 * Math.sin(PI * k)); limb('dan', 'LegR', 0.45 * Math.sin(PI * k));          // knees tucked over the rail
+      limb('dan', 'ArmL', -0.4 * Math.sin(PI * k), 0, -0.5 * Math.sin(PI * k)); limb('dan', 'ArmR', -0.4 * Math.sin(PI * k), 0, 0.5 * Math.sin(PI * k)); }
+    else {
+      // on the duvet facing the hall; the landing dip, the poke (one arm, the yardstick in his right hand), the yank, the jerk back
+      const poke = holdW(T, tTo - 0.3, tPu + 0.02), jerk = holdW(T, tPu + 0.04), land = Math.max(0, 1 - (T - tL) / 0.3);
+      const bp = U(BEDX - 0.12 * jerk, DUVET - 0.05 * Math.sin(PI * Math.min(1, (T - tL) / 0.3)), 0.05);
+      S('dan', bp, face2(bp, POKE.clone().setY(bp.y)) + PI, { t: T, face: T < tB + 0.35 ? 'shock' : T > tPu ? (T > tUn + 0.2 ? 'worried' : 'shock') : 'worried',
+        point: 0.9 * poke, scared: 0.45 * jerk, calm: true, lookAt: POKE.clone().setY(0.4), lookW: 0.8 * (1 - jerk) });
+      if (land > 0) { limb('dan', 'LegL', 0.35 * land); limb('dan', 'LegR', 0.35 * land); }
+      pitch('dan', -0.22 * poke + 0.16 * jerk);
+      if (T > tB + 0.2) {
+        const h = handW('dan', 'R');
+        if (T < tPu) { const held = h.clone().add(v3(0.55, -0.5, 0.05)), tip = held.lerp(POKE, ease(poke)); stickTo(h, tip); }
+        else { const s = clamp((T - tPu) / 0.32); if (s < 1) { const tip = POKE.clone().add(v3(0, -1.6 * ease(s), 0)), a = h.clone().lerp(POKE, ease(s)); a.y -= 0.9 * s * s; stickTo(a, tip); } }
+      }
+      SET.ring(POKE.x, POKE.z, tTo - 0.02, 0.7); SET.ring(POKE.x, POKE.z, tPu, 1.4); SET.ring(POKE.x, POKE.z, tPu + 0.4, 0.8);
     }
+  };
+  shots[0] = () => { hook(CUR.T); cam(); };
+  // S02 "Nobody comes back up.": the empty hall over the black, the last ring where the stick went under
+  shots[1] = () => {
+    if (tagIs('hook')) hook(CUR.T);
+    else { look('a1evening', U(7.2, 0, 0)); upOn({ sconce: 1.2 }); if (SET.black) SET.black('up', true); if (SET.danDoorOpen) SET.danDoorOpen(1);
+      const tPu = AW(1, 'pulls', 4.98); SET.ring(POKE.x, POKE.z, tPu + 0.4, 0.8); SET.floorLook({ amp: 0.22 }); }
     cam();
   };
   sub[0] = [
-    { tag: 'town', P: [62, 30, 80], L: [0, 3, 0], push: 0.08, pan: 4, roll: [0, 1.5], fov: 44 },                                        // 0a aerial, into the low sun
-    { at: 'every', tag: 'lr', fr: 'A1LIV', P: [5.4, 3.7, -5.0], P1: [5.0, 3.5, -4.4], L: [0.2, 0.1, 2.6], fov: 40 },                   // 0b the LR floor turns black
+    { tag: 'hook', fr: 'A1UP', P: [9.3, 1.55, 1.4], L: [7.3, 2.05, -1.6], drift: { v: 0.3, yaw: 0.15, pitch: 0.08, push: 0.05, mode: 'wander' }, ease: 'out',
+      beats: [{ at: 'town', P: [8.55, 1.74, 0.26], dur: 1.1, ease: 'out' },   // push past him to the window (a travel, not a dolly: the dolly factor would carry into every later beat)
+        BT.whipTo('every', [1.4, 0.75, 0.1], { dur: 0.55, lead: -0.05 }),                   // down to his doorway as the black arrives on the floor (r8 fix: not the bare black floor)
+        { at: 'turns', P: [2.45, 1.55, -0.8], dur: 1.0, ease: 'inOut' },                      // along the hall after him, onto his doorway's line (his folded-back door leaf stays out at the left edge)
+        BT.whipTo('black', [-0.75, 1.75, -0.15], { dur: 0.7, ease: 'out' })] },              // onto him standing on his duvet, the black in front of the bed
   ];
-
-  // ---------------------------------------------------------------- 1 "Touch it, and it pulls you under. Nobody comes back up."
-  const RING1 = LV(-4.0, 0, 2.4);
-  shots[1] = (u, t, d) => {
-    look('a1moonLR', LV(-3, 0, 1)); livOn(); night(0.35);
-    const tU = E.shotStart(1) + wd('touch') - 0.1;
-    if (ST.livWater) ST.livWater.set({ rings: [[RING1.x, RING1.z, tU, 1.3], [RING1.x, RING1.z, tU + 0.35, 0.7]], amp: lerp(0.35, 0.12, seg(u, 0.55, 1)), glint: 2.8 });
-    bubbles([[RING1.x, 0.05 + LIV.y, RING1.z, tU, wd('nobody') - wd('touch') + 0.1, 0.18]]);
-    coolAt(LV(-3.2, 3.2, 3.6), tagIs('still') ? 4.0 : 2.2, tagIs('still') ? 12 : 9); if (tagIs('still')) night(0.6);
-    cam();
-  };
   sub[1] = [
-    { fr: 'A1LIV', P: [-1.3, 0.95, 4.3], L: [-4.0, 0.06, 2.3], push: 0.08, fov: 38 },                                                // 1a low over the water: a ring, bubbles
-    { at: 'nobody', tag: 'still', fr: 'A1LIV', P: [-0.6, 3.2, 6.0], L: [-4.4, 0.6, 1.6], push: -0.1, fov: 40 },                                    // 1b high: it goes still (PULL-OUT)
+    { cont: true, tag: 'hook', beats: [BT.push('touch', 0.88, 1.0, { ease: 'out' }), BT.crane('pulls', -8, { dur: 0.8 })] },
+    { at: 'nobody', tag: 'still', fr: 'A1UP', P: [2.4, 0.55, 1.2], L: [9.0, 0.3, -0.9], drift: DR, thump: 0.5 },    // S02 dread 1 (r8 fix: 0.55 high: the drift took a 0.32 lens to 0.07 over the water and the near plane cut it)
   ];
 
   // the path: sets.js's KIT_pizza1..6 (its chair -> fridge line) when it has them, else this act's own kitchen layout
   const BOX = REAL.KIT && MAP.KIT_pizza6 ? [1, 2, 3, 4, 5, 6].map(k => MAP['KIT_pizza' + k].clone()) : [[2.9, 0.2], [1.7, -0.8], [0.3, -1.7], [-1.2, -2.5], [-2.8, -3.3], [-4.4, -4.0]].map(([x, z]) => K(x, 0, z));
   const CHAIR = REAL.KIT && MAP.KIT_chair ? MAP.KIT_chair.clone() : K(4.0, 0, 1.4), SEAT_Y = REAL.KIT && MAP.KIT_seat ? MAP.KIT_seat.y - KIT.y : 0.75, FRIDGE = K(-6.4, 0, -5.4), FFRONT = K(-6.0, 0, -4.15);
-  // ---------------------------------------------------------------- 2 "So at sunset, wherever you are, you stay there till morning."
+  // ---------------------------------------------------------------- 2 "So at sunset, wherever you are, you stay there till morning." (S03 couch, S04 kid)
   const SEAT = { mom: LV(-0.75, 0, -3.42), dad: LV(0.75, 0, -3.42) };
   const couchPair = (t, up, fM, fD) => {
     S('mom', SEAT.mom, PI, { t, sit: true, face: fM, scared: 0.3 * up, calm: true, lookAt: LV(-0.5, 0, 1.0), lookW: 0.5 * up });
@@ -568,10 +567,9 @@ export default function act1(E) {
       lrSun.position.copy(LV(2.5, 2.4, 3.6)); lrSun.intensity = 2.0; prac.position.copy(LV(3.0, 2.0, -5.6)); prac.intensity = 2.6;
       keyAt(LV(0, 1.6, -3.4), 1.6, v3(1.2, 1.4, 3.4), 0xffb070);
     } else {
-      // another house: a kid on a kitchen chair, the black spreading in a ring toward the chair legs
+      // another house: a kid on a kitchen chair, the black spreading toward the chair legs
       look('a1sunsetKIT', K(-2, 0, 2.7)); kitOn(); kitWin(0xff9a50, 1.2);
       const KC = CHAIR, KCAM = K(6.8, 1.6, 4.6), chair = SET.kChair || ST.kchair;
-      // the black arrives from the window wall (-Z) and runs in under the table and the chair legs
       if (ST.kitWater) ST.kitWater.set({ front: [KIT.x, KIT.z - 6.9, lerp(8.6, 10.6, clamp(CUR.su)), 1], fd: [0, 1], glint: 1.3 });
       const a = face2(KC, KCAM) + PI + 0.35;
       if (chair) chair.rotation.y = a + PI;   // the chair's seat front faces the way its sitter faces
@@ -583,11 +581,13 @@ export default function act1(E) {
     cam();
   };
   sub[2] = [
-    { tag: 'couch', fr: 'A1LIV', L: [0, 1.75, -3.4], a: 0, e: -4, r: 6.2, push: 0.06, fov: 44 },                                          // 2a Mom and Dad yank their feet up
-    { at: 'you#1', tag: 'kid', fr: 'A1KIT', P: [6.8, 1.6, 4.6], L: [CHAIR.x - KIT.x, 1.4, CHAIR.z - KIT.z - 0.2], push: 0.08, fov: 40 },                            // 2b a kid freezes on a kitchen chair
+    { tag: 'couch', fr: 'A1LIV', P: [1.7, 0.75, 0.6], L: [0.0, 1.55, -3.4], drift: D1,
+      beats: [BT.crane('sunset', 9, { dur: 0.6 }), BT.whip('wherever', -38, { dur: 0.6, lead: 0.2 })] },
+    { at: 'you#1', tag: 'kid', fr: 'A1KIT', P: [6.0, 1.35, 5.2], L: [3.6, 1.45, 3.3], dis: 0.15, drift: D1,                // S04, dissolved in during the whip
+      beats: [BT.whipTo(0, [2.5, 1.35, 2.7], { dur: 0.55, ease: 'out' }), BT.pullOut('stay', 1.4, 15, { dur: 0.8 })] },   // alone on the chair over the black till morning
   ];
 
-  // ---------------------------------------------------------------- 3 "Furniture is safe, like islands. Small stuff floats."
+  // ---------------------------------------------------------------- 3 "Furniture is safe, like islands. Small stuff floats." (S05)
   const FLOAT = { sneaker: LV(1.45, 0, -0.35), rduck: LV(-0.9, 0, 1.1), remote: LV(2.7, 0, -2.4) };
   const floaters = (t, o = {}) => {
     const wy = LIV.y + 0.045;
@@ -599,26 +599,27 @@ export default function act1(E) {
     tvLight.position.copy(LV(0, 1.6, 5.2)); tvLight.intensity = 2.4 + 0.8 * f; };
   shots[3] = (u, t, d) => {
     look('a1moonLR', LV(0, 0, -1)); livOn(); night(0.45);
-    if (ST.livWater) ST.livWater.set({ glint: 2.8, rings: [[FLOAT.rduck.x, FLOAT.rduck.z, E.shotStart(3) + 0.3, 0.4]] });
+    if (ST.livWater) ST.livWater.set({ glint: 2.8, rings: [[FLOAT.rduck.x, FLOAT.rduck.z, E.shotStart(3) + 0.3, 0.4], [FLOAT.sneaker.x, FLOAT.sneaker.z, E.shotStart(3) + wd('floats'), 0.5]] });
     tvFlicker(); couchPair(t, 1, 'worried', 'normal');
     floaters(t); coolAt(LV(0.5, 4.2, 1.5), 3.0, 11);
-    const tSafe = wd('safe'), tSm = subT('small');
-    CUR.overlay = tagIs('wide') ? card('FURNITURE = SAFE', null, iconCheck, snap(u, (tSafe - 0.05) / d, 6, 0.5)) : card('SMALL STUFF = FLOATS', null, iconWave, snap(u, (tSm + 0.08) / d, 6, 0.5));
     cam();
   };
   sub[3] = [
-    { tag: 'wide', fr: 'A1LIV', P: [5.8, 5.0, 5.4], L: [-0.2, 0.5, -1.8], push: 0.06, roll: [0, 1], fov: 44 },                            // 3a the islands
-    { at: 'small', tag: 'small', fr: 'A1LIV', P: [3.6, 1.05, 2.4], L: [1.2, 0.15, -0.3], push: 0.08, fov: 40 },                            // 3b the sneaker bobs (duck + remote beyond)
+    { tag: 'wide', fr: 'A1LIV', P: [5.9, 3.4, 4.6], L: [-0.5, 1.05, -2.0], drift: DP,                                // r8 fix: aimed up at the islands (the black floor no longer fills the bottom half)
+      beats: [BT.orbit('islands', 14, { dur: 0.8 }), { at: 'small', P: [3.6, 0.55, 2.6], dur: 0.9, ease: 'out' },   // down to the floaters at water level
+        BT.whipTo('small', [1.2, 0.15, 0.4], { dur: 0.9, ease: 'out' })] },
   ];
 
-  // ---------------------------------------------------------------- 4 "You can stand on it for three seconds. Then it sinks."
+  // ---------------------------------------------------------------- 4 "You can stand on it for three seconds. Then it sinks." (S06)
+  // the tin robot marches to the table edge, hops onto the floating sneaker on "stand", the sneaker dips a little more each
+  // second (the count is in the dip and the black creeping up its sides, no numbers), and on "sinks" both go under.
   const TBL_EDGE = LV(1.0, 0.75, -0.95);
   shots[4] = (u, t, d) => {
     look('a1moonLR', LV(1, 0, -0.4)); livOn(); night(0.45);
     const wy = LIV.y + 0.045, tSt = wd('stand'), t3 = wd('three'), tSe = wd('seconds'), tTh = wd('then'), tSk = wd('sinks'), tA = E.shotStart(4);
-    // the tin robot marches along the table to its edge, hops down onto the sneaker on "stand", keeps marching on the spot
     const R = PROP.robot; show(R); const hop = clamp((t - (tSt - 0.25)) / 0.32);
-    const sink = clamp((t - tSk + 0.1) / 0.75), dip = (t > tSt + 0.05 ? 0.06 : 0) + 0.06 * clamp((t - t3) / (tSk - t3)) + sink * 0.6;
+    const sink = clamp((t - tSk + 0.1) / 0.75), tick = k => clamp((t - k) / 0.12);
+    const dip = (t > tSt + 0.05 ? 0.05 : 0) + 0.035 * (tick(t3) + tick(tSe) + tick(tTh)) + sink * 0.6;   // one dip per counted second
     show(PROP.sneaker); bob(PROP.sneaker, FLOAT.sneaker.clone().setY(wy - 0.12 - dip), 0.3, t > tSt ? 0.35 : 1, 0.5);
     PROP.sneaker.rotation.z += sink * 0.5; PROP.sneaker.userData.creep.uWY.value = wy; PROP.sneaker.userData.creep.uCreep.value = lerp(-0.02, 0.45, clamp((t - t3) / (tSk + 0.2 - t3)));
     const top = PROP.sneaker.localToWorld(v3(0, 0.6, 0.1));
@@ -628,20 +629,18 @@ export default function act1(E) {
     const wk = E.T * 9, LG = ['LegL', 'LegR'].map(n => R.getObjectByName(n)), KY = R.getObjectByName('Key');
     LG.forEach((l, k) => { if (l) l.rotation.x = 0.5 * Math.sin(wk + k * PI); }); if (KY) KY.rotation.z = E.T * 4;
     R.userData.creep.uWY.value = wy; R.userData.creep.uCreep.value = lerp(-0.02, 0.3, sink);
-    if (ST.livWater) ST.livWater.set({ glint: 2.8, rings: [[FLOAT.sneaker.x, FLOAT.sneaker.z, tA + tSt + 0.05, 1], [FLOAT.sneaker.x, FLOAT.sneaker.z, tA + tSk, 1.2], [FLOAT.sneaker.x, FLOAT.sneaker.z, tA + tSk + 0.4, 0.7]] });
-    bubbles([[FLOAT.sneaker.x, wy, FLOAT.sneaker.z, tA + tSt, 0.5, 0.2], [FLOAT.sneaker.x, wy, FLOAT.sneaker.z, tA + t3, d, 0.24]]);
+    const fx = FLOAT.sneaker.x, fz = FLOAT.sneaker.z;
+    if (ST.livWater) ST.livWater.set({ glint: 2.8, rings: [[fx, fz, tA + tSt + 0.05, 1], [fx, fz, tA + t3, 0.45], [fx, fz, tA + tSe, 0.45], [fx, fz, tA + tTh, 0.5], [fx, fz, tA + tSk, 1.2], [fx, fz, tA + tSk + 0.4, 0.7]] });
     floaters(t, { noSneaker: true }); tvFlicker(); couchPair(t, 1, 'worried', 'normal');
-    coolAt(FLOAT.sneaker.clone().add(v3(0.8, 2.6, 1.4)), 2.4, 7);
-    // 1 / 2 / 3 on "three", "seconds", "then"
-    if (tagIs('count')) { const n = t >= tTh - 0.04 ? 3 : t >= tSe - 0.04 ? 2 : 1, t0 = n === 3 ? tTh : n === 2 ? tSe : t3; CUR.overlay = bigNum(n, spr(t - t0 + 0.04, 7, 0.45)); }
+    coolAt(FLOAT.sneaker.clone().add(v3(0.8, 2.6, 1.4)), 3.6, 7);
     cam();
   };
   sub[4] = [
-    { fr: 'A1LIV', P: [3.6, 1.45, 1.8], L: [1.1, 0.5, -0.6], push: 0.08, fov: 40 },                                                    // 4a the robot hops onto the sneaker
-    { at: 'three', tag: 'count', fr: 'A1LIV', P: [3.1, 0.95, 1.4], L: [1.4, 0.3, -0.35], push: 0.1, fov: 38 },                         // 4b 1, 2, 3 and it sinks
+    { tag: 'count', fr: 'A1LIV', P: [2.5, 0.42, 2.3], L: [0.95, 0.35, -0.1], dis: 0.15, drift: D1,                     // dissolved in during S05's descent
+      beats: [BT.push('three', 0.8, 1.1, { ease: 'in' }), BT.crane('sinks', -18, { dur: 0.6, lead: -0.1 })] },
   ];
 
-  // ---------------------------------------------------------------- 5 "My neighbor once hopped to his fridge on pizza boxes, for a snack."
+  // ---------------------------------------------------------------- 5-6 "My neighbor once hopped to his fridge on pizza boxes, for a snack. Every box sank behind him." (S07)
   const boxes = (sinkFrom = null) => { const wy = KIT.y + 0.045; BOX.forEach((p, k) => { const b = PROP.pizza[k]; show(b); let dy = 0, s = 0;
       if (sinkFrom) { s = clamp((E.T - sinkFrom[k]) / 0.7); dy = s * 0.4; b.userData.creep.uCreep.value = lerp(0.0, 0.2, s); } else b.userData.creep.uCreep.value = 0.0;
       b.userData.creep.uWY.value = wy; bob(b, p.clone().setY(wy - 0.035 - dy), k * 0.37, sinkFrom ? 0.6 : 0.5, k * 0.4); b.rotation.x += 0.35 * s; }); };
@@ -660,17 +659,16 @@ export default function act1(E) {
     if (ST.fdoor && open > 0.01) { show(ST.fdoor, ST.finside); ST.fdoor.rotation.y = -1.7 * Math.min(1.05, open); fridgeLight.position.copy(K(-6.2, 1.8, -3.7)); fridgeLight.intensity = 3.4 * Math.min(1, open); }
     S(NB, np.p, np.dir, { t, face: t < wd('hopped') - 0.1 ? 'normal' : 'happy', act: np.air > 0.05 ? [[0, 'jump']] : undefined, reach: open * 0.7, lookAt: FRIDGE.clone().setY(KIT.y + 2.0), lookW: 0.6 });
     const ts = hopTimes(), rings = []; for (let k = 1; k <= Math.min(np.k, 6); k++) rings.push([BOX[k - 1].x, BOX[k - 1].z, tA + ts[k - 1] + 0.22, 0.9]);
-    if (ST.kitWater) ST.kitWater.set({ glint: 2.6, rings: rings.slice(-8) });
-    if (np.k > 0 && np.k <= 6) bubbles([[BOX[np.k - 1].x, KIT.y + 0.05, BOX[np.k - 1].z, tA + (np.land || t), 0.5, 0.22]]);
+    if (ST.kitWater) ST.kitWater.set({ glint: 1.0, rings: rings.slice(-8) });   // a low moon glint: the full one is a white blob on the box path
     hoodLight.position.copy(K(7.0, 3.4, -1.2)); hoodLight.intensity = 1.8; coolAt(K(-0.6, 4.6, -0.8), 3.6, 13);
     cam();
   };
   sub[5] = [
-    { fr: 'A1KIT', trk: [NB, [0, 1.2, 0], 0.7], P: [-1.8, 2.8, 4.2], L: [2.2, 2.2, 2.2], push: 0.06, fov: 44 },                                                    // 5a the man on his chair, the box path to the fridge
-    { at: 'fridge', fr: 'A1KIT', trk: [NB, [0, 1.5, 0], 0.85], P: [-5.8, 2.3, 2.9], P1: [-3.8, 2.5, 1.4], L: [0, 1.5, 0], roll: [0, 1.5], fov: 44 }, // 5b box, box, box: tracking with him
+    { tag: 'nbr', fr: 'A1KIT', trk: [NB, [0, 1.6, 0], 1], L: [0, 0, 0], a: 48, e: 12, head: 0.055, hm: 0.58, drift: DF,
+      beats: [BT.orbit('fridge', -20, { dur: 0.8 }), BT.crane('snack', -8, { dur: 0.5 })] },
   ];
 
-  // ---------------------------------------------------------------- 6 "Every box sank behind him. He slept on the fridge till morning."
+  // ---------------------------------------------------------------- 6 "...He slept on the fridge till morning." (S07 runs on, S08 sunrise)
   const FTOP = K(-6.4, 3.0, -5.4);
   shots[6] = (u, t, d) => {
     const tA = E.shotStart(6);
@@ -683,9 +681,8 @@ export default function act1(E) {
       if (cl < 0.7) { const k = cl / 0.7; S(NB, FFRONT.clone().add(v3(0, 2.75 * ease(k), -0.12 * k)), PI, { t, climb: 1, face: k < 0.5 ? 'shock' : 'happy' }); }
       else { const k = (cl - 0.7) / 0.3; S(NB, FTOP.clone().add(v3(-0.9, 0.25 * (1 - k), 0.55 * (1 - k))), -PI / 2, { t, face: 'happy', hold: 0.6, lie: k > 0.5 }); if (k > 0.5) lieTo(NB, -PI / 2); }
       show(PROP.jar); handOn(PROP.jar, NB, 'L', 1.0, [PI, 0, 0]);
-      if (ST.kitWater) ST.kitWater.set({ glint: 2.6, rings: sinkT.map((s, k) => [BOX[k].x, BOX[k].z, s, 1]).slice(0, 8) });
-      bubbles(BOX.map((p, k) => [p.x, KIT.y + 0.05, p.z, sinkT[k], 0.9, 0.3]));
-      hoodLight.position.copy(K(7.0, 3.4, -1.2)); hoodLight.intensity = 1.6; coolAt(K(-3.4, 4.6, -2.2), 3.6, 12);
+      if (ST.kitWater) ST.kitWater.set({ amp: 0.12, glint: 0.3, rings: sinkT.map((s, k) => [BOX[k].x, BOX[k].z, s, 1]).slice(0, 8) });   // low glint: the moon lobe was a white cloud on the water
+      hoodLight.position.copy(K(7.0, 3.4, -1.2)); hoodLight.intensity = 2.2; coolAt(K(-3.4, 3.8, -1.4), 4.0, 10);
       if (ST.fdoor) { show(ST.fdoor); ST.fdoor.rotation.y = -1.75; }
     } else {
       look('a1sunriseKIT', K(-6.4, 3, -5.4)); kitOn(); kitWin(0xffb080, 1.3);
@@ -694,7 +691,7 @@ export default function act1(E) {
       // on his side, head toward +X, face toward the room (+Z) and the lens: qZ(-90) . qY(180)
       S(NB, FTOP.clone().add(v3(-1.15, 0.42 + 0.01 * br, -0.05)), 0, { t, lie: true, face: FC('f_snore', 'closed'), calm: true }); CH[NB].g.quaternion.copy(qE(0, 0, -PI / 2)).multiply(qE(0, PI, 0));
       limb(NB, 'LegR', -0.9, 0, 0.15); limb(NB, 'ArmL', 0.4, 0, 0.6);
-      if (PROP.jar.parent !== world) world.add(PROP.jar);   // 6a left it in his hand (handOn re-parents); hugged on the fridge top now
+      if (PROP.jar.parent !== world) world.add(PROP.jar);   // the sink shot left it in his hand (handOn re-parents); hugged on the fridge top now
       show(PROP.jar); PROP.jar.position.copy(FTOP).add(v3(-0.45, 0.62, 0.32)); PROP.jar.rotation.set(0.2, 0, 1.4); PROP.jar.scale.setScalar(1);
       show(PROP.blanket); PROP.blanket.position.copy(FTOP).add(v3(-0.75, 0.5 + 0.012 * br, 0.0)); PROP.blanket.rotation.set(0, 0, 0);
       keyAt(FTOP, 2.0, v3(3.0, 1.2, 3.2), 0xffb080);
@@ -702,190 +699,197 @@ export default function act1(E) {
     cam();
   };
   sub[6] = [
-    { tag: 'sink', fr: 'A1KIT', P: [1.2, 2.5, 3.6], L: [-3.8, 2.6, -3.2], push: 0.06, fov: 40 },  /* QA: look 0.6 higher, his head was at the top edge */                                       // 6a every box sinks; he makes the fridge
-    { at: 'he', tag: 'sleep', fr: 'A1KIT', P: [-4.0, 4.9, 0.0], L: [-5.7, 3.4, -5.2], push: 0.08, fov: 40 },                            // 6b dawn: asleep on the fridge
+    { cont: true, tag: 'sink', beats: [BT.whipTo('every', [-5.0, 1.9, -3.7], { dur: 0.65 }), BT.push('behind', 0.85, 0.8)] },   // r8 fix: him on the fridge front AND the last boxes sinking behind him (not the bare black floor)
+    { at: 'he', tag: 'sleep', fr: 'A1KIT', P: [-2.9, 3.5, -2.3], L: [-5.6, 3.3, -5.3], drift: D1, beats: [BT.push('fridge', 0.92, 1.0)] },   // S08 sunrise
   ];
 
-  // ---------------------------------------------------------------- 7 "I'm Daniel, and I trip over everything. I'd sink on the first box."
+  // ---------------------------------------------------------------- 7 "I'm Daniel, and I trip over everything. I'd sink on the first box." (S09 walk + trip, S10 box)
   shots[7] = (u, t, d) => {
-    const tD = wd('daniel');
+    const tD = wd('daniel'), tTr = wd('trip');
     if (!tagIs('box')) {
       look(LK('day', 'a1day'), U(3, 0, 0)); upOn();
-      if (ST.danDoor) ST.danDoor.rotation.y = -PI / 2 * 1.02;
-      if (tagIs('walk')) {
-        // out of his room toward us, waving on "Daniel"
-        const k = clamp(t / subT('trip'));
-        walk('dan', U(0.4, 0, 0), U(2.5, 0, 0), k, t, { speed: 7, face: t > tD - 0.1 ? 'happy' : 'normal', act: [[tD - 0.1, 'hello', { upper: 'T' }]], lookAt: 'cam', lookW: 0.6 });
-        CUR.overlay = nameCard(spr(t - tD + 0.05, 7, 0.45));
-      } else {
-        // he trips over NOTHING on the flat runner and faceplants; lifts his head, glasses on (dazed)
-        hideSeg('HallWallR_0', 'HallWallR_1', 'HallWallR_0Mesh', 'HallWallR_1Mesh');
-        const st = t - subT('trip'), f = clamp((st - 0.2) / 0.32), x = lerp(2.6, 3.6, clamp(st / 0.52));
-        if (f <= 0) walk('dan', U(2.6, 0, 0), U(3.6, 0, 0), clamp(st / 0.52), t, { speed: 7, face: 'normal' });
+      danDoorWide();
+      const tW = tTr - 0.25;   // he walks out toward the lens, waves on "Daniel", and trips over NOTHING on "trip"
+      if (t < tW) walk('dan', U(0.6, 0, 0), U(1.8, 0, 0), clamp(t / tW), t, { speed: 7, face: t > tD - 0.1 ? 'happy' : 'normal', act: [[tD - 0.1, 'hello', { upper: 'T' }]], lookAt: 'cam', lookW: 0.6 });
+      else {
+        // the faceplant on the flat runner; lifts his head, glasses on (dazed)
+        const st = t - tW, f = clamp((st - 0.2) / 0.32), x = lerp(1.8, 2.15, clamp(st / 0.52));
+        if (f <= 0) walk('dan', U(1.8, 0, 0), U(2.15, 0, 0), clamp(st / 0.52), t, { speed: 7, face: 'normal' });
         else { S('dan', U(x, 0.12 * ease(f), 0), -PI / 2, { t, act: [[0, 'whoa']], face: f < 0.6 ? 'shock' : FC('f_dazed', 'shock') }); pitch('dan', -1.42 * ease(f));
           limb('dan', 'ArmL', 2.4 * ease(f)); limb('dan', 'ArmR', 2.4 * ease(f)); limb('dan', 'Head', 0.9 * seg(st, 0.8, 1.1)); }
       }
       keyAt(U(3, 1.6, 0), 1.0, v3(1.5, 2.0, 3.0), 0xfff0d0);
     } else {
-      // IMAGINED (memory grade): Daniel on ONE pizza box in the black kitchen, wobbling, the box tipping, black over its edge
+      // IMAGINED: Daniel on ONE pizza box in the black kitchen, wobbling, the box tipping, black over its edge
       const IB = BOX[2];
       CUR.memory = true; look('a1memoryKIT', IB); kitOn(); kitWin(0x1a2a4a, 0.25); night(0.6);
       const st = CUR.st, wy = KIT.y + 0.045, b = PROP.pizza[2]; show(b); const tip = seg(st, 0.35, 1.3);
       b.position.copy(IB).setY(wy - 0.035 - 0.08 * tip); b.rotation.set(0.3 * tip, 0, -0.16 * Math.sin(st * 9) * (1 - tip * 0.5)); b.userData.creep.uWY.value = wy; b.userData.creep.uCreep.value = 0.05 + 0.3 * tip;
-      S('dan', IB.clone().setY(wy + 0.06 - 0.1 * tip), face2(IB, K(0.8, 0, 2.8)) + PI, { t, face: 'f_c_terror', act: [[0, 'whoa']], armsUp: 0.3 + 0.2 * Math.sin(st * 11), lookAt: 'cam', lookW: 0.3 });
+      S('dan', IB.clone().setY(wy + 0.06 - 0.1 * tip), face2(IB, K(0.8, 0, 2.8)) + PI, { t, face: 'f_c_terror', act: [[0, 'whoa']], armsUp: 1.05 + 0.06 * Math.sin(st * 11), lookAt: 'cam', lookW: 0.3 });
       pitch('dan', 0.1 * Math.sin(st * 7) + 0.2 * tip, 0.14 * Math.sin(st * 5.3));
       const tB = E.shotStart(7) + subT('box');
       if (ST.kitWater) ST.kitWater.set({ glint: 2.2, rings: [[b.position.x, b.position.z, tB + 0.1, 1], [b.position.x, b.position.z, tB + 0.7, 1.3]] });
-      bubbles([[b.position.x, wy, b.position.z, tB + 0.3, 2.5, 0.3]]);
       coolAt(IB.clone().add(v3(1.8, 3.2, 2.2)), 3.0, 9);
     }
     cam();
   };
   sub[7] = [
-    { tag: 'walk', fr: 'A1UP', P: [7.4, 1.35, 1.1], L: [2.2, 1.65, 0], push: 0.06, fov: 40 },                                              // 7a "I'm Daniel": walks out, waves, name card
-    { at: 'trip', tag: 'trip', fr: 'A1UP', P: [4.9, 1.1, 6.6], L: [4.6, 0.7, 0], push: 0.05, fov: 40 },                                  // 7b side: he trips over nothing (R_0 hidden)
-    { at: "i'd", tag: 'box', fr: 'A1KIT', P: [BOX[2].x - KIT.x + 2.6, 1.9, BOX[2].z - KIT.z + 3.4], L: [BOX[2].x - KIT.x, 1.35, BOX[2].z - KIT.z], push: 0.08, roll: [0, 3], fov: 40 },                 // 7c imagined: the first box
+    { tag: 'walk', fr: 'A1UP', P: [6.6, 1.15, 1.1], L: [2.2, 1.45, 0], drift: D1,
+      beats: [BT.crane('trip', -14, { dur: 0.6 }), { at: 'everything', lookTo: [3.7, 0.45, 0.0], dur: 0.7, ease: 'out' }, { at: 'everything', P: [7.4, 0.5, 0.6], dur: 0.7, ease: 'out' }] },
+    { at: "i'd", tag: 'box', fr: 'A1KIT', P: [-0.4, 0.45, 1.6], L: [-1.9, 0.6, -0.8], dis: 0.18, drift: D1,               // S10 imagined, up from the box to his face
+      beats: [BT.whipTo(0, [-1.9, 1.6, -0.8], { dur: 0.8, ease: 'out' })] },
   ];
 
-  // ---------------------------------------------------------------- 8 "My little sister, Mia, is scared of the dark."
+  // ---------------------------------------------------------------- 8 "My little sister, Mia, is scared of the dark." (S11)
   shots[8] = (u, t, d) => {
     look('a1nightMR', U(19, 0, 0)); upOn(); night(0.3);
     if (ST.miaWater) ST.miaWater.set({ glint: 2.4, tint: 0x8a96a8 });
-    show(ST.nightlight, ST.clock, PROP.duvet); setClock(9, 0); for (const m of ST.nightGlowM) { m.emissive.set(0xffe08a); m.emissiveIntensity = 0.9; }
+    show(ST.nightlight, ST.clock); setClock(9, 0);
+    // r8 fix: sets.js's gd_duvet_lap (folded to her waist, the hump over her legs) replaces this act's pink dome
+    if (SET.miaDuvet) SET.miaDuvet('lap'); for (const m of ST.nightGlowM) { m.emissive.set(0xffe08a); m.emissiveIntensity = 0.9; }
     nlLight.position.copy(U(19.5, 1.45, -1.6)); nlLight.intensity = 3.0;
-    // Mia sits up against her pillow, the duvet pulled over her lap, hugging herself, eyes wide on the nightlight; a small tremble
-    // (an R6 lying flat under a duvet does not read at this distance: sitting up keeps her face on the lens)
-    const tr = 0.006 * Math.sin(E.T * 31);
-    S('mia', U(19.35, 0.14 + tr, 0.05), PI / 2, { t, sit: true, face: FC('f_peek', 'scared'), calm: true, lookAt: tagIs('high') ? U(16.2, 2.2, 2.2) : U(19.55, 1.25, -1.85), lookW: 0.75 }); // QA: in 8b she peers at the dark doorway (the lens side); looking at the nightlight showed only the back of her head
-    PROP.duvet.position.copy(upAt(18.2, 0.06 + (tagIs('high') ? 0.04 * seg(CUR.su, 0.3, 0.8) : 0), 0.05));
+    // Mia sits up against her pillow, the duvet over her lap, hugging herself, eyes wide on the nightlight; a small tremble;
+    // on "scared" she sinks a little lower under the duvet as the camera pulls away into the dark room
+    const tr = 0.006 * Math.sin(E.T * 31), low = holdW(t, wd('scared'));
+    // on the sheet (seat 0.87, hips x 19.15-19.35, legs under the hump): the sit clip keeps the root at standing height, so
+    // the root is lowered by the leg length less half its depth (act2's seatY); "sinks lower" on "scared" is 0.04 at most
+    const seat = 0.87 + 0.19 * (CH.mia.sc / CH.dan.sc) - 2 * CH.mia.sc;
+    S('mia', U(19.25, seat + tr - 0.04 * low, 0.05), PI / 2, { t, sit: true, face: FC('f_peek', 'scared'), calm: true, lookAt: U(19.55, 1.25, -1.85), lookW: 0.75 });
+    limb('mia', 'ArmL', -1.05, 0, 0.12); limb('mia', 'ArmR', -1.05, 0, -0.12);   // hands down on the duvet over her lap, not two blocks held out
     if (ST.slippers) { ST.slippers.position.set(17.2, 0.06 + 0.012 * Math.sin(E.T * 3), 1.9); ST.slippers.rotation.set(0.05 * Math.sin(E.T * 2.4), 0.5, 0.05 * Math.sin(E.T * 2.9)); }
     coolAt(U(18.6, 3.6, 2.6), 1.2, 7);
     cam();
   };
   sub[8] = [
-    { fr: 'A1UP', P: [17.6, 2.5, -4.4], L: [19.1, 1.55, 0.0], push: 0.06, fov: 40 },                                                     // 8a past the nightlight: Mia peeks out
-    { at: 'scared', tag: 'high', fr: 'A1UP', P: [16.6, 3.6, 4.6], L: [19.4, 0.8, -0.6], push: 0.05, fov: 44 },                           // 8b high: one little light in the dark room
+    { tag: 'mia', fr: 'A1UP', P: [17.9, 1.7, -2.0], L: [19.2, 1.3, 0.0], dis: 0.15, drift: D1,                             // her face turned to the nightlight
+      beats: [BT.pullOut('scared', 2.0, 18, { dur: 0.8 })] },
   ];
 
-  // ---------------------------------------------------------------- 9 "She made me promise, "If I ever scream at night, you'll come.""
+  // ---------------------------------------------------------------- 9 "She made me promise, "If I ever scream at night, you'll come."" (S12)
   let MIA_DOOR = U(15.75, 0, 0.15), DAN_AT = U(14.45, 0, -0.2);
   const pairAt = i => { MIA_DOOR = U(15.75, 0, i === 9 ? 0.15 : -0.15); DAN_AT = U(14.45, 0, i === 9 ? -0.2 : 0.2); };
+  // r8 fix: sets.js's additive window shaft reads as a hard flat wedge across the frame when the lens is in / near it (lines
+  // 11-12, the low lenses down the hall): hidden in those frames only (found once by its signature: additive, renderOrder 6)
+  let SHAFT = null; const noShaft = () => { if (SHAFT === null) SHAFT = world.children.find(o => o.isMesh && o.renderOrder === 6 && o.material && o.material.blending === THREE.AdditiveBlending && o.geometry.attributes.color) || false; if (SHAFT) hideNow(SHAFT); };
+  // hunt fix: lent to act2 (lines 14 / 16: the same black door slab and the same shaft wedge flashing on the sunset->night change)
+  SET.a1DoorLift = () => { hookDoor(); doorT = E.T; }; SET.a1NoShaft = () => noShaft();
   const eveningHall = (focus) => { look(LK('evening', 'a1evening'), focus); upOn({ sconce: 1.3 }); prac.position.copy(U(9.4, 3.3, 1.7)); prac.intensity = 1.8; };
-  const pair = (t, fM, fD, talkM) => {
-    S('mia', MIA_DOOR, face2(MIA_DOOR, DAN_AT) + PI, { t, face: fM, talk: talkM, lookAt: DAN_AT.clone().setY(UP.y + 2.65), lookW: 0.9 });
-    S('dan', DAN_AT, face2(DAN_AT, MIA_DOOR) + PI, { t, face: fD, lookAt: MIA_DOOR.clone().setY(UP.y + 1.5), lookW: 0.9 });
+  const pair = (t, fM, fD, danCam = 0) => {
+    S('mia', MIA_DOOR, face2(MIA_DOOR, DAN_AT) + PI, { t, face: fM, lookAt: DAN_AT.clone().setY(UP.y + 2.65), lookW: 0.9 });
+    S('dan', DAN_AT, face2(DAN_AT, MIA_DOOR) + PI + 0.4 * Math.min(1, danCam), { t, face: fD, lookAt: danCam > 0.5 ? U(13.0, UP.y + 1.75, -1.9) : MIA_DOOR.clone().setY(UP.y + 1.5), lookW: 0.9 });
     limb('dan', 'Torso', -0.12); };
   shots[9] = (u, t, d) => {
     eveningHall(U(15, 0, 0)); pairAt(9);
     const tE = wd('ever'), quote = t > wd('if') - 0.05;
-    pair(t, quote ? 'f_c_talk_open' : 'f_c_tears', t > tE ? 'happy' : 'normal', quote);
-    // Mia holds out her pinky (her left hand, toward him)
-    const pk = snap(u, 0.08, 5, 0.5); limb('mia', 'ArmL', 1.2 * pk, 0, -0.2 * pk);
-    handOn(PROP.handM, 'mia', 'L', 1.0);
-    if (tagIs('side')) hideSeg('HallWallR_2', 'HallWallR_2Mesh');
-    keyAt(U(15.1, 1.6, 0), 1.6, tagIs('side') ? v3(-1.0, 1.4, 2.4) : v3(-2.6, 1.2, 1.4), 0xffb070);
+    pair(t, quote ? 'f_c_talk_open' : 'f_c_tears', t > tE ? 'happy' : 'normal');
+    // Mia holds her arm out to him for the promise (her left, toward him; no hand prop)
+    const pk = holdW(t, 0.25); limb('mia', 'ArmL', 0.95 * pk, 0, -0.12 * pk);
+    hideSeg('HallWallR_2', 'HallWallR_2Mesh');   // the lens sits at the +Z wall line
+    keyAt(U(15.1, 1.6, 0), 1.6, v3(-1.0, 1.4, 2.4), 0xffb070);
     cam();
   };
   sub[9] = [
-    { tag: 'side', fr: 'A1UP', P: [15.0, 1.35, 5.8], L: [15.1, 1.45, 0], push: 0.06, fov: 40 },                                          // 9a side two-shot (R_2 hidden)
-    { at: 'ever', fr: 'A1UP', P: [11.2, 2.15, 2.0], L: [15.75, 1.5, 0.15], push: 0.08, fov: 40 },                                         // 9b OTS over Daniel onto Mia
+    { tag: 'side', fr: 'A1UP', L: [15.15, 1.55, 0.0], a: -48, e: 2, r: 3.2, drift: { ...D0, v: 0.34 },
+      beats: [BT.orbit('if', -22, { dur: 0.65 }), BT.push('scream', 0.8, 1.0)] },                                      // to the OTS onto Mia
   ];
 
-  // ---------------------------------------------------------------- 10 "I promised. With my fingers crossed."
+  // ---------------------------------------------------------------- 10 "I promised. With my fingers crossed." (S13)
   shots[10] = (u, t, d) => {
     eveningHall(U(15, 0, 0)); pairAt(10);
-    const hook = snap(u, 0.12, 5, 0.5);
-    pair(t, 'happy', 'happy', false);
-    // the pinky hook (his right, her left) and, behind his back, his left hand with the fingers crossed
-    limb('mia', 'ArmL', 1.2, 0, -0.2); limb('dan', 'ArmR', 1.1 * hook, 0, 0.2 * hook); limb('dan', 'ArmL', -1.0, 0, 0.3);
-    handOn(PROP.handM, 'mia', 'L', 1.0); handOn(PROP.handP, 'dan', 'R', 1.0); handOn(PROP.handX, 'dan', 'L', 0.6); PROP.handX.position.add(v3(-1.0, 1.6, -0.8)); // QA_STORY: was scale 0.75 at the wrist point, which sat ~0.35 u off his arm block: a huge loose hand cut by the right edge, the crossed fingers did not read; now smaller, under the arm end, the crossed fingers against his dark trousers
-    keyAt(U(14.6, 1.4, 0), 1.6, tagIs('behind') ? v3(-1.6, 1.0, -1.6) : v3(1.4, 1.2, -1.8), 0xffb070);
+    const hook2 = holdW(t, 0.05), tC = wd('crossed'), gl = holdW(t, tC - 0.25);
+    pair(t, 'happy', gl > 0.3 ? 'grin' : 'happy', gl);
+    // the promise: his right arm out to her left (the arm blocks meet, no hand props); his LEFT arm tucked behind his back
+    // (the camera's side), and on "crossed" a guilty grin and a glance to the lens. No finger geometry: the words carry it.
+    limb('mia', 'ArmL', 0.95, 0, -0.12); limb('dan', 'ArmR', 0.95 * hook2, 0, 0.12 * hook2);
+    limb('dan', 'ArmL', -0.32, 0, 0.3);    // back and in: the arm block ends behind his hip
+
+    keyAt(U(14.6, 1.4, 0), 1.6, v3(-1.6, 1.0, -1.6), 0xffb070);
     cam();
   };
   sub[10] = [
-    { fr: 'A1UP', P: [19.6, 1.65, 0.9], L: [14.5, 1.6, 0.15], push: 0.06, fov: 40 },                                                  // 10a OTS over Mia onto Daniel: the promise
-    { at: 'fingers', tag: 'behind', fr: 'A1UP', P: [11.1, 1.95, -2.0], P1: [11.25, 1.95, -1.9], L: [14.1, 0.75, -0.06], L1: [14.15, 0.77, -0.02], push: 0.06, roll: [0, 1.5], fov: 40 }, // 10b behind him: crossed fingers (QA_STORY: look 0.2 lower so the crossed hand sits above the caption)
+    // r8 fix: a medium two-shot in profile from the -Z side (his left side, the tucked arm toward the lens), Daniel's face
+    // readable; on "with" a slow push onto him as he grins to the lens. No hand close-up.
+    // a medium two-shot from behind his left shoulder (the -Z side): his left arm tucked behind his back toward the lens, Mia
+    // beyond facing him; on "with" a slow push as he turns his head back over his shoulder to the lens with a guilty grin
+    { tag: 'behind', fr: 'A1UP', P: [12.9, 1.75, -1.9], L: [14.95, 1.5, 0.0], dis: 0.12, drift: D1,                      // dissolved in during S12's push
+      beats: [{ at: 'with', lookTo: [14.6, 1.65, 0.1], dolly: 0.94, dur: 0.9, ease: 'inOut' }] },
   ];
 
-  // ---------------------------------------------------------------- 11 "Every evening, Mia lined up stuffed animals down the hall, from my door to hers."
+  // ---------------------------------------------------------------- 11 "Every evening, Mia lined up stuffed animals down the hall, from my door to hers." (S14 THE PLANT)
+  // the line is the twist's evidence: evenly spaced, door to door, read by the camera alone. Six are down; she sets the last three
+  // as she works back to her own door (the lion, the unicorn, the puppy at her door).
+  const PLANT = [0.3, 1.4, 2.5];
   shots[11] = (u, t, d) => {
-    eveningHall(U(8, 0, 0));
-    if (tagIs('lay')) {
-      // she sets the elephant on Spot_5 with both hands; Spot_1..4 already in a row; the rest of the armful waits by her feet
-      guardsAt(4); const st = CUR.st, sp = SPOT[4], el = PROP.guards[4], set = seg(st, 0.2, 0.7);
-      const mp = U(sp.x + 0.8, 0, sp.z + 0.15); S('mia', mp, face2(mp, U(sp.x, 0, sp.z)) + PI, { t, face: 'happy', hold: 0.8 * (1 - set), reach: 0.7 * set, lookAt: U(sp.x, 0.3, sp.z), lookW: 0.9 });
-      limb('mia', 'Torso', -0.35 * set);
-      show(el); el.position.copy(U(sp.x + 0.35 * (1 - set), 0.95 * (1 - set), sp.z)); el.rotation.set(0, -PI / 2, 0);
-      for (const [k, dx, dz] of [[5, 0.7, 0.9], [6, 1.25, 0.75], [7, 1.0, 1.35], [8, 1.6, 1.2]]) { const gd = PROP.guards[k]; show(gd); gd.position.copy(U(sp.x + dx, 0, sp.z + dz)); gd.rotation.set(0, -PI / 2 + k, 0); }
-    } else if (tagIs('row')) {
-      guardsAt(8); const st = CUR.st, sp = SPOT[8], pu = PROP.guards[8], set = seg(st, 0.15, 0.6);
-      const mp = U(sp.x + 0.55, 0, 0.35); S('mia', mp, face2(mp, U(sp.x, 0, 0)) + PI, { t, face: 'happy', reach: 0.7 * set, lookAt: U(sp.x, 0.3, 0), lookW: 0.9 });
-      limb('mia', 'Torso', -0.35 * set);
-      show(pu); pu.position.copy(U(sp.x + 0.25 * (1 - set), 0.8 * (1 - set), sp.z)); pu.rotation.set(0, -PI / 2, 0);
-    } else {
-      guardsAt(9); S('mia', U(15.9, 0, 0.1), PI / 2, { t, face: 'happy', lookAt: 'cam', lookW: 0.6 });
-      limb('mia', 'ArmL', 0.3, 0, -0.9); limb('mia', 'ArmR', 0.3, 0, 0.9);   // hands on hips, proud
-    }
+    eveningHall(U(8, 0, 0)); noShaft();
+    guardsAt(6);
+    const st = CUR.st; let j = 0; while (j < 2 && st > PLANT[j] + 0.5) j++;
+    const at = q => U(SPOT[6 + q].x + 0.4, 0, 0.95);
+    let mp;
+    if (j > 0 && st < PLANT[j] - 0.05) { const a = PLANT[j - 1] + 0.5, b = PLANT[j] - 0.05; mp = at(j - 1).lerp(at(j), clamp((st - a) / (b - a)));
+      walk('mia', at(j - 1), at(j), clamp((st - a) / (b - a)), t, { speed: 6, face: 'happy', hold: 0.8 }); }
+    else { mp = at(j); const set = seg(st, PLANT[j], PLANT[j] + 0.45), sp = SPOT[6 + j];
+      S('mia', mp, face2(mp, U(sp.x, 0, sp.z)) + PI, { t, face: 'happy', hold: 0.8 * (1 - set), reach: 0.7 * set, lookAt: U(sp.x, 0.3, sp.z), lookW: 0.9 });
+      limb('mia', 'Torso', -0.35 * set); }
+    for (let q = 0; q <= j; q++) { const k = 6 + q, gd = PROP.guards[k], sp = SPOT[k], set = seg(st, PLANT[q], PLANT[q] + 0.45), held = mp.clone().add(v3(-0.3, 0.8, 0));
+      show(gd); gd.position.lerpVectors(held, U(sp.x, 0, sp.z), ease(set)); gd.rotation.set(0, -PI / 2 + (hash(k, 9) - 0.5) * 0.5 * set, 0); }
     keyAt(U(10, 1.6, 0), 1.0, v3(0, 2.0, 1.5), 0xffb070);
     cam();
   };
   sub[11] = [
-    { tag: 'lay', fr: 'A1UP', P: [1.7, 1.3, 1.45], L: [8.9, 0.85, -0.1], push: 0.06, fov: 40 },                                          // 11a from his door: she lays them down
-    { at: 'stuffed', tag: 'row', fr: 'A1UP', P: [0.6, 0.6, -1.3], L: [9.0, 0.38, 0.2], push: 0.08, fov: 38 },                             // 11b low along the floor: evenly spaced
-    { at: 'from', tag: 'line', fr: 'A1UP', P: [0.6, 4.4, 1.6], L: [10.0, 0.0, -0.3], push: 0.05, fov: 44 },                               // 11c high: the whole line, door to door
+    { tag: 'row', fr: 'A1UP', P: [0.35, 0.8, 1.6], L: [9.0, 0.75, -0.55], drift: DF,   // the +Z side: Mia works on the lens side of the line, clear of it
+      beats: [BT.track('down', [10.2, 0.75, -0.55], 1.0), { at: 'from', P: [1.6, 3.7, -1.0], dur: 0.9, ease: 'out' }] },  // up the wall: the whole even line, door to door
   ];
 
-  // ---------------------------------------------------------------- 12 ""They're guards," she said. "For the night.""
+  // ---------------------------------------------------------------- 12 ""They're guards," she said. "For the night."" (S15)
   shots[12] = (u, t, d) => {
-    eveningHall(U(5, 0, 0)); guardsAt(9);
+    eveningHall(U(5, 0, 0)); noShaft(); guardsAt(9);
     const bun = PROP.guards[2], sp = SPOT[2], tS = wd('said'), tF = wd('for');
     // she sits the bunny up, salutes it, then turns to the lens on "For the night", chin up
     const up = seg(t, 0.05, 0.45); bun.position.copy(U(sp.x, 0, sp.z)); bun.rotation.set(-0.5 * (1 - up), -PI / 2 + 0.7, 0);
-    const turn = snap(u, (tF - 0.1) / d, 4, 0.55), sal = snap(u, (tS - 0.3) / d, 6, 0.45);
-    const mp = U(5.3, 0, 0.6); S('mia', mp, lerp(face2(mp, U(sp.x, 0, sp.z)) + PI, PI / 2 + 0.55, turn), { t, face: FC('f_salute', 'happy'), talk: t < tS - 0.1 || t > tF - 0.05,
+    const turn = holdW(t, tF - 0.1), sal = ease(clamp((t - tS + 0.3) / 0.3)) * (1 - ease(clamp((t - tF + 0.25) / 0.35)));   // hunt fix: the sprung salute never fully came down (her arm stayed out, half a T)
+    const mp = U(5.3, 0, 0.6); S('mia', mp, lerp(face2(mp, U(sp.x, 0, sp.z)) + PI, PI / 2 + 0.55, Math.min(1, turn)), { t, face: FC('f_salute', 'happy'),
       lookAt: turn > 0.5 ? 'cam' : U(sp.x, 0.4, sp.z), lookW: 0.9, headX: turn > 0.5 ? -0.12 : 0 });
     limb('mia', 'ArmR', 0.9 * sal, 0, 2.3 * sal);
+    const tin = clamp(Math.min(1, turn)); limb('mia', 'ArmL', -0.9 * tin, 0, 0.1 * tin); limb('mia', 'ArmR', -0.9 * tin, 0, -0.1 * tin);   // hunt fix: arms in at her sides, not splayed
     keyAt(U(4, 1.6, 0.5), 1.4, v3(-1.6, 1.2, 1.2), 0xffb070);
     cam();
   };
   sub[12] = [
-    { fr: 'A1UP', P: [0.5, 1.15, 0.0], L: [5.1, 1.35, 0.5], push: 0.06, roll: [0, 1.5], fov: 40 },                                      // 12a low on Mia, the line behind her
+    { fr: 'A1UP', P: [2.4, 1.15, 0.3], L: [5.2, 1.3, 0.55], drift: D1, beats: [BT.pullOut('for', 1.45, 10, { dur: 0.75 }), BT.orbit('for', 15)] },   // low; as she turns to the lens the camera backs off: Mia standing guard in her line
   ];
 
-  // ---------------------------------------------------------------- 13 "Every morning, I tripped over a guard every two steps."
+  // ---------------------------------------------------------------- 13 "Every morning, I tripped over a guard every two steps." (S16)
+  // half asleep out of his room at sunrise, then a stumble every two steps, word-relative: duck "tripped", frog "guard",
+  // bunny "two", bear "steps"; each guard topples
   shots[13] = (u, t, d) => {
     look(LK('sunrise', 'a1sunrise'), U(3, 0, 0)); upOn();
-    if (ST.danDoor) ST.danDoor.rotation.y = -PI / 2 * 1.02;
-    const tT = wd('tripped'), tG = wd('guard'), tW = wd('two'), tS = wd('steps');
-    if (tagIs('out')) {
-      guardsAt(9); const k = clamp(t / subT('trip'));
-      walk('dan', U(-0.2, 0, 0.35), U(0.7, 0, 0.3), k, t, { speed: 5, sad: true, face: k > 0.5 ? 'f_c_talk_open' : 'blank' });
-      limb('dan', 'ArmR', 2.2, 0, -0.3);   // rubbing his eyes under the glasses
-    } else {
-      // a stumble every two steps, word-relative: duck "tripped", frog "guard", bunny "two", bear "steps"; each topples
-      hideSeg('HallWallR_0', 'HallWallR_1', 'HallWallR_0Mesh', 'HallWallR_1Mesh');
-      if (SET.danDoor) hideNow(SET.danDoor);   // his open door would stand between the side lens and his first steps
-      const hits = [tT, tG, tW, tS];
-      guardsAt(9, { each: (gd, k) => { if (k < 4) TOPPLE(gd, k, E.shotStart(13) + hits[k], k % 2 ? 1 : -1); } });
-      const st = t, xs = [0.6, ...SPOT.slice(0, 4).map(s => s.x + 0.05)], ts = [subT('trip'), ...hits.map(h => h + 0.05)];
-      let j = 0; while (j < ts.length - 1 && st > ts[j + 1]) j++;
-      const x = j < ts.length - 1 ? lerp(xs[j], xs[j + 1], clamp((st - ts[j]) / (ts[j + 1] - ts[j]))) : xs[xs.length - 1] + (st - ts[ts.length - 1]) * 0.9;
-      let wh = 0; for (const h of hits) { const dt = st - h; if (dt > -0.05 && dt < 0.4) wh = Math.max(wh, Math.sin(PI * clamp((dt + 0.05) / 0.45))); }
-      walk('dan', U(x - 0.01, 0, 0.3), U(x, 0, 0.3), 1, t, { speed: 6, face: st > tS ? FC('f_dazed', 'shock') : wh > 0.3 ? 'scared' : 'worried', act: wh > 0.05 ? [[0, 'whoa', { w: wh }]] : undefined });
-      CH.dan.g.position.copy(U(x, 0, 0.3)); pitch('dan', -0.35 * wh, 0.1 * wh * Math.sin(st * 13));
+    danDoorWide(); doorLit(2.5);
+    const tT = wd('tripped'), hits = [tT, wd('guard'), wd('two'), wd('steps')], t0 = tT - 0.4;
+    guardsAt(9, { each: (gd, k) => { if (k < 4) TOPPLE(gd, k, E.shotStart(13) + hits[k], k % 2 ? 1 : -1); } });
+    if (t < t0) { walk('dan', U(-0.2, 0, 0.3), U(0.6, 0, 0.3), clamp(t / t0), t, { speed: 5, sad: true, face: 'blank' }); limb('dan', 'ArmR', 2.2, 0, -0.3); limb('dan', 'ArmL', 0, 0, 0.42); }   // rubbing his eyes
+    else {
+      const xs = [0.6, ...SPOT.slice(0, 4).map(s => s.x + 0.05)], ts = [t0, ...hits.map(h => h + 0.05)];
+      let j = 0; while (j < ts.length - 1 && t > ts[j + 1]) j++;
+      const x = j < ts.length - 1 ? lerp(xs[j], xs[j + 1], clamp((t - ts[j]) / (ts[j + 1] - ts[j]))) : xs[xs.length - 1] + (t - ts[ts.length - 1]) * 0.9;
+      let wh = 0; for (const h of hits) { const dt = t - h; if (dt > -0.05 && dt < 0.4) wh = Math.max(wh, Math.sin(PI * clamp((dt + 0.05) / 0.45))); }
+      walk('dan', U(x - 0.01, 0, 0.3), U(x, 0, 0.3), 1, t, { speed: 6, amp: 0.45, face: t > hits[3] ? FC('f_dazed', 'shock') : wh > 0.3 ? 'scared' : 'worried', act: wh > 0.05 ? [[0, 'whoa', { w: wh, only: ['Torso', 'Head'] }]] : undefined });
+      // hunt fix: the whoa clip's arms (straight out to the sides, a T) replaced by a short forward catch
+      limb('dan', 'ArmL', -0.35 * wh, 0, 0.08 * wh); limb('dan', 'ArmR', -0.3 * wh, 0, -0.08 * wh);   // (back: toward the wide lens a forward arm reads as a T)
+      limb('dan', 'ArmL', 0, 0, 0.42); limb('dan', 'ArmR', 0, 0, -0.42);   // hunt fix: the low wide lens made his ~25 deg rest splay read as a T; arms in at his sides
+      CH.dan.g.position.copy(U(x, 0, 0.3)); pitch('dan', -0.35 * wh, 0.1 * wh * Math.sin(t * 13));
     }
     keyAt(U(2, 1.6, 0), 0.8, v3(-1.5, 1.6, 2.0), 0xffc0a0);
     cam();
   };
   sub[13] = [
-    { tag: 'out', fr: 'A1UP', P: [5.0, 1.25, -1.35], L: [0.6, 1.62, 0.3], push: 0.06, fov: 40 },                                         // 13a half asleep out of his room
-    { at: 'tripped', tag: 'trip', fr: 'A1UP', trk: ['dan', [0.4, 1.0, 0], 1], P: [1.9, 1.45, 6.4], P1: [6.6, 1.45, 6.4], L: [1.6, 1.0, 0.3], roll: [0, 1.5], fov: 40 }, // 13b side track
+    { tag: 'out', fr: 'A1UP', trk: ['dan', [0, 1.0, 0], 1], L: [0, 0, 0], a: 108, e: 6, head: 0.065, drift: DF,   // the -Z side of the hall: his open door leaf stays at the left edge
+      beats: [BT.crane('guard', -10, { dur: 0.45 }), BT.orbit('steps', -14, { dur: 0.6 })] },
   ];
 
   // ============================================================================================ sound
-  // web/story/cues.js OWNS THE SOUND (its header: object cues gated on the source being in frame, beats on words; cues an act
-  // pushes here are not mixed). This act only stages the sources so they are in frame where cues.js expects them: the black
-  // floor (registered in E.WATERS), the TV, the floaters, the robot, the pizza boxes, the fridge, the guards, clock, nightlight.
+  // web/story/cues.js OWNS THE SOUND (object cues gated on the source being in frame, beats on words); the engine adds the cut
+  // thumps from the cut list. This act only stages the sources where cues.js expects them: the black floor, the TV, the
+  // floaters, the robot, the pizza boxes, the fridge, the guards, the clock, the nightlight.
   const events = () => {};
 
   return { lines: [0, 13], shots, sub, events };
