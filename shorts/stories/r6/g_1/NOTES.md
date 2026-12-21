@@ -45,3 +45,6 @@ It passed all three cold listeners on the first draft, with clarity 9 from every
 - /home/user/j/shorts/stories/r6/g_1/ELEVENLABS.txt
 - /home/user/j/shorts/stories/r6/g_1/TITLE.md
 - Source draft: /tmp/claude-0/s/949951425115/scratchpad/story11/draft_v1.md
+
+## User recording (2026-12-21 22:02 UTC)
+The user's ElevenLabs take ends on "Now they call me Rainy Danny too." ("I don't mind." is not in the audio), so the last line was shortened in lines.json, SCRIPT.md and ELEVENLABS.txt to match. Prepared voice: /tmp/claude-0/s/949951425115/scratchpad/voice11 (src.wav 114.3 s, tr.json, cuts.json).

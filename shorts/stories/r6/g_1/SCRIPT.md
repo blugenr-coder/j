@@ -6,7 +6,7 @@
 
 **Climax action (one picture):** Sunset over a huge corn maze. Daniel on top of the scarecrow pole yells across the field, and far off to the left one tiny grey cloud pops up over the corn and starts raining.
 
-**Pact / callback:** "Driest kid in town" (6) and "I call her Rainy Mia" (10) pay off as Daniel's own cloud (37), "Two little clouds, side by side" (38) and "Now they call me Rainy Danny too. I don't mind." (39).
+**Pact / callback:** "Driest kid in town" (6) and "I call her Rainy Mia" (10) pay off as Daniel's own cloud (37), "Two little clouds, side by side" (38) and "Now they call me Rainy Danny too." (39).
 
 **Stats:** 39 lines, 379 words, ElevenLabs text 2,178 characters with tags (limit 2,900), about 1:40. One part. Linear, one afternoon into sunset, nobody hurt. Daniel says his name at line 6. Mia is on screen at 7. The crisis starts at 16 (the maze), the twist is at 27-29, the climax at 30-37. Explanation lines after the climax: 38 only.
 
@@ -86,7 +86,7 @@ Delivery tags are ElevenLabs v3 audio tags (not spoken, not in lines.json). "-" 
 | 36 | I hugged her. "You don't have to be brave for me." | Medium-wide: Daniel kneels and hugs her under her rain; arms around her shoulders, bodies not overlapping. | [softly] |
 | 37 | And for the first time since I was five, a cloud opened over me. | Daniel's face crumples; a small grey cloud forms over his head and starts raining. Mia looks up at it, amazed. | [softly] |
 | 38 | Dad says it rained there for an hour. Two little clouds, side by side. | Wide, pink sky: two little rain clouds side by side over the cornfield. | - |
-| 39 | People still call her Rainy Mia. Now they call me Rainy Danny too. I don't mind. | Next day, sunny: Mia with her duck umbrella, Daniel with a matching one; caption RAINY DANNY. Daniel shrugs and smiles. | [laughs] |
+| 39 | People still call her Rainy Mia. Now they call me Rainy Danny too. | Next day, sunny: Mia with her duck umbrella, Daniel with a matching one; caption RAINY DANNY. Daniel shrugs and smiles. | [laughs] |
 
 Pauses (pauses.json, 0-based): 0: 0.3, 4: 0.4 (end of the hook), 5: 0.3, 10: 0.3, 13: 0.4 ("Not one drop."), 14: 0.5 (she looks up for a "good job"), 21: 0.4 (no cloud), 25: 0.4 (the dark warning), 28: 0.6 (after the twist "There was no cloud because of me."), 31: 0.6 ("For a second, nothing."), 36: 0.5 (his own cloud), 37: 0.6 (before the last line).
 
