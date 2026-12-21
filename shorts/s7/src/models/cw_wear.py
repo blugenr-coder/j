@@ -338,6 +338,16 @@ def build_tee():
     reg = (slice(215, 292), slice(205, 300)); r0 = rgb[reg]
     grey = (r0.max(-1) > 0.35) & ~blue[reg]
     out[reg][grey] = tee[reg][grey]
+    # the hoodie's black hood opening is atlas background (not blue), so the repaint above left it dark: on the torso FRONT
+    # it is the V-notch under the chin (atlas x ~297-324, y ~205-305: the front face ends at x 316, its top bevel at 324),
+    # which read as a black beard under his mouth; on the torso TOP face (x 404-652, y 658-778) it is the round neck hole.
+    # Fill both (with their gutters) with the tee white at the surrounding cloth's median shade.
+    nz = 0.97 + 0.03 * fbm(1024, 5, (16, 32, 64))
+    for reg in ((slice(128, 384), slice(270, 346)), (slice(654, 795), slice(400, 656))):
+        dark = ~blue[reg] & (rgb[reg].max(-1) < 0.5)
+        sh = np.median(shade[reg][blue[reg]]) if blue[reg].any() else 0.95
+        fill = np.array([0.95, 0.95, 0.93]) * sh * nz[reg][..., None]
+        out[reg][dark] = fill[dark]
     img = Image.fromarray((np.clip(np.concatenate([out, al], -1), 0, 1) * 255).astype(np.uint8), 'RGBA')
     # a small faded print on the upper chest. On this atlas the torso front runs model-up = atlas +x (neck at x ~300),
     # model-right = atlas +y (centre y ~252), so the print is drawn upright and turned 90 degrees clockwise.

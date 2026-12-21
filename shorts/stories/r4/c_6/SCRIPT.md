@@ -1,129 +1,118 @@
-# MIA'S GUARDS (c_6, final of draft c-6 "Fourteen Jumps")
+# MIA'S GUARDS (c_6)
 
-**Rule (the only one):** In this town, after the sun goes down, if your feet touch the floor, the floor pulls you under.
-(Said once, not a new rule: it only takes people, so pillows and toys float on top, but they wobble like pool toys (line 3). That is why nobody hops around at night. Every other detail is a custom the rule causes.)
+**Rule (the only one):** In this town, after sunset, every floor turns into black water, and if you touch it, it pulls you under.
+(Shown, not added: lines 3-5 only spell out what that means in a house. At sunset, wherever you are, you stay there till morning (3). Furniture stands in the water like islands, so beds, couches and fridges are safe (4, 7). Small loose stuff floats, and you can stand on it for three seconds before it sinks (5), shown at once by the neighbor's pizza boxes (6-7). Every later line agrees: the neighbor stays on his fridge "till morning" (7); at sunset Daniel is on his bed and Mia on hers (17); Mom and Dad are "stuck downstairs" (24); every loose thing Daniel stands on sinks (29, 30, 35). Nobody ever touches the floor.)
 
-**Twist in one sentence:** Mia's "guards for monsters", the stuffed animals she dumped in the hallway every evening, one every two steps, were really a path from Daniel's door to her bed, so her clumsy brother could keep the promise he never meant.
+**Twist in one sentence:** Mia's "guards", the stuffed animals she lined up every evening from Daniel's door to hers, a guard every two steps, were really a path spaced exactly one of his jumps apart, so he could keep his promise and come when she screamed.
 
-**Climax action (one picture):** Daniel is stuck on one foot halfway down the black, moonlit hallway; Mia, kneeling on her bed right inside her open door, throws stuffed animals one at a time, each landing one jump in front of him, and yells the count "Seven! Eight!..." until he lands on her bed at "Fourteen!".
+**Climax action (one picture):** Daniel, stuck halfway down the black hall on his last sinking shoe, yells "Throw them!", and Mia throws the guards off her bed one at a time, each landing one jump in front of him, until a last huge jump lands him on her bed.
 
-**Stats:** 51 lines, 477 words, ElevenLabs text 2,737 characters (limit 2,900), about 1:57. One part. Linear, no flashback, no death on screen (victims are only candles in windows and floating pillows). The twist is about Mia, not a parent sacrifice; the ending is a rescue by the little sister, a night together, then a ritual and a kept promise.
+**Promise:** "If I ever scream at night, you'll come." (10), made "with my fingers crossed" (11) because Daniel trips over everything and "I'd sink on the first box" (8). Paid off in the twist, "So you can come when I scream." (38), and by the last line, "No crossed fingers." (42).
 
-## What changed in this pass (cold-listener fixes; shorter than before: 477 words, was 480; 2,737 characters, was 2,762)
-- **Mia's danger is now clear and visible.** The unexplained "floor bubbling by her bed" is cut. She screams, he shouts "STAY ON YOUR BED!", she is "too scared to listen" and yells "I'm coming to find you!" (23-24). When he opens his door he SEES her on the edge of her bed, one foot over the floor (27). Shouting failed, so he has to go; she only stays put because he is coming ("DON'T MOVE! I'M COMING!", 28; "Mia stayed on her bed by the door", 36).
-- **Light source.** "In the moonlight, the hall was black and rippling." (26). Shots use a hallway window and moonlight throughout the night scenes.
-- **Throw geometry.** Her bed is "by the door" (36) and the door is open (shown in 27), so she throws straight down the hall; each throw gets shorter as he gets closer, and one flies too far (40).
-- **Line 3 rewritten so "it" is never ambiguous:** "It only takes people. Pillows and toys float on top, but they wobble like pool toys."
-- **Victims now clearly die:** "All three slipped under." (5)
-- **"Number four" is clear:** "At school, everybody bets I'll be kid number four." (8), right after the three kids.
-- **The bubbling is explained by its own line:** "The floor bubbled under my sock, like it was waiting." (35). It appears only once.
-- **"One minute before sunset" now says why it matters:** "One minute later, the floor would've had me." (16)
-- **Swipe zone 9-14 tightened:** "I didn't mean it." and the trip lands one line sooner, with the stakes said out loud (15-16).
-- **The twist no longer depends on remembering line 14:** the payoff restates the spacing and explains it: "A guard every two steps. That's one jump, even for the clumsiest kid in town." (45), then "Every morning, I'd been tripping over a path." (46)
-- **The night is closed:** "She didn't let go till sunrise." (47) confirms they wait it out together, safe on her bed.
-- **No new rules.** Bubbling is shown only as danger under a foot, not as a mechanic.
+**Stats:** 42 lines, 427 words, ElevenLabs text 2,414 characters with tags (limit 2,900), about 1:45. One part. Linear, no flashback, nobody taken on screen. Daniel named at line 8. Sunset at line 17; Mia's danger at 18-23; climax 25-37 with a three-second clock; explanation lines after the climax: 38, 39, 40 only; then a 2-line ending (41-42).
+
+## What changed in this pass (Round 4)
+- **Shorter, not longer:** 42 lines, 435 -> 427 words, 2,421 -> 2,414 characters, and the setup middle is tighter (the old 4-line guards block is now 4 short lines that each carry a joke or a fight, and the sunset lands one line earlier, at 17).
+- **One clear night rule, every line agrees:** "every floor turns into black water. Touch it, and it pulls you under." (1-2) + "wherever you are, you stay there till morning" (3). The neighbor no longer seems to break it: he crosses once, crazily, and then "slept on the fridge till morning" (7). At sunset the story says where everyone is: "I was on my bed. She was on hers." (17); parents "stuck downstairs" (24).
+- **What is safe vs. loose is now plain:** "Furniture is safe, like islands. Small stuff floats." (4) / "You can stand on it for three seconds. Then it sinks." (5). The old "it sinks with you" (heard as a contradiction with "floats") is gone. The fridge is named as furniture by the gag itself (6-7).
+- **Daniel's clumsiness now matters at night, and explains the crossed fingers:** "I'm Daniel, and I trip over everything. I'd sink on the first box." (8), right after the pizza-box gag, then "I promised. With my fingers crossed." (11). The vague "In this town, that's a problem" and the contradictory "At night, nobody can come" are cut.
+- **Why Mia nearly steps off is clear:** her room is pitch dark, "She couldn't see where her bed ended." (22). She is crawling to the edge (21) and can't hear "STOP!" (23).
+- **The guards are clearly still usable:** "And every guard was on her bed, where I'd thrown them." (25) replaces "I'd thrown away every guard".
+- **Why Mia throws when she does:** Daniel yells "MIA! THE GUARDS! THROW THEM!" (31) once he is stuck. She had stopped screaming when she saw him coming (28), so this time she hears.
+- **Climax by ear, no long counting:** "She threw the duck. It landed right in front of me. Jump." (32) / "Bunny. Jump. Frog. Jump. Each one, exactly one jump ahead." (33). One at a time, a clear rhythm.
+- **"She knew every spot by heart" cut** (it half-gave away the twist). "Exactly one jump ahead" (33) is the action, and the twist (39) says why.
+- **Bear beat simplified:** the heavy bear "landed short" (34), so "Her bed was two jumps away. The bear was already sinking." (35) -> "Biggest jump of my life. I trip over everything. Not tonight." (36) -> "I crashed onto her bed." (37). No more "bear sank, one more jump".
+- **Kept:** the rule line, the pizza-box neighbor, the promise and crossed fingers, the guards, the duck faceplant, "They have to stay in the hall!", pillow/backpack/shoe/shoe, the twist ("They're a path"), "Every morning, I'd been tripping over a path." and "No crossed fingers."
 
 ## Cast
 | Who | Notes |
 |---|---|
-| Daniel (12), narrator | glasses, blue hoodie; clumsiest kid in town; hop record of three; Mia calls him "Danny" |
-| Mia (8), little sister | pajamas at night; puts out the "guards" every evening; throws them and counts at the climax |
-| Mom, Dad | one shot: frozen on the couch downstairs at 11:00 |
-| Kyle, bully | background only: holds up four fingers at Daniel (line 8), no line |
-| Crowd | frozen townspeople at sunset; gym classmates; school kids staring |
+| Daniel (12), narrator | glasses, blue hoodie (pajama bottoms at night); trips over everything; Mia calls him "Danny" |
+| Mia (8), little sister | pajamas at night; lines up the "guards" every evening; throws them at the climax |
+| Mom and Dad | one shot (24): stuck on the couch downstairs, feet up, black water around them |
+| Neighbor | gag (6-7): hops pizza boxes across his kitchen to the fridge, sleeps on top of it |
 
-**Key props:** stuffed animals (pink bunny with a paper GUARD badge, yellow duck, big brown bear, about ten others); Daniel's pillow, backpack, beanbag, two shoes, math book; Mia's nightlight; floating gym cushions; candles in three windows. The black floor: glossy black, slow ripples, bubbles only under a foot, objects bobbing and tipping on it like pool toys. Night light source: moonlight through the hall window.
+**Key props:** stuffed animals (yellow duck, pink bunny, green frog, big brown bear, a few more); Daniel's pillow, backpack, two sneakers; Mia's nightlight; pizza boxes. The black floor: glossy black water with slow ripples; furniture stands dry like islands; loose objects float and bob; anything stood on sinks over three seconds, black creeping up its sides. Night light source: moonlight through the window at the middle of the upstairs hall; Mia's room beyond her open door is pitch dark once the nightlight dies.
 
 ## Sets (6)
-1. Town street / aerial (sunset; dusk windows with candles)
-2. Living room (parents frozen on the couch at night; black stairs)
-3. School gym and school hallway (floating-cushion practice pool; staring kids)
-4. Upstairs hallway: long, Daniel's door at one end and Mia's open door at the other, a moonlit window, bathroom door, plant, laundry basket (KEY SET)
-5. Daniel's bedroom (bed right next to the door)
-6. Mia's bedroom (bed right inside the door, facing down the hall; nightlight)
+1. Town exterior (aerial at sunset; lit windows)
+2. Neighbor's kitchen (pizza boxes, fridge)
+3. Upstairs hallway: long and straight, Daniel's door at one end, Mia's open door at the other, moonlit window in the middle (KEY SET)
+4. Daniel's bedroom (bed right by the door)
+5. Mia's bedroom (bed right inside the open door, facing down the hall; nightlight)
+6. Living room (sunset couch shot, line 3; floor demo, lines 4-5; Mom and Dad stuck on the couch, line 24)
 
 ## Lines and shots (pauses.json index is 0-based = number - 1)
+Delivery tags for ElevenLabs in brackets live only in ELEVENLABS.txt, not in lines.json.
+
 | # | Line | Visible shot | Pause after (s) |
 |---|---|---|---|
-| 1 | In this town, after the sun goes down, if your feet touch the floor, the floor pulls you under. | Aerial push-in over a small town at sunset; through a lit window, a living-room floor turns glossy black and ripples like water. Caption card: the rule. |  |
-| 2 | And nobody it pulls under ever comes back up. | Close on the black rippling floor of an empty room at night: a ring of ripples spreads, then goes still. Nothing comes up. | 0.4 |
-| 3 | It only takes people. Pillows and toys float on top, but they wobble like pool toys. | Same black floor: a pillow, a stuffed toy and a rubber duck float on top, bobbing and tipping side to side like pool toys. |  |
-| 4 | So at sunset, everybody freezes right where they are. | Town street at sunset, wide: people freeze mid-step on porches, benches and car roofs as every floor and sidewalk turns black. |  |
-| 5 | This year, three kids tried hopping to the bathroom on pillows. All three slipped under. | Three lit windows in a row, each with a candle; inside each, a pillow floats alone on a black floor between a bed and a bathroom door, ripples settling. On-screen 1, 2, 3. |  |
-| 6 | In gym, we practice hopping on floating cushions. My record is three. | School gym: kids hop across cushions floating on a black practice pool; Daniel (12, glasses, blue hoodie) wobbles and flops off the third one. Big '3' pop-up. |  |
-| 7 | I'm the clumsiest kid in town. | Sidewalk, daytime: Daniel trips on perfectly flat pavement; his glasses fly off. Bonk SFX. |  |
-| 8 | At school, everybody bets I'll be kid number four. | School hallway: kids turn and stare as Daniel walks by; Kyle in the background holds up four fingers and grins. On-screen '#4?'. | 0.3 |
-| 9 | My little sister, Mia, is scared of the dark. | Mia's bedroom, night: Mia (8, pajamas) peeks out of her blanket at a tiny nightlight, eyes wide. |  |
-| 10 | One night she cried so hard, I told her, "If you ever scream, I'll come. I promise." | Mia's doorway before sunset: Daniel awkwardly pats her head; Mia sniffles and holds out her pinky; he hooks it. | 0.3 |
-| 11 | I didn't mean it. Nobody leaves their room at night. | Daniel in his own bed, rolling his eyes at the camera. |  |
-| 12 | Every evening before sunset, Mia dumped her stuffed animals all over the hallway. | Upstairs hallway, evening: Mia drops animals around the long hall, by the bathroom door, next to a plant, beside the laundry basket. It looks like random clutter. |  |
-| 13 | "They're guards," she said. "For monsters." | Mia sits the pink bunny up and salutes it like a soldier; close-up of its paper 'GUARD' badge. |  |
-| 14 | Every morning, I tripped over a guard every two steps. | Morning: Daniel walks down the hall half-asleep, stumbling over an animal every two steps (duck, bear, bunny). |  |
-| 15 | One evening, I tripped over her duck, one minute before sunset. | Hallway, orange sunset light: Daniel trips over the yellow duck and slams face-first onto the floor; through the hall window the sun touches the rooftops. |  |
-| 16 | One minute later, the floor would've had me. | Close on Daniel's hand on the floor boards as they start to darken at the edges; on-screen '0:59' ticking; he scrambles up. | 0.5 |
-| 17 | That was it. I threw every guard onto her bed. | Daniel scoops up every animal in big armfuls and flings them through Mia's doorway onto her bed (bed right inside the door). |  |
-| 18 | Mia yelled, "No! They have to stay out there!" | Mia in her doorway, fists clenched, face red, pointing at the hallway floor. |  |
-| 19 | "Keep your mess in YOUR room!" | Daniel yelling into Mia's room, red-faced. |  |
-| 20 | Mia cried. I slammed my door. And the sun went down. | Mia crying on her bed in a pile of animals; Daniel slams his door; the empty hallway floor turns black and rippling. | 0.6 |
-| 21 | At eleven, Mia's nightlight died. | Mia's room: the nightlight flickers and dies; only blue moonlight; clock 11:00. | 0.3 |
-| 22 | "DANNY! You promised!" | Mia sitting up in bed, screaming toward her open door. |  |
-| 23 | "MIA, STAY ON YOUR BED!" | Daniel sitting up in his bed (right next to his door), shouting at the closed door. |  |
-| 24 | She was too scared to listen. "I'm coming to find you!" | Mia sobbing, scooting to the edge of her bed, yelling toward the hall. |  |
-| 25 | Mom and Dad were stuck downstairs. Only I could reach her. | Living room: Mom and Dad frozen on the couch, looking up at the ceiling; the black floor and black stairs between them and upstairs. |  |
-| 26 | I opened my door. In the moonlight, the hall was black and rippling. | Daniel leans off his bed and opens his door: the long hallway floor is black and rippling, lit by moonlight from the hall window. |  |
-| 27 | I saw Mia on the edge of her bed, one foot over the floor. | Daniel's POV down the hall: through her open door at the far end, Mia on the edge of her bed, one bare foot dangling just above the black floor. |  |
-| 28 | "DON'T MOVE! I'M COMING!" | Daniel leaning out his door, screaming; Mia freezes and pulls her foot back up onto the bed. |  |
-| 29 | But not one guard was left to jump on. | Wide on the hallway: the black floor completely empty from his door to hers. |  |
-| 30 | So I threw everything I had. Pillow. Backpack. Beanbag. Shoes. Math book. | Daniel flings his pillow, backpack, beanbag, two shoes and a math book into the hall; each lands and floats, bobbing. |  |
-| 31 | I jumped and counted. "One! Two! Three!" | Daniel hops item to item, yelling; on-screen counter 1, 2, 3. |  |
-| 32 | "Four! Five! Six!" A new record. | Hops 4, 5, 6; he pumps a fist; on-screen 'NEW RECORD'. | 0.3 |
-| 33 | Then my stuff ran out. Stuck halfway, on one foot. | Daniel on one foot on the floating math book halfway down the hall, arms windmilling; nothing ahead of him. |  |
-| 34 | I couldn't go back. I couldn't go forward. | Wide: Daniel tiny in the middle of the black hall; his door far behind, Mia's door far ahead. |  |
-| 35 | The floor bubbled under my sock, like it was waiting. | Close on his sock an inch above the black floor; bubbles rise and pop right under it. | 0.5 |
-| 36 | Mia stayed on her bed by the door, hugging her guards. | Mia's doorway: her bed right inside it; Mia kneeling on the edge, arms full of the animals he threw there. |  |
-| 37 | "SEVEN!" She threw the duck. It landed one jump in front of me. | Mia throws the yellow duck down the hall; it lands and floats right in front of Daniel. Counter: 7. |  |
-| 38 | I jumped. | Daniel hops onto the duck; it bobs; he holds still. | 0.3 |
-| 39 | "Eight! Nine! Ten!" One throw, one jump. | Rapid throws and hops, each throw shorter as he gets closer: 8, 9, 10. |  |
-| 40 | "Eleven! Twelve!" The bunny flew too far. | 11 lands fine; the pink bunny (12) sails too far and lands way ahead. |  |
-| 41 | I jumped farther than ever. I wobbled. I didn't fall. | Daniel's huge one-foot leap, glasses flying up; he lands on the bunny, windmills, and stays up. |  |
-| 42 | "Thirteen!" The big bear, right in her doorway. | The big brown bear lands in Mia's doorway; Daniel hops onto it. Counter: 13. |  |
-| 43 | "FOURTEEN!" I landed on her bed. | Daniel tumbles onto Mia's bed. Counter: 14. | 0.5 |
-| 44 | Mia hugged me tight. "They're not for monsters, Danny. They're for you. In case I scream." | Mia hugging him tight, teary, whispering in his ear, the bear squashed between them. | 0.6 |
-| 45 | A guard every two steps. That's one jump, even for the clumsiest kid in town. | Top-down on the moonlit hallway: glowing outlines show where each guard sat every morning, lighting up one by one, an even line from his door to her bed, two steps apart; a ghost Daniel hops it in one jump each. |  |
-| 46 | Every morning, I'd been tripping over a path. | Same hallway in daylight, as he pictures it: the glowing outlines over the exact spots he used to trip on every morning; Daniel wipes his glasses. | 0.5 |
-| 47 | She didn't let go till sunrise. | Sunrise through Mia's window: both asleep on her bed, Mia still hugging Daniel's arm; the hallway floor turning normal. | 0.4 |
-| 48 | Now every evening, I help Mia put out her guards. | Next evening at sunset: Daniel and Mia set the animals down together; Daniel places the duck and salutes it. |  |
-| 49 | Just in case she screams. | Close on Mia's new nightlight beside a spare pack of batteries; Mia smiling at him. | 0.5 |
-| 50 | Back then, I didn't mean my promise. | Daniel holds out his pinky. | 0.4 |
-| 51 | Now I do. | Mia hooks it; the hallway floor turns black around the finished line of guards. |  |
+| 1 | In this town, after sunset, every floor turns into black water. | Aerial push-in over a small town as the sun sets; through a lit window, a living-room floor turns glossy black and ripples like water. Caption card: the rule. |  |
+| 2 | Touch it, and it pulls you under. Nobody comes back up. | Close on the black water in an empty room: a ring of ripples spreads, then goes still. Nothing comes up. | 0.4 |
+| 3 | So at sunset, wherever you are, you stay there till morning. | Sunset montage: a family yanks their feet up onto the couch as the floor goes black; a kid freezes on a kitchen chair. Caption: TILL MORNING. |  |
+| 4 | Furniture is safe, like islands. Small stuff floats. | Living room at night: couch, table and bookcase stand dry like islands; a sneaker and a rubber duck bob on the black water. Icons: FURNITURE = SAFE (check), SMALL STUFF = FLOATS. |  |
+| 5 | You can stand on it for three seconds. Then it sinks. | A toy robot hops onto the floating sneaker; big on-screen 1, 2, 3; the sneaker sinks with the robot on it, black creeping up. |  |
+| 6 | My neighbor once hopped to his fridge on pizza boxes, for a snack. | Neighbor's kitchen at night: a grown man in a bathrobe hops box, box, box across the black water toward the fridge. |  |
+| 7 | Every box sank behind him. He slept on the fridge till morning. | Boxes sinking one by one behind him as he scrambles onto the fridge with a pickle jar; cut to him asleep up there under a blanket at dawn, snoring. |  |
+| 8 | I'm Daniel, and I trip over everything. I'd sink on the first box. | Daytime: Daniel (12, glasses, blue hoodie) trips on flat floor, glasses flying; name card DANIEL. Imagined insert: Daniel steps on one pizza box and wobbles straight into the black. |  |
+| 9 | My little sister, Mia, is scared of the dark. | Mia's bedroom: Mia (8, pajamas) peeks out from her blanket at a tiny nightlight, eyes wide. |  |
+| 10 | She made me promise, "If I ever scream at night, you'll come." | Mia's doorway, evening: Mia, teary, holds out her pinky; Daniel crouches in front of her. |  |
+| 11 | I promised. With my fingers crossed. | Camera swings behind Daniel: he hooks her pinky, but his other hand, behind his back, has its fingers crossed. | 0.4 |
+| 12 | Every evening, Mia lined up stuffed animals down the hall, from my door to hers. | Upstairs hallway, orange evening light, wide from Daniel's door: Mia sets animals down one after another in an even line to her open door. |  |
+| 13 | "They're guards," she said. "For the night." | Mia sits the pink bunny up and salutes it like a soldier. |  |
+| 14 | Every morning, I tripped over a guard every two steps. | Morning: half-asleep Daniel walks the hall, stumbling over an animal every two steps: duck, frog, bunny, bear. |  |
+| 15 | One evening, her duck sent me flat on my face. I threw every guard onto her bed. | Daniel steps on the yellow duck (squeak) and falls flat; then scoops the animals up in armfuls and flings them through Mia's door onto her bed right inside it. |  |
+| 16 | Mia screamed, "No! They have to stay in the hall!" | Mia in her doorway, fists clenched, pointing at the empty hall floor. |  |
+| 17 | The sun went down. I was on my bed. She was on hers. | The orange light drains from the hall window; split screen: Daniel jumps onto his bed, Mia onto hers (the animal pile beside her); the hall floor turns black from end to end. | 0.6 |
+| 18 | At eleven, her nightlight died. | Mia's room: clock 11:00; the nightlight flickers and dies; the room goes pitch dark. | 0.3 |
+| 19 | "DANNY! It's too dark! I'm coming to you!" | Mia sitting up in the dark, screaming toward her open door. |  |
+| 20 | My bed is right by my door. I leaned over and opened it. | Daniel's room: his bed touches the wall by the door; he leans off it and turns the knob, feet tucked up, never touching the floor. |  |
+| 21 | Moonlight lit the black hall. Mia was crawling to the edge of her bed. | Daniel's POV: moonlight from the hall window on the long black water; at the far end, through her open door, Mia crawls on hands and knees toward the edge of her bed. |  |
+| 22 | She couldn't see where her bed ended. | Close in Mia's dark room: her hand pats the blanket, the bed edge an inch away, black water right below it. |  |
+| 23 | I yelled, "MIA, STOP!" She was screaming too loud to hear. | Daniel yelling from his doorway; Mia, eyes shut, screaming, one hand reaching past the edge. |  |
+| 24 | Mom and Dad were stuck downstairs. It was me or nobody. | Quick cut: Mom and Dad on the couch, feet up, staring at the black floor and the stairs. Back to Daniel's face. | 0.3 |
+| 25 | And every guard was on her bed, where I'd thrown them. | Wide on the hall: the black water empty from his door to hers; far end, the pile of animals on Mia's bed. |  |
+| 26 | I threw my own stuff out the door. Pillow. Backpack. Two shoes. | From his bed, Daniel flings his pillow, backpack and two sneakers out the door; they land in a line and float. |  |
+| 27 | I jumped. Pillow. Backpack. Shoe. Shoe. | Daniel hops from his bed: pillow, backpack, shoe, shoe; each dips under him. |  |
+| 28 | Mia saw me coming. She stopped screaming and froze. | Mia's eyes open; she sees him in the moonlight, goes quiet and freezes at the very edge, hand pulled back. |  |
+| 29 | Behind me, everything sank. Halfway there, I ran out of stuff. | Camera looks back past Daniel: shoe, backpack, pillow sink one by one; then forward: Daniel on one foot on the last sneaker under the moonlit window, nothing ahead. |  |
+| 30 | My last shoe started sinking. One second. Two. | Extreme close: the sneaker going down, black over the laces; on-screen 1... 2... | 0.4 |
+| 31 | "MIA! THE GUARDS! THROW THEM!" | Daniel yelling down the hall, arms windmilling for balance. |  |
+| 32 | She threw the duck. It landed right in front of me. Jump. | Mia, kneeling in the animal pile, hurls the yellow duck; it lands one jump in front of Daniel; he hops on as the shoe goes under. |  |
+| 33 | Bunny. Jump. Frog. Jump. Each one, exactly one jump ahead. | Quick cuts: bunny lands, hop; frog lands, hop; each toy dips behind him; a faint dotted arc marks each jump, all the same size. |  |
+| 34 | Last, the big bear. Too heavy. It landed short. | Mia heaves the big brown bear with both arms; it flops down only a little way in front of Daniel. Mia gasps. |  |
+| 35 | Her bed was two jumps away. The bear was already sinking. | Daniel on the bear, black water creeping up its sides; a long empty gap of black between him and Mia's bed. |  |
+| 36 | Biggest jump of my life. I trip over everything. Not tonight. | Slow-motion leap, glasses lifting off his nose, arms windmilling, over the long black gap. |  |
+| 37 | I crashed onto her bed. | Daniel slams onto Mia's bed, animals bouncing everywhere; behind him the bear goes under. | 0.6 |
+| 38 | Mia hugged me. "They're not guards, Danny. They're a path. So you can come when I scream." | Mia hugging him tight, teary, the animals around them. | 0.3 |
+| 39 | A guard every two steps. Exactly one jump apart. | Top-down on the moonlit hall: glowing outlines of every evening spot light up one by one from his door to hers; a ghost Daniel hops them, one jump each. |  |
+| 40 | Every morning, I'd been tripping over a path. | Same hall in morning light: the outlines over the spots where he used to trip; Daniel wipes his glasses. | 0.5 |
+| 41 | Now we line up the guards together. And I promised her again. | Next evening before sunset: Daniel and Mia set the animals down together, two steps apart; Daniel holds out his pinky. | 0.4 |
+| 42 | No crossed fingers. | Camera swings behind Daniel (mirror of line 11): his other hand is open, fingers straight. Mia hooks his pinky; the sun sets and the hall turns black around the finished line of guards. |  |
 
 ## Counter / clock (escalation)
-Three kids slipped under this year -> everybody bets Daniel is number four -> he trips one minute before sunset ("one minute later, the floor would've had me") -> 11:00 nightlight dies, Mia screams -> she won't listen and has one foot over the floor -> Daniel's jump count 1 to 6 (new record) -> stuck halfway, can't go back or forward, the floor bubbles under his sock -> Mia counts 7 to 13, one throw, one jump; 12 goes too far -> biggest jump of his life -> 14, her bed, safe till sunrise.
+Three-second sink shown (5-7) -> guards thrown on her bed, sunset (15-17) -> 11:00 nightlight dies, Mia crawling to an edge she can't see and can't hear "STOP" (18-23) -> parents stuck, me or nobody (24) -> his own stuff: pillow, backpack, shoe, shoe, everything sinking behind him (26-29) -> out of stuff halfway, "One second. Two." (30) -> "THROW THEM!" duck, bunny, frog, one jump each (31-33) -> the bear lands short and is sinking, bed two jumps away (34-35) -> biggest jump (36) -> her bed (37).
 
 ## Clue -> payoff
 | Clue (line) | Reads first as | Payoff (line) |
 |---|---|---|
-| The promise: "If you ever scream, I'll come." / "I didn't mean it." (10-11) | A big brother calming a scared kid | 22 "You promised!"; 44 "In case I scream."; 50-51 "Back then, I didn't mean my promise. Now I do." |
-| Animals dumped every evening before sunset, "all over the hallway" (12) | A little kid's annoying mess | 45-46 it was a path |
-| "They're guards. For monsters." (13) | A cute, scared-kid reason | 44 "They're not for monsters. They're for you."; 48 he helps put out the guards |
-| "I tripped over a guard every two steps." (14) | A clumsy gag | 45 "A guard every two steps. That's one jump, even for the clumsiest kid in town." (restated, so it lands even if line 14 is forgotten) |
-| "No! They have to stay out there!" (18) | A stubborn kid | 44: out there is where he would need them |
-| Clumsiest kid, record of three (6-7) | Comedy | 32 six jumps, new record; 41 wobbled, didn't fall; 45 spaced for him |
-| He threw every guard onto her bed (17) | Daniel being mean | 36 they are right there on her bed for her to throw |
-| Floating things wobble; three kids slipped under (3, 5) | World-building | 33, 41 Daniel wobbling on one foot |
+| "I trip over everything. I'd sink on the first box." (8) | His one joke trait | 11 why he crosses his fingers; 36 "Not tonight." |
+| The promise with crossed fingers (10-11) | A big brother faking it to calm a scared kid | 38 "So you can come when I scream."; 41-42 "No crossed fingers." |
+| Animals lined up "down the hall, from my door to hers" every evening (12) | A little kid's annoying mess | 38-39: a path from his door to hers |
+| "They're guards. For the night." (13) | Cute kid logic | 38 "They're not guards, Danny. They're a path."; they were for the night |
+| "I tripped over a guard every two steps." (14) | A clumsy gag | 33 "exactly one jump ahead"; 39 "A guard every two steps. Exactly one jump apart."; 40 "I'd been tripping over a path." |
+| "No! They have to stay in the hall!" (16) | A stubborn kid | 25-29: the hall is exactly where he needed them |
+| He threw every guard onto her bed (15) | Daniel being mean | 25, 32: they are right there on her bed for her to throw |
 
 ## Cold-listener check
-- Who/what/why: Daniel threw away his sister's "guards". At night her nightlight died, she screamed and started to climb down to find him, so he crossed the deadly hallway on his own stuff, got stuck halfway, and Mia saved him by throwing the animals one jump ahead of him, because the guards were always a path she laid out so he could keep his promise.
-- What is Mia's danger? She won't listen and is about to step onto the floor (24, 27). She stops only when she sees him coming (28, 36).
-- How can they see? Moonlight (26).
-- How can Mia throw down the hall? Her bed is by her open door (27, 36).
-- Why do his things and her animals float? "It only takes people. Pillows and toys float on top." (3)
-- Why doesn't everyone just hop on pillows? They wobble (3); three kids tried and slipped under (5).
-- Why can't Mom and Dad help? Everyone freezes where they are at sunset (4); they're stuck downstairs (25).
-- Why does Mia start at "Seven"? Daniel counted to six out loud (31-32).
-- Do the numbers add up? Jumps 1-6 his stuff, 7-13 Mia's throws, 14 her bed.
-- Are they safe after? "She didn't let go till sunrise." (47)
-- Explanation lines after the climax (43): 44, 45, 46. Then the night ends (47), the ritual and the promise (48-51).
+- Who/what/why: Daniel threw his little sister's stuffed-animal "guards" onto her bed; that night she panicked in the dark and nearly crawled off her bed, so he crossed the hall on his own stuff, got stuck halfway, and Mia threw the guards one jump ahead of him, because they had always been a path she laid out so he could come if she screamed.
+- What happens at night? Every floor is black water; wherever you are at sunset, you stay there till morning (1-3). Daniel and Mia are on their beds (17), parents downstairs (24).
+- What is safe? Furniture (4), including the fridge (7). Small stuff floats for three seconds, then sinks (5).
+- Why does Mia nearly step off? Her room is pitch dark; she can't see where her bed ends (22).
+- Why must he go instead of yelling? She can't hear him (23); nobody else can come (24).
+- How does Daniel leave his room? His bed is right by his door; he opens it from the bed, throws his stuff and jumps straight off (20, 26-27).
+- Why does Mia throw only then? She stopped screaming when she saw him (28); he yells for the guards when he runs out (31).
+- Do the numbers add up? No guard counts. "Every two steps" = "one jump apart". Clock = three seconds, heard as "One second. Two."
 
 ## Safety
-YouTube-safe. No one is shown being taken; victims appear only as candles in windows and floating pillows. Kids staring and Kyle's four fingers are mean, not violent. Kid vocabulary throughout. No real brands. The ending is a warm sibling ritual.
+YouTube-safe. Nobody is shown being taken; "nobody comes back up" is shown as still ripples. The neighbor gag is silly, not scary. Kid vocabulary throughout. No real brands. The ending is a warm sibling ritual.
