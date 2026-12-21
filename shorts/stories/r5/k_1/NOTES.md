@@ -46,3 +46,6 @@ c = clarity, e = engagement (out of 10). Six rounds are recorded. I assume round
 - /home/user/j/shorts/stories/r5/k_1/ELEVENLABS.txt
 - /home/user/j/shorts/stories/r5/k_1/TITLE.md
 - Source draft: /tmp/claude-0/s/949951425115/scratchpad/story9/writer/draft_v6.json
+
+## User verdict (2026-12-21)
+The user rejected this story: "absolutely terrible and makes no sense". Not animated. Lesson: too many stacked rules and loophole logic (door colours, wearing vs holding, goat year, a two-coloured doghouse). Future stories: one simple rule, a twist that needs no rule-lawyering.
