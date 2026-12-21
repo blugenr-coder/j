@@ -831,7 +831,8 @@ mix = voice * 1.0 + fx * 0.75 * (1 - 0.5 * vk) + bed * 0.75 * (1 - 0.4 * vk) + m
 fo = int(1.2 * SR); end = int(TOTAL * SR); mix[end - fo:end] *= np.linspace(1, 0, fo); mix[end:] = 0
 mix = mix[:end]
 mix = mix / max(1e-6, np.max(np.abs(mix))) * 0.95
-# loudness: measure, set the gain, then a fast limiter holds the peaks under -1.9 dBFS. The limiter takes back about 1.5 LU
+# loudness: measure, set the gain, then a fast limiter (run 4x oversampled, so it holds TRUE peaks: a shouted line of the user's
+# recording slipped -0.4 dBTP past it at 1x) holds the peaks under -1.9 dBFS. The limiter takes back about 1.5 LU
 # (the sting / boom / splash peaks), so the result is measured again and the gain corrected once: boat2 lands on the lake
 # final's loudness (-14.3 LUFS measured on lake_final.mp4; target -14.5, LUFS=... to change it).
 TARGET = float(os.environ.get('LUFS', -14.5))
@@ -844,7 +845,7 @@ I_in = lufs(['-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-'])
 gain = TARGET + 1.5 - I_in
 for _ in range(4):
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-',
-                    '-af', f'volume={gain:.2f}dB,alimiter=limit=0.8:attack=1:release=80:level=0', '-ar', str(SR), OUT], input=pcm, check=True)
+                    '-af', f'volume={gain:.2f}dB,aresample={SR * 4},alimiter=limit=0.8:attack=1:release=80:level=0,aresample={SR}', '-ar', str(SR), OUT], input=pcm, check=True)
     I_out = lufs(['-i', OUT])
     if abs(I_out - TARGET) < 0.15: break
     gain += (TARGET - I_out) * 1.4
