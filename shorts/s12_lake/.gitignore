@@ -1,0 +1,11 @@
+node_modules/
+build/
+out/
+voices/*.onnx
+voices/*.onnx.json
+assets/rbx/
+music/
+__pycache__/
+assets/rbx
+assets/rbx7/
+assets/rbx7
