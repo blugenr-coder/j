@@ -1,9 +1,9 @@
 # Standing rules from the user (2026-12-22)
 ## Model / visual reviews: who decides
-- DAYTIME (user's local time, default 08:00-22:00; user's clock appears to match UTC, from upload file names): do NOT run
+- DAYTIME (user's local time, 10:00-22:00; user's clock appears to match UTC, from upload file names): do NOT run
   automated model-revision rounds (cold viewers, judges, extra upgrade rounds). Send the user screenshots of the models /
   sets and WAIT for the user's own revision notes, then apply exactly those.
-- NIGHT (default 22:00-08:00 user time) or when the user says they are away/asleep: do the revision rounds automatically
+- NIGHT (22:00-10:00 user time, confirmed by the user) or when the user says they are away/asleep: do the revision rounds automatically
   (critic/judge/cold viewers + fixes) and send the screenshots when done.
 - The user can override either way in the chat at any time ("do it yourself" / "send me first").
 ## Rendering
