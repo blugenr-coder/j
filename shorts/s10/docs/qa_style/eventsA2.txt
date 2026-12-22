@@ -1,0 +1,31 @@
+{'total_s': 130.33333333333331, 'hold_s': np.float64(45.291666666666664), 'slow_s': np.float64(60.625000000000014), 'mid_s': np.float64(14.999999999999996), 'fast_s': np.float64(9.416666666666666), 'n_events': 30, 'thr_fast': 1.0, 'thr_hold': 0.1}
+s 1    1.25-   1.92 (0.67s) peak 7.18 mean 3.59 zoom/push     zoom x0.21 dx +0.04 dy +0.17  from-cut 1.25 to-cut 3.85 before 0.16 after 0.4
+s 1    3.79-   4.38 (0.59s) peak 6.42 mean 3.12 zoom/push     zoom x1.84 dx -0.16 dy -0.14  from-cut 3.79 to-cut 1.39 before 0.26 after 0.04
+s 2    8.04-   8.17 (0.13s) peak 1.11 mean 1.06 zoom/push     zoom x1.10 dx -0.03 dy -0.01  from-cut 2.27 to-cut 1.40 before 0.28 after 0.54
+s 3   11.96-  12.58 (0.62s) peak 6.10 mean 3.67 pan/truck-x   zoom x0.66 dx +1.69 dy +0.13  from-cut 2.39 to-cut 1.39 before 0.25 after 0.2
+s 8   23.58-  23.71 (0.13s) peak 1.27 mean 1.27 pan/truck-x   zoom x1.05 dx -0.11 dy +0.00  from-cut 1.54 to-cut 1.27 before 0.35 after 0.4
+s13   33.38-  33.75 (0.37s) peak 1.91 mean 1.61 zoom/push     zoom x0.64 dx -0.13 dy +0.04  from-cut 1.54 to-cut 3.10 before 0.34 after 0.39
+s13   35.21-  35.54 (0.33s) peak 2.20 mean 1.73 zoom/push     zoom x0.69 dx +0.07 dy +0.11  from-cut 3.37 to-cut 1.31 before 0.1 after 0.49
+s14   38.17-  38.62 (0.45s) peak 3.49 mean 2.40 zoom/push     zoom x0.54 dx +0.32 dy +0.19  from-cut 1.32 to-cut 1.35 before 0.27 after 0.24
+s15   41.13-  41.33 (0.20s) peak 2.26 mean 1.91 pan/truck-x   zoom x1.23 dx +0.18 dy +0.00  from-cut 1.16 to-cut 1.18 before 0.2 after 0.04
+s17   46.08-  46.29 (0.21s) peak 1.25 mean 1.17 zoom/push     zoom x1.26 dx -0.00 dy +0.00  from-cut 1.17 to-cut 0.54 before 0.28 after 0.26
+s18   48.63-  49.08 (0.45s) peak 2.92 mean 2.10 zoom/push     zoom x0.52 dx +0.29 dy +0.02  from-cut 1.80 to-cut 1.35 before 0.17 after 0.2
+s21   55.71-  55.88 (0.17s) peak 1.54 mean 1.28 pan/truck-x   zoom x1.09 dx +0.12 dy +0.01  from-cut 1.23 to-cut 0.38 before 0.35 after 0.43
+s23   61.71-  61.92 (0.21s) peak 1.49 mean 1.34 zoom/push     zoom x0.81 dx -0.02 dy -0.03  from-cut 3.22 to-cut 0.60 before 0.08 after 0.43
+s26   71.42-  71.67 (0.25s) peak 2.13 mean 1.69 tilt/crane-y  zoom x1.08 dx +0.05 dy -0.19  from-cut 1.65 to-cut 0.94 before 0.14 after 1.51
+s26   71.84-  72.17 (0.33s) peak 2.74 mean 2.04 pan/truck-x   zoom x1.13 dx -0.52 dy +0.11  from-cut 2.07 to-cut 0.44 before 1.13 after 0.35
+s28   75.96-  76.12 (0.16s) peak 3.28 mean 2.65 pan/truck-x   zoom x0.94 dx +0.33 dy -0.03  from-cut 1.37 to-cut 1.27 before 0.78 after 0.4
+s28   76.71-  77.33 (0.62s) peak 2.77 mean 1.88 pan/truck-x   zoom x0.70 dx +0.80 dy -0.05  from-cut 2.12 to-cut 0.06 before 0.46 after None
+s32   84.84-  85.21 (0.37s) peak 4.39 mean 3.13 pan/truck-x   zoom x1.09 dx -1.05 dy -0.09  from-cut 1.57 to-cut 0.35 before 0.22 after 0.15
+s33   87.29-  87.54 (0.25s) peak 2.63 mean 2.09 pan/truck-x   zoom x1.19 dx -0.35 dy -0.00  from-cut 1.73 to-cut 0.04 before 0.21 after None
+s39   99.42-  99.67 (0.25s) peak 1.79 mean 1.52 pan/truck-x   zoom x0.89 dx +0.21 dy +0.09  from-cut 1.59 to-cut 0.49 before 0.11 after 0.36
+s43  105.42- 106.04 (0.62s) peak 5.05 mean 2.98 zoom/push     zoom x0.34 dx -0.03 dy -0.28  from-cut 1.40 to-cut 0.86 before 0.15 after 0.32
+s45  110.71- 110.83 (0.12s) peak 1.31 mean 1.28 tilt/crane-y  zoom x1.08 dx +0.05 dy +0.04  from-cut 1.19 to-cut 1.38 before 0.17 after 0.46
+s45  111.71- 111.83 (0.12s) peak 1.17 mean 1.16 tilt/crane-y  zoom x1.06 dx +0.02 dy -0.05  from-cut 2.19 to-cut 0.38 before 0.57 after 0.58
+s46  114.08- 114.21 (0.13s) peak 1.09 mean 1.07 pan/truck-x   zoom x1.01 dx +0.12 dy +0.02  from-cut 1.87 to-cut 2.04 before 0.13 after 0.58
+s46  115.75- 116.12 (0.37s) peak 2.45 mean 1.94 tilt/crane-y  zoom x1.17 dx -0.13 dy -0.31  from-cut 3.54 to-cut 0.13 before 0.02 after 0.68
+s49  120.96- 121.21 (0.25s) peak 1.09 mean 1.06 tilt/crane-y  zoom x0.94 dx -0.02 dy -0.11  from-cut 2.25 to-cut 0.32 before 0.6 after 0.49
+s50  122.29- 122.46 (0.17s) peak 1.28 mean 1.24 zoom/push     zoom x1.21 dx -0.01 dy -0.00  from-cut 0.76 to-cut 0.23 before 0.23 after 0.45
+s51  123.63- 123.75 (0.12s) peak 1.07 mean 1.07 zoom/push     zoom x1.08 dx -0.03 dy -0.03  from-cut 0.94 to-cut 0.78 before 0.14 after 0.55
+s56  134.04- 134.33 (0.29s) peak 1.48 mean 1.30 zoom/push     zoom x0.75 dx -0.05 dy -0.04  from-cut 1.01 to-cut 2.92 before 0.51 after 0.42
+s56  136.04- 136.54 (0.50s) peak 2.35 mean 1.64 zoom/push     zoom x0.54 dx +0.09 dy +0.09  from-cut 3.01 to-cut 0.71 before 0.35 after 0.4
