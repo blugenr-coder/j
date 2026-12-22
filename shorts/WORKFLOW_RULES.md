@@ -1,0 +1,13 @@
+# Standing rules from the user (2026-12-22)
+## Model / visual reviews: who decides
+- DAYTIME (user's local time, default 08:00-22:00; user's clock appears to match UTC, from upload file names): do NOT run
+  automated model-revision rounds (cold viewers, judges, extra upgrade rounds). Send the user screenshots of the models /
+  sets and WAIT for the user's own revision notes, then apply exactly those.
+- NIGHT (default 22:00-08:00 user time) or when the user says they are away/asleep: do the revision rounds automatically
+  (critic/judge/cold viewers + fixes) and send the screenshots when done.
+- The user can override either way in the chat at any time ("do it yourself" / "send me first").
+## Rendering
+- Final renders use src/render_par.js (parallel, proved byte-identical: s12/docs/PARALLEL_RENDER.md), after a quick
+  PAR_TEST identity check on the project's new rigs.
+## Speed
+- Ask for model quality up front, avoid two builds at once on the 4-core machine, reuse the model library between videos.
