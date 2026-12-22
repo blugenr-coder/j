@@ -1,0 +1,1 @@
+{"frames": 2505, "med": 0.207, "p75": 0.409, "p90": 0.85, "below003": 0.6, "below01": 13.1, "ge1": 7.5, "zoom_in_pct": 55.8, "zoom_out_pct": 14.3, "net_gt15": 13.7, "net_lt08": 7.8, "net_095_125": 49.0, "fast_events": 27, "fast_per_min": 15.5, "shots_with_fast": 41.2, "cv_med": 0.59, "in_shot_s": 104.4}
