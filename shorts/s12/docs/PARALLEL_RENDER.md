@@ -7,3 +7,5 @@ Speed under load: 2 workers ~2x the frames per second of 1 worker.
 Use: `node src/render_par.js 1080 1920 30 3` -> build/frames.mp4 + build/events.json, then audio.py + mux as usual.
 Before trusting it on a new project: rerun the check on a window with that project's stateful-looking parts
 (s12: house collapse line 11, bridge collapse line 5, the fog fall line 21): PAR_TEST=a,b PAR_JPG=dir vs a from-0 render.
+LESSON (#12 final): equal thirds were badly unbalanced (village crowd at the end: 6.9 s/frame vs 3.8 s at the start).
+Next time: time a few frames per region first (or render every Kth frame interleaved) and split by measured cost, not by frame count.
