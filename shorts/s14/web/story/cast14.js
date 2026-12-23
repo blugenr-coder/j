@@ -158,7 +158,7 @@ export function cast14(E) {
   const browTex = ch => { const mat = ch.P.HeadMesh.material, cur = mat.map; if (!cur) return; const orig = ORIG.get(cur) || cur, mode = K.brow[ch.id] || 'keep';
     if (mode === 'keep') { if (cur !== orig) { mat.map = orig; mat.needsUpdate = true; } return; }
     const key = orig.uuid + '|' + mode + '|' + ch.id; let tx = BT.get(key);
-    if (!tx) { tx = makeBrow(orig.image, mode, ch.id); ORIG.set(tx, orig); BT.set(key, tx); }
+    if (!tx) { tx = makeBrow(orig.image, mode, ch.id); tx.flipY = orig.flipY; tx.needsUpdate = true; ORIG.set(tx, orig); BT.set(key, tx); }   // (user: 'Daniel's face is upside down, brows below, mouth above') the canvas copy must keep the source texture's flipY (FACES png: true; GLB-embedded: false)
     if (cur !== tx) { mat.map = tx; mat.needsUpdate = true; } };
   const makeBrow = (src, mode, id) => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(src, 0, 0, 256, 256);
