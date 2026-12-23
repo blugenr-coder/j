@@ -61,6 +61,34 @@ export function home14(E, ST) {
   SET.miaBunny = pl('gd_plush_bunny', -8.2, -3.0, 0.3, 0.6, beds.mia.local.top + 0.05);
   pl('in_poster', -3.6, -6 + 0.12, 0, 0.9, 3.4);
   MAP.BedroomWindow = BW(-11, 0, 2.4); MAP.BedroomDoor = BW(-0.2, 0, 0);
+  // (props redo: AUDIT L13 "nothing marks the bed as Mia's", "25-35 % blank wall") Mia's side: M-I-A bunting over her headboard,
+  // a round braided rug, her dollhouse by the window, a mushroom lamp; fairy lights along the back wall over both beds; a wall shelf
+  // with books + a little blue toy dragon over Daniel's side; floor toys (blocks, a train, a ball, a top) on the big rug.
+  { const mL = beds.mia.local, dL = beds.dan.local;
+    pl('t14_prop_bunting_mia', mL.x, -6 + 0.06, 0, 1.55, 2.95);
+    pl('t14_prop_fairy_lights', -10.2, -6 + 0.05, 0, 1.0, 3.6); pl('t14_prop_fairy_lights', -7.8, -6 + 0.05, 0, 1.0, 3.6);
+    pl('t14_prop_fairy_lights', -5.0, -6 + 0.05, 0, 1.0, 3.6);
+    pl('t14_prop_wall_shelf', dL.x + 1.75, -6 + 0.02, 0, 1.0, 2.2);
+    pl('t14_prop_rug_round', mL.x + 0.2, mL.z + 2.4, 0, 1.0, 0.012);
+    pl('t14_prop_dollhouse', -10.35, -1.6, PI / 2, 1.0);
+    pl('t14_prop_toys', -5.4, 1.0, 0.4, 1.0, 0.02);
+    pl('t14_prop_kid_lamp', -10.4, -4.6, 0.3, 1.0);
+    // (the room's own navy curtains already frame the window)
+  }
+  // (review14 r2: "huge empty floor + blank ceiling", P8 / P9) the near half of the room (local z 1 .. 5.5) was bare boards: a kid's
+  // desk against the door wall (north of the door, z 2.4 .. 3.9) with its reading lamp, books and a volcano drawing, a reading
+  // corner (bean bag + floor lamp + a plush) by the bookshelf, a small rag rug by the desk, a robot + an elephant on the floor;
+  // a mobile (moon, stars, rocket, two dragons) hangs from the ceiling over Mia's rug. All clear of the beds (z < -2), the door
+  // (x -0.2, |z| < 1.5), Dad's walk out (bed -> door) and the act lenses' paths.
+  { pl('t14_prop_kid_desk', -0.2 - 0.38, 3.15, -PI / 2, 1.35);
+    pl('t14_prop_rag_rug', -1.9, 3.0, PI / 2 + 0.1, 0.55, 0.008);
+    pl('t14_prop_beanbag', -3.1, 3.0, PI + 0.7, 1.25);
+    pl('in_lamp_floor', -4.2, 3.8, 0.3, 1.0);
+    pl('gd_plush_owl', -2.85, 3.25, PI + 0.5, 0.75, 0.62);
+    pl('in_toy_box', -9.2, 3.4, PI / 2, 0.75);
+    pl('gd_toy_robot', -2.6, 2.2, 0.9, 0.8, 0.0);
+    pl('gd_plush_elephant', -9.6, 0.4, 0.6, 0.75, 0.0);
+    pl('t14_prop_mobile', -7.6, -0.4, 0.4, 1.3, 5.5); }
   // Mia's bed empty (line 13): her duvet thrown back to the foot of the bed, the bunny gone with her
   SET.miaBedEmpty = (on = true) => { if (SET.miaDuvet) { SET.miaDuvet.position.z = on ? beds.mia.local.z + 1.9 : beds.mia.local.z + 0.8; SET.miaDuvet.scale.z = on ? 0.82 * 0.45 : 0.82; }
     if (SET.miaBunny) SET.miaBunny.visible = !on; };
@@ -103,7 +131,9 @@ export function home14(E, ST) {
   const counter = E.place('bt2_kitchen_counter', K(0.5, -6.5 + 1.5), 0, 1.0); { const b = lb(counter); counter.position.z += (K0.z - 6.5 + 0.05) - b.min.z; }
   const fr = E.place('cw_fridge', K(-5.6, -6.5 + 1.0), 0, 0.95); { const b = lb(fr); fr.position.z += (K0.z - 6.5 + 0.06) - b.min.z; }
   E.place('in_plant_pot', K(6.6, -5.6), 0.5, 0.9);
-  if (E.G.ho_clock_wall) E.place('ho_clock_wall', K(-2.6, -6.5 + 0.12, 3.9), 0, 0.8);
+  // (review14: ho_clock_wall is a clockmaker's display rack: up by the ceiling it read as a cabinet floating over the room) a plain
+  // kitchen wall clock instead, reading a little after six (the sunrise)
+  SET.kitchenClock = SET.clockFace(world, K(-2.6, -6.5 + 0.1, 3.7), 0, 0.42); SET.kitchenClock.set('6:10'); RESET.push(() => SET.kitchenClock.set('6:10'));
   const TX = -0.6, TZ = 0.6;
   const table = E.place('bt2_kitchen_table', K(TX, TZ), 0, 1.0); const tb = lb(table);
   const ttop = topAt(table, K0.x + TX + 0.9, K0.z + TZ + 0.6) ?? (tb.max.y - 0.25);
@@ -112,7 +142,12 @@ export function home14(E, ST) {
   MAP.KitchenTable = { p: v3(K0.x + TX, ttop, K0.z + TZ), ry: PI / 2, gap, seatY: seat(chairA).y, chairA: seat(chairA), chairB: seat(chairB), o: table };
   MAP.KitchenDoor = K(7.2, 2.5);
   // the bread basket (a woven bowl + 4 loaves) and the burnt loaf on a plate
-  { const g = new THREE.Group(); g.position.set(K0.x + TX - 0.25, ttop, K0.z + TZ - 0.1); world.add(g); SET.kitchenBread = g;
+  // (props redo) the modelled bread bowl (t14_prop_bread_bowl: wicker, a blue check cloth, four scored loaves) when it is built
+  if (E.G.t14_prop_bread_bowl) { const g = new THREE.Group(); g.position.set(K0.x + TX - 0.25, ttop, K0.z + TZ - 0.1); world.add(g); SET.kitchenBread = g;
+    E.place('t14_prop_bread_bowl', v3(0, 0, 0), 0.3, 1.0, null, { parent: g, shadow: true }); MAP.KitchenBread = g.position.clone().add(v3(0, 0.3, 0));
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.03, 24), M(0xf2efe8, { roughness: 0.4 })); plate.position.set(K0.x + TX + 0.45, ttop + 0.015, K0.z + TZ + 0.35); world.add(plate);
+    const bl = SET.bread({ burnt: 1, s: 0.9 }); bl.position.set(plate.position.x, ttop + 0.03, plate.position.z); bl.rotation.y = 0.5; world.add(bl); SET.burntLoaf = bl; SET.burntPlate = plate; }
+  else { const g = new THREE.Group(); g.position.set(K0.x + TX - 0.25, ttop, K0.z + TZ - 0.1); world.add(g); SET.kitchenBread = g;
     const wt = E.canvasTex(128, 64, (c, w, h) => { c.fillStyle = '#a8763e'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 16) { c.fillStyle = (x / 16 + y / 8) % 2 ? '#c8945a' : '#8a5a2c'; c.fillRect(x + 1, y + 1, 14, 6); } });
     wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(4, 1);
     const bw = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 0.22, 24, 1, true), M(0xffffff, { map: wt, side: THREE.DoubleSide })); bw.position.y = 0.11; bw.castShadow = true; g.add(bw);
@@ -121,6 +156,85 @@ export function home14(E, ST) {
     MAP.KitchenBread = g.position.clone().add(v3(0, 0.3, 0));
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.03, 24), M(0xf2efe8, { roughness: 0.4 })); plate.position.set(K0.x + TX + 0.45, ttop + 0.015, K0.z + TZ + 0.35); world.add(plate);
     const bl = SET.bread({ burnt: 1, s: 0.9 }); bl.position.set(plate.position.x, ttop + 0.03, plate.position.z); bl.rotation.y = 0.5; world.add(bl); SET.burntLoaf = bl; SET.burntPlate = plate; }
+
+  // (props redo: Dad is a BAKER; AUDIT "kitchen sunrise no warm light") the brick bread oven (cracked: OVEN BROKEN) on the left wall,
+  // flour sacks + a bread peel beside it, a bread rack of loaves / boules / baguettes on the right wall, a baker's bench with dough,
+  // a rolling pin and a cooling loaf, counter clutter (flour canister, crock of spoons, towel, a cut loaf), and a low warm sunrise
+  // light through the window over the counter.
+  { const KP = (n, x, z, ry, s = 1, y = 0) => E.G[n] ? E.place(n, K(x, z, y), ry, s, null, { shadow: true }) : null;
+    KP('t14_prop_oven', -8 + 0.98, -3.2, PI / 2, 1.3);
+    KP('t14_prop_flour_sacks', -6.9, -0.6, PI / 2 + 0.3, 1.35);
+    { const pe = KP('t14_prop_peel', -7.55, -1.3, PI / 2, 1.2); if (pe) pe.rotateOnWorldAxis(v3(0, 0, 1), 0.15); }
+    KP('t14_prop_bread_rack', 8 - 0.45, -3.4, -PI / 2, 1.3); KP('t14_prop_bread_rack', 8 - 0.45, -1.2, -PI / 2, 1.3);
+    KP('t14_prop_worktable', 4.9, -6.5 + 0.6, 0, 1.0);
+    const cb = lb(counter); KP('t14_prop_counter_set', 2.0, -6.5 + 0.55, 0, 1.0, cb.max.y - 0.02 - K0.y);
+    // (review14 r2: "huge empty floor + blank ceiling", P10 / P11) the Welsh dresser of jars + plates on the left wall past the oven,
+    // a jar shelf on the back wall by the fridge, a braided rag rug under the table, two more chairs on its far side, stools at the
+    // counter, a log basket + broom in the corner, flour dust round the sacks, the hanging pot rack (copper pots, garlic, herbs)
+    // from the ceiling between the oven and the table. All off the act paths (the door walk z 2 .. 3.5 at x > 334, the two-shots at
+    // x 329 .. 335, z 2 .. 4, their lenses at z > 4.5).
+    KP('t14_prop_hutch', -8 + 0.28, 2.5, PI / 2, 1.25);
+    KP('t14_prop_log_basket', -7.35, 4.55, 0.4, 1.2);
+    KP('t14_prop_jar_shelf', -3.6, -6.5 + 0.02, 0, 1.2, 1.75);
+    KP('t14_prop_rag_runner', TX, TZ + 0.1, 0.03, 1.3, 0.006);   // (the oval braided rug read as a target: a woven runner)
+    KP('t14_prop_rag_runner', 1.9, 3.4, -0.05, 1.0, 0.007);   // a woven runner under the two-shots' spot (feet on it: no clash)
+    KP('in_coat_rack', 7.45, 4.9, -PI / 2, 1.0);
+    KP('t14_prop_pot_rack', -4.6, 1.2, PI / 2 + 0.08, 1.15, 5.5);
+    for (const dx of [-0.55, 0.55]) E.place('cw_kitchen_chair', K(TX + dx, TZ - 1.2), 0.04 * Math.sign(dx), 1.0);
+    for (const x of [1.0, 2.6]) KP('cw_stool', x, -6.5 + 1.75, 0.3 * x, 1.0);
+    // the flour dust on the floor round the sacks (soft: a canvas decal, scuffed, with a small shoe print)
+    { const ft = E.canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h);
+        for (let k = 0; k < 90; k++) { const x = w * (0.5 + (H(k, 31) - 0.5) * 0.8 * H(k, 33)), y = h * (0.5 + (H(k, 32) - 0.5) * 0.8 * H(k, 34)), r = 6 + 26 * H(k, 35) * (1 - 0.6 * Math.hypot(x / w - 0.5, y / h - 0.5));
+          const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(250,248,242,${0.2 + 0.35 * H(k, 36)})`); g.addColorStop(1, 'rgba(250,248,242,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
+        for (let k = 0; k < 400; k++) { c.fillStyle = `rgba(252,250,246,${0.25 + 0.4 * H(k, 37)})`; const a = H(k, 38) * 6.28, rr = Math.sqrt(H(k, 39)) * w * 0.42; c.fillRect(w / 2 + Math.cos(a) * rr, h / 2 + Math.sin(a) * rr, 1.5, 1.5); }
+        c.fillStyle = 'rgba(120,96,70,0.0)'; });
+      const fd = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.0), new THREE.MeshStandardMaterial({ map: ft, transparent: true, opacity: 1, emissive: 0x2a2826, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      fd.rotation.x = -PI / 2; fd.position.copy(K(-6.55, -0.7, 0.012)); fd.renderOrder = 1; world.add(fd); }
+    const sun = new THREE.PointLight(0xffb070, 0, 14, 1.4); sun.position.copy(K(0.5, -5.2, 3.4)); world.add(sun); SET.kitchenSun = sun;
+    SET.kitchenSunK = k => { sun.intensity = 14 * k; }; SET.kitchenSunK(1); RESET.push(() => SET.kitchenSunK(1)); }
+
+  // ------------------------------------------------------------------------------------------------ CEILINGS (review14)
+  // AUDIT "interiors spend 25-35 % of the frame on blank ceiling": painted tongue-and-groove boards on both ceilings, exposed
+  // beams across them, a paper globe pendant in the bedroom (off: night), two enamel pendants over the kitchen table; the floors'
+  // boards a little narrower (the 1 x 1 map stretched them into wide wavy planks)
+  { const boardT = (base, groove, n = 16) => { const t = E.canvasTex(256, 256, (c, w, h) => { c.fillStyle = base; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < n; i++) { const x = i * w / n; c.fillStyle = `rgba(255,255,255,${0.04 + 0.05 * H(i, 81)})`; c.fillRect(x + 2, 0, w / n - 4, h);
+          c.fillStyle = groove; c.fillRect(x, 0, 2, h); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(x + 2, 0, 1, h);
+          for (let k = 0; k < 6; k++) { c.fillStyle = 'rgba(120,96,70,0.06)'; c.fillRect(x + 3 + H(i * 7 + k, 82) * (w / n - 6), H(i * 7 + k, 83) * h, 1, 10 + 30 * H(k, i)); } } });
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+    const beamT = E.canvasTex(64, 256, (c, w, h) => { c.fillStyle = '#7a5434'; c.fillRect(0, 0, w, h);
+      for (let k = 0; k < 40; k++) { c.strokeStyle = `rgba(${H(k, 91) < 0.5 ? '50,32,18' : '150,110,70'},0.35)`; c.lineWidth = 1 + H(k, 92); const x = H(k, 93) * w; c.beginPath(); c.moveTo(x, 0); c.bezierCurveTo(x + 4, h * 0.3, x - 4, h * 0.6, x + (H(k, 94) - 0.5) * 6, h); c.stroke(); } });
+    beamT.wrapS = beamT.wrapT = THREE.RepeatWrapping;
+    const beamM = M(0xffffff, { map: beamT, roughness: 0.8 });
+    const ceilT = boardT('#efe6d6', 'rgba(110,90,70,0.55)'); ceilT.repeat.set(3, 1);
+    const kitT = boardT('#f4efe4', 'rgba(120,104,84,0.5)'); kitT.repeat.set(4, 1);
+    if (SET.upstairs) SET.upstairs.traverse(n => { if (!n.isMesh) return; const m = n.material;
+      if (m && m.name === 'CeilingPlaster' && !m.userData.rv14) { m.map = ceilT; m.needsUpdate = true; m.userData.rv14 = 1; }
+      if (m && /^(Dan|Mia|Hall)Floor$/.test(m.name) && m.map && !m.userData.rv14) { m.map.repeat.set(1.6, 1.6); m.userData.rv14 = 1; } });
+    if (SET.kitchenRoom) SET.kitchenRoom.traverse(n => { if (!n.isMesh) return; const m = n.material;
+      if (m && m.name === 'KitCeiling' && !m.userData.rv14) { m.map = kitT; m.color.set(0xffffff); m.needsUpdate = true; m.userData.rv14 = 1; }
+      if (m && m.name === 'KitFloor' && m.map && !m.userData.rv14) { m.map.repeat.set(1.6, 1.6); m.userData.rv14 = 1; } });
+    const beam = (parent, w, d, x, y, z, ry = 0) => { const g = new THREE.BoxGeometry(w, 0.26, d); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * Math.max(w, d) / 2);
+      const b = new THREE.Mesh(g, beamM); b.position.set(x, y, z); b.rotation.y = ry; b.castShadow = b.receiveShadow = true; parent.add(b); return b; };
+    // bedroom (room-local; the ceiling underside at y 5.5): four beams across the room (local z -6 .. 6)
+    for (const x of [-1.6, -4.3, -7.0, -9.7]) beam(R, 0.24, 11.9, x, 5.5 - 0.13, 0);
+    // the paper globe pendant (off) on the ceiling rose (local -5.5, 0): cord + a ribbed paper ball
+    { const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.75, 6), M(0xf4f0e8)); cord.position.set(-5.5, 5.5 - 0.375, 0); R.add(cord);
+      const pg = new THREE.SphereGeometry(0.42, 24, 16); { const P = pg.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), r = Math.hypot(P.getX(i), P.getZ(i)); const k = 1 + 0.035 * Math.cos(y * 52); P.setX(i, P.getX(i) * k); P.setZ(i, P.getZ(i) * k); } pg.computeVertexNormals(); }
+      const pm = M(0xfbf6ea, { roughness: 0.9, emissive: 0xffe6b8, emissiveIntensity: 0.06 }); const ball = new THREE.Mesh(pg, pm); ball.scale.y = 0.92; ball.position.set(-5.5, 5.5 - 0.75 - 0.38, 0); ball.castShadow = true; R.add(ball);
+      const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.05, 16), M(0xf4f0e8)); rose.position.set(-5.5, 5.5 - 0.025, 0); R.add(rose); }
+    // kitchen (world; ceiling underside y 5.5, room x -8 .. 8, z -6.5 .. 6.5): beams along Z, two enamel pendants over the table
+    for (const x of [-6.0, -2.0, 2.0, 6.0]) beam(world, 0.26, 13.4, K0.x + x, 5.5 - 0.13, K0.z);
+    { const shadeM = M(0x2f5a48, { roughness: 0.45, metalness: 0.2, side: THREE.DoubleSide }), inM = M(0xf4efe4, { roughness: 0.5, side: THREE.BackSide }), brassM = M(0xb88a48, { roughness: 0.35, metalness: 0.8 });
+      const bulbM = new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffd8a0, emissiveIntensity: 0.9, roughness: 0.3 });
+      for (const dx of [-0.75, 0.75]) { const x = K0.x + TX + dx, z = K0.z + TZ, y1 = 3.75;
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 5.5 - y1, 6), M(0x1e1a18)); cord.position.set(x, (5.5 + y1) / 2, z); world.add(cord);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.12, 14), brassM); cap.position.set(x, y1 - 0.02, z); world.add(cap);
+        const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.34, 0.26, 28, 1, true), shadeM); sh.position.set(x, y1 - 0.2, z); sh.castShadow = true; world.add(sh);
+        const sh2 = new THREE.Mesh(new THREE.CylinderGeometry(0.069, 0.335, 0.26, 28, 1, true), inM); sh2.position.copy(sh.position); world.add(sh2);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.012, 6, 28), brassM); rim.rotation.x = PI / 2; rim.position.set(x, y1 - 0.33, z); world.add(rim);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), bulbM); bulb.position.set(x, y1 - 0.27, z); world.add(bulb); } }
+  }
 
   // ------------------------------------------------------------------------------------------------ MOM'S WINDOW
   // (the t12_home's windows are panels on a solid wall: nothing behind them) A built front wall in the home's style: horizontal logs

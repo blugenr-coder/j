@@ -103,7 +103,9 @@ export const CAST_RBX = [...new Set(TOWN.map(r => r[1]))];
 const FACES14 = ['r_laugh', 'r_spicy', 'r_sneeze', 'r_kiss', 'r_chew', 'r_scared', 'r_proud'];
 const SHORT14 = { laugh: 'r_laugh', spicy: 'r_spicy', sneeze: 'r_sneeze', kiss: 'r_kiss', chew: 'r_chew', fright: 'r_scared', proud: 'r_proud' };
 const IMGS = {};
-await Promise.all([...FACES14, ...FACES14.map(n => 'dg_' + n)].map(async n => {
+// (redo r2) HUMAN DAD's face overlays (src/faces_dad14.py): a neat moustache, the singed pink brow patches, a flour smudge
+const DAD14 = ['dad14_stache', 'dad14_brows', 'dad14_flour'];
+await Promise.all([...FACES14, ...FACES14.map(n => 'dg_' + n), ...DAD14].map(async n => {
   try { const im = new Image(); im.src = new URL(`../../faces/${n}.png`, import.meta.url).href; await im.decode(); IMGS[n] = im; }
   catch (e) { console.warn('cast14: face not loaded', n); } }));
 
@@ -116,10 +118,11 @@ export function cast14(E) {
   K = { E, used: {}, pools: {}, brow: {}, lights: [] };
   const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, ...o });
   const H = (a, b) => E.hash(a, b);
-  for (const [n, im] of Object.entries(IMGS)) { const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; E.FACES['f_' + n] = t; }
+  for (const [n, im] of Object.entries(IMGS)) { if (DAD14.includes(n)) continue; const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; E.FACES['f_' + n] = t; }
   castSetup(E);
   for (const ch of E.allChars) { const inner = ch.setFace;
-    ch.setFace = k => { inner(SHORT14[k] ? 'f_' + (ch.o.glasses ? 'dg_' : '') + SHORT14[k] : k); if (K.brow[ch.id] && K.brow[ch.id] !== 'keep') browTex(ch); }; }
+    ch.setFace = k => { if (ch.id === 'dad' && k === 'smile') k = 'proud';   // (redo r2) av2_dad's plan 'smile' is c_angry (a frown): line 37 "She always knew" wants a knowing grin
+      inner(SHORT14[k] ? 'f_' + (ch.o.glasses ? 'dg_' : '') + SHORT14[k] : k); if (K.brow[ch.id] && K.brow[ch.id] !== 'keep') browTex(ch); }; }
 
   // ---------------------------------------------------------------------------------------------- shared geometry helpers
   const partMesh = (ch, k) => k === 'Head' ? ch.P.HeadMesh : (ch.P[k].children.find(n => n.isMesh && !/Accessory/i.test(n.name)) || ch.P[k].children.find(n => n.isMesh));
@@ -159,7 +162,11 @@ export function cast14(E) {
     if (cur !== tx) { mat.map = tx; mat.needsUpdate = true; } };
   const makeBrow = (src, mode, id) => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(src, 0, 0, 256, 256);
-    const D = g.getImageData(0, 0, 256, 256), px = D.data, sk = [px[(8 * 256 + 128) * 4], px[(8 * 256 + 128) * 4 + 1], px[(8 * 256 + 128) * 4 + 2]];
+    const D = g.getImageData(0, 0, 256, 256), px = D.data;
+    // (props redo) the skin colour = the band's own typical pixel (its 70th-percentile luminance), not one sample at the top edge: a
+    // shaded face made the whole band count as "ink" and the erase showed as a pale rectangle
+    const sk = (() => { const L = []; for (let y = 24; y <= 86; y += 2) for (let x = 34; x <= 222; x += 2) { const i = (y * 256 + x) * 4; L.push([0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2], i]); }
+      L.sort((a, b) => a[0] - b[0]); const i = L[Math.floor(L.length * 0.7)][1]; return [px[i], px[i + 1], px[i + 2]]; })();
     const skL = 0.2126 * sk[0] + 0.7152 * sk[1] + 0.0722 * sk[2];
     // the brow band: above the eyes (eye tops at y 87), across both eyes; ink = clearly darker than the skin and not blue (sweat)
     const ink = i => { const r = px[i], gg = px[i + 1], b = px[i + 2], L = 0.2126 * r + 0.7152 * gg + 0.0722 * b; return L < skL - 28 && !(b > r + 25); };
@@ -173,18 +180,25 @@ export function cast14(E) {
       for (let y = 22; y <= 87; y++) for (let x = 32; x <= 224; x++) { const j = y * 256 + x; if (!kill[j] || (y > 84 && !ink(j * 4))) continue; px[j * 4] = sk[0]; px[j * 4 + 1] = sk[1]; px[j * 4 + 2] = sk[2]; }
       g.putImageData(D, 0, 0);
       const hs = (H(id.length, 7) - 0.5) * 6;
+      // (redo r2, director: "goggly eyes + a drawn moustache look off next to #13's clean faces") HUMAN DAD: the clean round-eye
+      // face as drawn, + the PIL overlays (src/faces_dad14.py): small singed pink patches where the brows were, a neat
+      // trimmed moustache, a flour smudge on his cheek. No soot cloud / stubble hairs / smoke curl (those stay Daniel's)
+      if (id === 'dad' && IMGS.dad14_stache) { for (const n of DAD14) if (IMGS[n]) g.drawImage(IMGS[n], 0, 0, 256, 256);
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t; }
       for (const [cx, cy, s] of [[84, 70 + hs * 0.3, -1], [172, 70 - hs * 0.3, 1]]) {
-        // bare, slightly burnt skin where the brow was: a pink-red patch with a darker rim
-        // a soft grey soot halo first (where the hair burned), then the bare pink-red skin over it
-        const gs = g.createRadialGradient(cx, cy - 2, 4, cx, cy - 2, 38); gs.addColorStop(0, 'rgba(70,62,58,0.34)'); gs.addColorStop(1, 'rgba(70,62,58,0)');
-        g.save(); g.translate(cx, cy); g.scale(1, 0.5); g.translate(-cx, -cy); g.fillStyle = gs; g.beginPath(); g.arc(cx, cy - 2, 38, 0, 2 * Math.PI); g.fill(); g.restore();
-        const gr = g.createRadialGradient(cx, cy, 2, cx, cy, 32); gr.addColorStop(0, 'rgba(226,92,74,0.85)'); gr.addColorStop(0.65, 'rgba(220,104,86,0.6)'); gr.addColorStop(1, 'rgba(214,110,92,0)');
-        g.save(); g.translate(cx, cy); g.scale(1, 0.4); g.translate(-cx, -cy); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, 32, 0, 2 * Math.PI); g.fill(); g.restore();
-        // singed stubs: short dark ticks along the old brow line
-        g.strokeStyle = 'rgba(34,24,20,0.95)'; g.lineWidth = 3.2; g.lineCap = 'round';
-        for (let k = 0; k < 7; k++) { const x = cx - 24 + k * 8 + (H(k, cx) - 0.5) * 3, y = cy + (H(k, cy) - 0.5) * 5; g.beginPath(); g.moveTo(x, y + 3); g.lineTo(x + s * 1.5, y - 3); g.stroke(); }
-        // a curl of singed hair at the outer end
-        g.lineWidth = 2.8; g.beginPath(); g.arc(cx + s * 29, cy - 4, 4, 0, 1.7 * Math.PI); g.stroke(); }
+        // (props redo: AUDIT L7 "the burn reads as pink blush"; a dark arch read as brows again) the brows are GONE: the bare
+        // skin stays where they were, a soft grey soot cloud drifts UP the forehead from there (no brow-shaped line), three tiny
+        // curled singed hairs stand up at each old brow and a few char flecks; a thin grey smoke curl above the outer end
+        const gs = g.createRadialGradient(cx, cy - 12, 3, cx, cy - 12, 40); gs.addColorStop(0, 'rgba(84,78,74,0.5)'); gs.addColorStop(0.6, 'rgba(90,84,80,0.26)'); gs.addColorStop(1, 'rgba(90,84,80,0)');
+        g.save(); g.translate(cx, cy - 12); g.scale(1.05, 0.55); g.translate(-cx, -(cy - 12)); g.fillStyle = gs; g.beginPath(); g.arc(cx, cy - 12, 40, 0, 2 * PI); g.fill(); g.restore();
+        // (review14: three curls in a row read as the digits '999' / 'ppp' on the forehead) singed stubble instead: a dozen
+        // short kinked hairs of mixed length and lean along the old brow line, soft brown-grey, no loops
+        g.lineWidth = 1.6; g.lineCap = 'round';
+        for (let k = 0; k < 12; k++) { const x = cx - 22 + k * 4 + (H(k, cx) - 0.5) * 3, y = cy + 2 + (H(k, cy) - 0.5) * 4 - 3 * Math.sin((k / 11) * PI), L = 2.5 + 3.5 * H(k, cx + 5), lean = (H(k, cy + 9) - 0.5) * 3;
+          g.strokeStyle = `rgba(${40 + 30 * H(k, 61) | 0},${30 + 22 * H(k, 61) | 0},${24 + 18 * H(k, 61) | 0},${0.55 + 0.3 * H(k, 62)})`;
+          g.beginPath(); g.moveTo(x, y + L * 0.5); g.lineTo(x + lean * 0.5, y); g.lineTo(x + lean - s * 0.8, y - L * 0.5); g.stroke(); }
+        g.fillStyle = 'rgba(30,24,20,0.7)'; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(cx - 22 + H(k, 41 + cx) * 44, cy - 6 + H(k, 42) * 10, 0.9 + H(k, 43), 0, 2 * PI); g.fill(); }
+        g.strokeStyle = 'rgba(110,106,102,0.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + s * 22, cy - 6); g.bezierCurveTo(cx + s * 30, cy - 14, cx + s * 18, cy - 20, cx + s * 27, cy - 30); g.stroke(); }
       if (id === 'dad') {   // flour: a dusty white smear on his left cheek and a dot on the forehead
         for (const [fx, fy, fr, a] of [[60, 176, 18, 0.7], [72, 186, 10, 0.55], [118, 40, 7, 0.6]]) { const gf = g.createRadialGradient(fx, fy, 1, fx, fy, fr); gf.addColorStop(0, `rgba(255,252,244,${a})`); gf.addColorStop(1, 'rgba(255,252,244,0)'); g.fillStyle = gf; g.beginPath(); g.arc(fx, fy, fr, 0, 2 * Math.PI); g.fill(); }
         g.fillStyle = 'rgba(255,252,244,0.85)'; for (let k = 0; k < 14; k++) { g.beginPath(); g.arc(46 + H(k, 31) * 36, 166 + H(k, 32) * 26, 0.8 + H(k, 33) * 1.4, 0, 2 * Math.PI); g.fill(); } } }
@@ -195,17 +209,25 @@ export function cast14(E) {
   // fine flour speckle texture (white dots on transparent) for the apron and the hands
   const speck = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
     g.fillStyle = '#f6f2ea'; g.fillRect(0, 0, 128, 128);
+    // (props redo: AUDIT L7 "the apron is a flat slab") twill lines and a floury handprint
+    g.strokeStyle = 'rgba(200,192,178,0.35)'; g.lineWidth = 1; for (let k = -128; k < 128; k += 5) { g.beginPath(); g.moveTo(k, 128); g.lineTo(k + 128, 0); g.stroke(); }
+    g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.ellipse(84, 78, 13, 15, 0.2, 0, 2 * PI); g.fill();
+    for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(74 + k * 7, 56 - (k === 1 || k === 2 ? 4 : 0), 3, 8, 0.15, 0, 2 * PI); g.fill(); }
+    g.beginPath(); g.ellipse(68, 80, 3, 7, -0.9, 0, 2 * PI); g.fill();
     for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(${200 + H(k, 1) * 30},${196 + H(k, 2) * 26},${188 + H(k, 3) * 20},${0.25 + H(k, 4) * 0.35})`; g.beginPath(); g.arc(H(k, 5) * 128, H(k, 6) * 128, 0.6 + H(k, 7) * 1.6, 0, 2 * PI); g.fill(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
   const apronM = M(0xf3f0e8, { roughness: 0.95, map: speck }), tieM = M(0xe8e2d6, { roughness: 0.9 }), flourM = M(0xf8f5ee, { roughness: 1, transparent: true, opacity: 0.92 });
   const pocketM = M(0xe6e0d2, { roughness: 0.95 });
   K.apron = [];
+  // (redo r2) the avatar's 3D 'mustache' accessory (a scribbly black hair card over the bottom of his eyes) is hidden: the neat
+  // moustache is part of his face (dad14_stache)
+  if (CH.dad && IMGS.dad14_stache) CH.dad.g.traverse(n => { if (n.isMesh && /mustache/i.test(n.name + ' ' + (n.parent ? n.parent.name : ''))) n.visible = false; });
   if (CH.dad) { const ch = CH.dad, TJ = partMesh(ch, 'Torso').parent, tb = localBox(ch, 'Torso'), ts = tb.getSize(v3()), tc = tb.getCenter(v3());
     const add = (par, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; o.name = 'Apron'; par.add(o); K.apron.push(o); return o; };
-    const fz = tb.min.z - 0.035;                                        // the torso's front face (faces -Z)
-    add(TJ, new THREE.BoxGeometry(ts.x * 0.66, ts.y * 0.5, 0.06), apronM, tc.x, tb.max.y - ts.y * 0.31, fz);                 // the bib
-    add(TJ, new THREE.BoxGeometry(ts.x * 0.92, ts.y * 0.5, 0.06), apronM, tc.x, tb.min.y + ts.y * 0.25, fz);                 // the waist part
-    add(TJ, new THREE.BoxGeometry(ts.x * 0.34, ts.y * 0.16, 0.04), pocketM, tc.x, tb.min.y + ts.y * 0.3, fz - 0.045);         // the pocket
+    const fz = tb.min.z - 0.022;                                        // the torso's front face (faces -Z) (props redo: flush, 0.04 thick)
+    add(TJ, new THREE.BoxGeometry(ts.x * 0.66, ts.y * 0.5, 0.04), apronM, tc.x, tb.max.y - ts.y * 0.31, fz);                 // the bib
+    add(TJ, new THREE.BoxGeometry(ts.x * 0.92, ts.y * 0.5, 0.04), apronM, tc.x, tb.min.y + ts.y * 0.25, fz);                 // the waist part
+    add(TJ, new THREE.BoxGeometry(ts.x * 0.34, ts.y * 0.16, 0.04), pocketM, tc.x, tb.min.y + ts.y * 0.3, fz - 0.035);         // the pocket
     add(TJ, new THREE.BoxGeometry(ts.x + 0.08, 0.13, ts.z + 0.08), tieM, tc.x, tb.min.y + ts.y * 0.47, tc.z);                // the waist tie
     for (const s of [-1, 1]) add(TJ, new THREE.BoxGeometry(0.12, 0.05, ts.z * 0.55), tieM, tc.x + s * ts.x * 0.27, tb.max.y + 0.02, tc.z - ts.z * 0.2);   // neck strap over the shoulders
     { const bow = add(TJ, new THREE.BoxGeometry(0.34, 0.14, 0.06), tieM, tc.x, tb.min.y + ts.y * 0.47, tb.max.z + 0.07); bow.rotation.z = 0.1; }   // the bow at the back
@@ -256,21 +278,47 @@ export function cast14(E) {
       sp.position.set(Math.sin(t * 1.3 + j * 2) * 0.08 + (j - 1) * 0.12, 0.3 + ph * 0.9, Math.cos(t * 1.1 + j) * 0.05); sp.scale.setScalar((0.18 + 0.4 * ph) * s);
       sp.material.opacity = k * 0.42 * Math.sin(PI * ph); sp.visible = k > 0; j++; } };
   const dressLoaf = (g, o) => { const m = g.userData.mesh; m.geometry = o.burnt ? LOAF.burnt : LOAF.gold; if (SETLOAF) m.material = SET.breadMats[o.burnt ? 1 : 0];
-    for (const c of g.children) if (c.name === 'Slash') c.visible = !o.burnt; steamOn(g, o.steam ?? 0, o.t ?? 0, o.s ?? 1); };
+    for (const c of g.children) if (c.name === 'Slash') c.visible = !o.burnt;
+    // (props redo) a burnt loaf trails a thin grey smoke wisp (o.smoke 0..1, default 0.7 when burnt); else the warm steam
+    const smoke = o.burnt ? (o.smoke ?? 1) : 0;
+    for (const c of g.children) if (c.name === 'Steam') c.material.color.setHex(smoke > 0 ? 0x4e4844 : 0xfff6ec);
+    steamOn(g, smoke > 0 ? smoke : (o.steam ?? 0), (o.t ?? E.CUR?.t ?? 0), o.s ?? 1); };
   SET.grip = SET.grip || ((id, arm = 'ArmR', up = 0.25) => { const ch = CH[id]; ch.g.updateMatrixWorld(true); return ch.P[arm].localToWorld(v3(0.5 * sgn(arm), -1.5 + up, 0)); });
   const armQ = (id, arm) => { CH[id].g.updateMatrixWorld(true); return CH[id].P[arm].getWorldQuaternion(new THREE.Quaternion()); };
   // a loaf through the fist: its long axis across the hand (the arm block's X), the loaf's centre in the grip
+  // ---- (redo r2, director: "the held loaf / burnt loaf pass through the fist") THE HAND GRIP. An R6 hand is the end face of the
+  // arm block (joint-local y = block min y, -1.5); a held prop sits AT that end: its near side tucked o.inset (studs, default
+  // 0.2) into the fist, centred on the block (o.dx / o.dz shift it), oriented by o.q (a quaternion in the arm joint's frame).
+  // The prop's extent is measured from its own meshes (sprites ignored), so any prop works: SET.holdProp(id, arm, obj, o) places
+  // obj (already scaled) and returns { obj, hand (the hand end centre, world), out (the arm's pointing direction, world),
+  // reach (how far the prop's centre sits beyond the hand end, world) }.
+  const _hb = new THREE.Box3(), _hv = v3();
+  const handEnd = (id, arm) => { const ch = CH[id], b = localBox(ch, arm), J = ch.P[arm]; ch.g.updateMatrixWorld(true);
+    const c = v3((b.min.x + b.max.x) / 2, b.min.y, (b.min.z + b.max.z) / 2); return { J, b, c, w: J.localToWorld(c.clone()), up: J.localToWorld(c.clone().add(v3(0, 1, 0))) }; };
+  SET.handEnd = (id, arm = 'ArmR') => handEnd(id, arm).w;
+  SET.holdProp = (id, arm, obj, o = {}) => { const H0 = handEnd(id, arm), J = H0.J, qJ = J.getWorldQuaternion(new THREE.Quaternion());
+    obj.quaternion.copy(qJ).multiply(o.q || new THREE.Quaternion()); obj.position.copy(H0.w); obj.updateMatrixWorld(true);
+    // the prop's box in the joint's frame
+    _hb.makeEmpty(); obj.traverse(n => { if (!n.isMesh || !n.visible || !n.geometry) return; n.geometry.computeBoundingBox(); const bb = n.geometry.boundingBox;
+      for (let i = 0; i < 8; i++) { _hv.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(n.matrixWorld); _hb.expandByPoint(J.worldToLocal(_hv)); } });
+    if (_hb.isEmpty()) return { obj, hand: H0.w, out: H0.w.clone().sub(H0.up).normalize(), reach: 0 };
+    const pc = _hb.getCenter(v3()), want = v3(H0.c.x + (o.dx ?? 0), H0.c.y + (o.inset ?? 0.2), H0.c.z + (o.dz ?? 0)), have = v3(pc.x, _hb.max.y, pc.z);
+    obj.position.add(J.localToWorld(want.clone()).sub(J.localToWorld(have.clone()))); obj.updateMatrixWorld(true);
+    const out = H0.w.clone().sub(H0.up).normalize(), cen = J.localToWorld(v3(H0.c.x + (o.dx ?? 0), H0.c.y + (o.inset ?? 0.2) - _hb.getSize(v3()).y / 2, H0.c.z + (o.dz ?? 0)));
+    return { obj, hand: H0.w, out, reach: cen.distanceTo(H0.w) }; };
+  // a loaf held at the hand: its long axis across the hand (the arm block's X), its crust top facing the arm's front (-Z: the
+  // lens side when the arm hangs, up when the arm is held out), its near side tucked 0.2 studs into the fist (o.inset)
   SET.holdBread = (id, arm = 'ArmR', o = {}) => { const g = take('bread'); if (!g) return null; const ch = CH[id], s = (o.s ?? 1) * 0.5 * ch.sc / 0.407;
-    g.quaternion.copy(armQ(id, arm)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(PI / 2 + (o.pitch ?? 0), 0, o.roll ?? 0)));
-    g.scale.setScalar(s); g.updateMatrixWorld(true);
-    const c = v3(0, LOAF_C / LOAF_L * s, 0).applyQuaternion(g.quaternion);   // the loaf's centre above its origin
-    g.position.copy(SET.grip(id, arm, 0.22)).sub(c); dressLoaf(g, { ...o, s }); return g; };
+    g.scale.setScalar(s); dressLoaf(g, { ...o, s });
+    const r = SET.holdProp(id, arm, g, { q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-PI / 2 + (o.pitch ?? 0), 0, o.roll ?? 0)), inset: o.inset ?? 0.2, dz: o.dz });
+    g.userData.reach = r.reach; return g; };
   // ---- BASKET: a wicker bowl (lathe) with a hoop handle and three loaves (origin = the handle top)
   const wickerTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#a77a44'; g.fillRect(0, 0, 64, 64);
     for (let y = 0; y < 64; y += 8) for (let x = 0; x < 64; x += 8) { g.fillStyle = ((x + y) / 8) % 2 ? '#8a6234' : '#c09058'; g.fillRect(x + 1, y + 1, 6, 6); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 2); return t; })();
   const wickerM = M(0xffffff, { map: wickerTex, roughness: 0.95, side: THREE.DoubleSide }), clothM = M(0xd8e4f0, { roughness: 1 });
   pool('basket', POOL.basket, () => { const g = new THREE.Group();
+    if (E.G.t14_prop_basket) { const b = E.place('t14_prop_basket', v3(0, 0, 0), 0, 1, null, { parent: g, shadow: true }); b.name = 'Basket14'; g.userData.loaves = []; return g; }   // (props redo)
     const pts = [[0.0, 0.0], [0.38, 0.0], [0.5, 0.1], [0.56, 0.3], [0.6, 0.36]].map(([r, y]) => new THREE.Vector2(r, y));
     const bowl = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), wickerM); bowl.scale.set(1.2, 1, 0.85); bowl.castShadow = true; bowl.position.y = -0.95; g.add(bowl);
     const h = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.035, 6, 20, PI), wickerM); h.position.y = -0.62; h.scale.set(1.15, 1, 1); g.add(h);
@@ -291,19 +339,25 @@ export function cast14(E) {
     fragmentShader: 'uniform float uK; uniform vec3 uCol; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ float along = vU.y; float edge = pow(abs(dot(vN, vV)), 1.6); float a = uK * 0.34 * edge * pow(along, 1.2); gl_FragColor = vec4(uCol * a, a); }' });
   pool('flash', POOL.flash, () => { const g = new THREE.Group();
     const add = (geo, m, z) => { const o = new THREE.Mesh(geo, m); o.rotation.x = PI / 2; o.position.z = z; o.castShadow = true; g.add(o); return o; };
+    if (E.G.t14_prop_flashlight) {   // (props redo) the modelled flashlight, scaled so its lens sits where the old one's did (z 0.352)
+      const b = E.place('t14_prop_flashlight', v3(0, 0, 0), 0, 0.352 / 0.456, null, { parent: g, clone: true, shadow: true }); b.name = 'Flashlight14';
+      b.traverse(n => { if (n.isMesh && n.material.name === 'FlashLens') { n.material = lensM; } });
+    } else {
     add(new THREE.CylinderGeometry(0.085, 0.085, 0.5, 14), rubberM, -0.05);
     add(new THREE.CylinderGeometry(0.135, 0.09, 0.16, 16), chromeM, 0.27);
     const lens = add(new THREE.CircleGeometry(0.12, 18), lensM, 0.352); lens.rotation.x = 0;
-    add(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 12), chromeM, -0.31);
+    add(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 12), chromeM, -0.31); }
     // the beam: a cone from the lens along +Z (uv.y 1 at the lens .. 0 at the far end)
     const L = 1, cone = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 1, L, 28, 1, true), beamM()); cone.rotation.x = -PI / 2; cone.position.z = 0.36 + L / 2; cone.name = 'Beam'; cone.renderOrder = 5; g.add(cone);
     const sp = new THREE.SpotLight(0xfff0d0, 0, 18, 0.42, 0.55, 1.4); sp.castShadow = false; sp.position.set(0, 0, 0.36); const tg = new THREE.Object3D(); tg.position.set(0, 0, 5); g.add(tg); sp.target = tg; g.add(sp);
     g.userData = { cone, sp, tg }; return g; });
   for (const g of K.pools.flash) g.visible = true;   // the SpotLights stay in the scene (intensity 0) so the light count never changes
   SET.flashlight = (id, arm = 'ArmR', o = {}) => { const g = take('flash'); if (!g) return null; const ch = CH[id], s = ch.sc / 0.407, gp = SET.grip(id, arm, 0.25);
-    let dir = o.dir ? o.dir.clone() : o.at ? o.at.clone().sub(gp) : fwdOf(ch.g.rotation.y).add(v3(0, -0.36, 0)); dir.normalize();
-    g.position.copy(gp); g.quaternion.setFromUnitVectors(v3(0, 0, 1), dir); g.scale.setScalar(s * 0.95);
-    const on = o.on ?? 1, len = (o.len ?? 7) / (s * 0.95), { cone, sp, tg } = g.userData;
+    // (review14: aimed level at a path point it pointed its lens straight down the lens axis and read as a white disc in the fist)
+    // an o.at aim dips 0.3 toward the path just ahead (the pool lands on the ground in front of him) and the torch is 1.3x bigger
+    let dir = o.dir ? o.dir.clone() : o.at ? o.at.clone().sub(gp).normalize().add(v3(0, -0.3, 0)) : fwdOf(ch.g.rotation.y).add(v3(0, -0.36, 0)); dir.normalize();
+    g.position.copy(gp); g.quaternion.setFromUnitVectors(v3(0, 0, 1), dir); g.scale.setScalar(s * 0.95 * 1.3);
+    const on = o.on ?? 1, len = (o.len ?? 7) / (s * 0.95 * 1.3), { cone, sp, tg } = g.userData;
     cone.scale.set(len * 0.32, len, len * 0.32); cone.position.z = 0.36 + len / 2; cone.material.uniforms.uK.value = on; cone.visible = on > 0;
     sp.intensity = (o.I ?? 80) * on; sp.distance = (o.len ?? 7) * 2.4; tg.position.set(0, 0, 5); g.userData.dir = dir; return g; };
   // ---- TEDDY (Mia's): spheres; origin = the paw she holds
@@ -462,17 +516,48 @@ export function cast14(E) {
     const w = o.wipe ?? 0; if (w > 0) { SET.aim(id, 'ArmL', 1.0 + 1.6 * w, 0, -0.15 - 0.5 * w); }
     if (o.flash) { SET.aim(id, 'ArmR', 0.55 + 0.04 * Math.sin(t * 4), 0, 0.06); SET.flashlight(id, 'ArmR', { at: o.at, on: o.on ?? 1, len: o.len }); }
     return ch; };
-  // ---- line 18: the slip off the lip
-  SET.slipOff = (id, P, out, k, t, o = {}) => { out = out.clone().setY(0).normalize(); const ch = CH[id], ry = ryFacing(out), teeter = sm(0, 0.3, k), fall = sm(0.3, 1, k);
-    E.S(id, P, ry, { t, calm: true, face: faceOf(o, k < 0.25 ? 'shock' : 'terror'), nostance: true, act: [[-1, 'whoa', { s: 0.9, loop: [0.2, 0.9] }]] });
-    const wm = Math.sin(t * 9) * 0.5 * teeter * (1 - fall);
-    SET.aim(id, 'ArmL', 2.2 + wm, 0, -0.5 - 0.4 * fall); SET.aim(id, 'ArmR', 2.2 - wm, 0, 0.5 + 0.4 * fall);
-    SET.aim(id, 'LegL', 0.15 * fall, 0, -0.08); SET.aim(id, 'LegR', -0.25 * fall, 0, 0.08);
-    // tipping over the toes (pivot at the feet), then a short arc out and down
-    const tip = 0.25 * teeter * Math.sin(t * 6) * (1 - fall) + 1.2 * fall, drop = (o.drop ?? 6) * fall * fall, fw = (o.fwd ?? 1.0) * fall;
-    ch.g.quaternion.setFromEuler(new THREE.Euler(-tip, ry, 0, 'YXZ'));
+  // ---- line 18: on the edge, peeking over / slipping (redo r2, director: "Mia's ledge pose is a stiff T-pose")
+  // SET.edgePeek(id, P, out, t, o)   standing on the lip at P (feet), facing out (horizontal): feet together at the edge, a bow at
+  //                                  the hips (o.bend 0.3), hands on her knees, the head tipped back up (o.look -0.14: the face stays
+  //                                  readable from a lens below / in front), peering over the drop, a slow sway (o.sway 1). Pure in t.
+  // SET.slipping(id, P, out, k, t, o) k 0..1 of the slip: the front foot shoots out over the edge, the body tilts BACK (the
+  //                                  feet go out from under her) and rolls a little to one side, both arms flung UP (flailing),
+  //                                  head back; she moves out o.fwd (1.0) and drops o.drop (6) along a short arc (pure in k).
+  //                                  Returns { c (torso centre), fall }
+  // SET.slipOff (the act's call, unchanged signature): k 0 = edgePeek; 0..0.3 the teeter (the peek bend wobbles, the arms
+  // windmill); 0.3..1 = slipping (with k' = (k - 0.3) / 0.7). Returns { c, fall }.
+  const legsTogether = (id, sp = 0.02) => { SET.aim(id, 'LegL', 0, 0, -sp); SET.aim(id, 'LegR', 0, 0, sp); };
+  SET.edgePeek = (id, P, out, t, o = {}) => { out = out.clone().setY(0).normalize(); const ry = ryFacing(out);
+    const ch = E.S(id, P, ry, { t, calm: true, face: faceOf(o, 'happy'), nostance: true });
+    ch.g.quaternion.setFromEuler(new THREE.Euler(0, ry, 0, 'YXZ')); ch.g.position.copy(P); ch.g.updateMatrixWorld(true);
+    legsTogether(id); const sw = (o.sway ?? 1) * Math.sin(t * 1.7 + 0.6), wob = o.wob ?? 0;
+    SET.bend(id, (o.bend ?? 0.3) + 0.03 * sw + wob);
+    // hands on her knees (rigid arms forward-down from the bowed torso, just in front of the thighs), peering down over the lip
+    SET.aim(id, 'ArmL', 0.32 + 0.03 * sw, 0, -0.05); SET.aim(id, 'ArmR', 0.32 - 0.03 * sw, 0, 0.05);
+    headLevel(ch, 0.12 * Math.sin(t * 0.9), -(o.look ?? -0.14));
+    ch.g.updateMatrixWorld(true); return ch; };
+  SET.slipping = (id, P, out, k, t, o = {}) => { out = out.clone().setY(0).normalize(); const ry = ryFacing(out), ch = CH[id];
+    E.S(id, P, ry, { t, calm: true, face: faceOf(o, 'terror'), nostance: true });
+    const kick = sm(0, 0.35, k), fall = k, fl = Math.sin(t * 11), fl2 = Math.sin(t * 13 + 1.3);
+    // arms flung up, flailing (out-of-phase), a little out to the sides
+    SET.aim(id, 'ArmL', 2.45 + 0.28 * fl, 0, -0.68 - 0.12 * fl2); SET.aim(id, 'ArmR', 2.45 - 0.28 * fl, 0, 0.68 + 0.12 * fl2);
+    // the front foot shoots out over the edge, the other trails
+    SET.aim(id, 'LegR', 0.95 * kick + 0.12 * fl2 * kick, 0, 0.06); SET.aim(id, 'LegL', 0.3 * kick - 0.1 * fl * kick, 0, -0.06);
+    headLevel(ch, 0, 0.32 * kick);
+    // tilt back (pivot: the feet) + a little roll; out and down along a short arc
+    const tilt = 0.5 * kick + 0.15 * sm(0.4, 1, k), roll = 0.16 * kick * (o.side ?? 1), drop = (o.drop ?? 6) * fall * fall, fw = (o.fwd ?? 1.0) * sm(0, 1, fall) + 0.25 * kick;
+    ch.g.quaternion.setFromEuler(new THREE.Euler(tilt, ry, roll, 'YXZ'));
     ch.g.position.copy(P).addScaledVector(out, fw).add(v3(0, -drop, 0)); ch.g.updateMatrixWorld(true);
     return { c: ch.P.Torso.getWorldPosition(v3()), fall }; };
+  SET.slipOff = (id, P, out, k, t, o = {}) => { const ch = CH[id];
+    if (k < 0.3) { const te = sm(0, 0.3, k), w = Math.sin(t * 7.5);
+      SET.edgePeek(id, P, out, t, { face: faceOf(o, k < 0.05 ? 'happy' : 'shock'), sway: 1 - te, wob: te * (0.1 + 0.16 * w), look: -0.14 * (1 - te) - 0.2 * te });
+      if (te > 0) {   // the teeter: arms windmill (big opposite circles), the head comes up
+        const a = t * 8.5, ax = te * (1.8 + 0.9 * Math.sin(a)), bx = te * (1.8 + 0.9 * Math.sin(a + PI));
+        SET.aim(id, 'ArmL', 0.42 * (1 - te) + ax, 0, -0.06 - te * (0.65 + 0.35 * Math.cos(a))); SET.aim(id, 'ArmR', 0.42 * (1 - te) + bx, 0, 0.06 + te * (0.65 + 0.35 * Math.cos(a + PI)));
+        SET.aim(id, 'LegR', 0.12 * te * Math.max(0, w), 0, 0.03); }
+      ch.g.updateMatrixWorld(true); return { c: ch.P.Torso.getWorldPosition(v3()), fall: 0 }; }
+    return SET.slipping(id, P, out, (k - 0.3) / 0.7, t, o); };
   // ---- dragons: rider seat helpers (generic over the dragon part's sockets: d.palm(k) / d.back() -> { p, q }, the dragon's
   // forward = its local +Z, up = local +Y). CONTACT is tested on the real primitive shapes (rounded boxes, capsules, spheres,
   // cylinders / cones: an inside test in each mesh's own frame), against points sampled on her R6 part boxes (3 x 3 x 3 each).
@@ -556,12 +641,19 @@ export function cast14(E) {
   SET.eatBread = (id, p, ry, t, o = {}) => { const ch = o.seat ? SET.sitOn(id, o.seat, ry, t, { face: 'happy' }) : E.S(id, p, ry, { t, calm: true, nostance: true, face: 'happy' });
     const per = o.per ?? 1.6, ph = ((t + (o.ph ?? 0)) / per) % 1, near = o.k ?? (0.5 + 0.5 * Math.cos(2 * PI * ph));   // 1 = at the mouth
     ch.g.updateMatrixWorld(true); const hm = ch.P.HeadMesh, f = fwdOf(ch.g.rotation.y), mouth = hm.localToWorld(v3(0, -0.42, -0.6));
-    const far = mouth.clone().addScaledVector(f, 0.5).add(v3(0, -0.75, 0)).addScaledVector(rightOf(ch.g.rotation.y), 0.25), tgt = far.lerp(mouth.clone().addScaledVector(f, 0.36 * ch.sc / 0.407).add(v3(0, -0.12 * ch.sc / 0.407, 0)), near);
-    const { O, Lh } = armSph(id, 'ArmR'); SET.reach2(id, 'ArmR', O.clone().add(tgt.clone().sub(O).setLength(Lh)));
+    const far = mouth.clone().addScaledVector(f, 0.5).add(v3(0, -0.75, 0)).addScaledVector(rightOf(ch.g.rotation.y), 0.25);
+    const loaf = SET.holdBread(id, 'ArmR', { burnt: o.burnt, steam: o.steam ?? 0.6, t, roll: 0.25 });
+    const { O, Lh } = armSph(id, 'ArmR');
+    // (redo r2) the loaf sits BEYOND the hand end now (the grip): the bite point Q is where the LOAF's centre (arm length + its
+    // reach along the arm) meets the line out of the mouth along the facing, so the loaf (not the fist) is at the mouth
+    const sk = ch.sc / 0.407, R = Lh + (loaf ? loaf.userData.reach || 0 : 0), D = mouth.clone().sub(O), fd = f.dot(D), disc = fd * fd - D.lengthSq() + R * R;
+    const a = Math.max(0.1 * sk, disc > 0 ? -fd + Math.sqrt(disc) : 0.36 * sk), Q = mouth.clone().addScaledVector(f, a).add(v3(0, -0.04 * sk, 0));
+    const tgt = far.lerp(Q, near);
+    SET.reach2(id, 'ArmR', O.clone().add(tgt.clone().sub(O).setLength(Lh)));
     SET.aim(id, 'ArmL', 0.25, 0, -0.08);
     ch.setFace(o.face ?? (near > 0.75 ? 'chew' : (o.after ?? 'happy')));
     if (o.brows) SET.brows(id, o.brows);
-    const loaf = SET.holdBread(id, 'ArmR', { burnt: o.burnt, steam: o.steam ?? 0.6, t, roll: 0.25 });
+    if (loaf) SET.holdProp(id, 'ArmR', loaf, { q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-PI / 2, 0, 0.25)), inset: 0.2 });
     return { ch, loaf }; };
   // ---- sitting (cast13's): the under-thighs on the seat top, the hips over the seat centre (+ o.back)
   const seatPt = (ch, k) => { const m = partMesh(ch, k); m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox; let lo = null;

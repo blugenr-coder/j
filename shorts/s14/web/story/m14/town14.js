@@ -11,10 +11,13 @@
 //     loaf, the fruit is gone from the crates (empty crates + flour sacks), a cold brick chimney (no smoke), and the OVEN BROKEN
 //     sign hangs on the door (SET.ovenSign; MAP.OvenSign = its centre, MAP.BakeryDoor = the door's centre at the step).
 import { lavaMat } from './lava14.js';
+import { townVillage } from './town14v.js';   // the village redo: ground, greenery, street dressing, bakery front, porch, landscape, townsfolk
+import { parts, scatter } from './mountain14.js';   // (review14) the rock kit for the old flow's basalt blocks
 
 export function town14(E, ST, U) {
   const { THREE, PI, v3, world, SET, place } = E;
   const MAP = SET.MAP, H = (a, b) => E.hash(a, b);
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.92, ...o });
   const W = new THREE.Group(); W.name = 'town14'; world.add(W);
   const charM = M(0x1e1a18, { roughness: 1 }), charM2 = M(0x2a2320, { roughness: 1 }), emberlessM = M(0x161312, { roughness: 1 });
@@ -27,11 +30,30 @@ export function town14(E, ST, U) {
   { const t = E.canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#2a2624'; g.fillRect(0, 0, w, h);   // (review14_0: #6a625b read as snow under the moon; the half is 'still black')
       for (let k = 0; k < 420; k++) { const x = H(k, 1) * w, y = H(k, 2) * h, r = 6 + 40 * H(k, 3) ** 2, l = H(k, 4) < 0.82 ? 0.2 + 0.3 * H(k, 5) : 0.9 + 0.25 * H(k, 5);   // (review14_0: fewer, dimmer ash blotches)
         g.fillStyle = `rgba(${(74 * l) | 0},${(68 * l) | 0},${(64 * l) | 0},0.35)`; g.beginPath(); g.ellipse(x, y, r, r * (0.5 + 0.5 * H(k, 6)), H(k, 7) * 3, 0, 2 * PI); g.fill(); }
-      g.strokeStyle = 'rgba(20,16,14,0.5)'; g.lineWidth = 1.5;
-      for (let k = 0; k < 60; k++) { let x = H(k, 8) * w, y = H(k, 9) * h; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 5; j++) { x += (H(k * 7 + j, 10) - 0.5) * 40; y += (H(k * 7 + j, 11) - 0.5) * 40; g.lineTo(x, y); } g.stroke(); } });
+      // (review14: the zigzag 'cracks' read as pen lines on a flat plate) grit + cinders + dead straw instead: fine per-pixel grit,
+      // ~1600 cinder lumps (dark, a pale ash top edge), a few charred twigs
+      const D = g.getImageData(0, 0, w, h), px = D.data; for (let q = 0; q < w * h; q++) { const n = (H(q, 71) - 0.5) * 26; px[q * 4] += n; px[q * 4 + 1] += n * 0.95; px[q * 4 + 2] += n * 0.9; } g.putImageData(D, 0, 0);
+      for (let k = 0; k < 1600; k++) { const x = H(k, 72) * w, y = H(k, 73) * h, r = 0.8 + 2.6 * H(k, 74) ** 2, l = 10 + 30 * H(k, 75);
+        g.fillStyle = `rgb(${l | 0},${(l * 0.92) | 0},${(l * 0.86) | 0})`; g.beginPath(); g.ellipse(x, y, r, r * 0.7, H(k, 76) * 3, 0, 2 * PI); g.fill();
+        g.fillStyle = `rgba(150,142,134,${0.25 + 0.3 * H(k, 77)})`; g.fillRect(x - r * 0.6, y - r * 0.7, r * 1.1, Math.max(0.8, r * 0.35)); }
+      g.lineCap = 'round';
+      // (review14 r2: bleached straw strands read as bird tracks: dropped)
+      for (let k = 0; k < 18; k++) { const x = H(k, 84) * w, y = H(k, 85) * h, a = H(k, 86) * PI, L = 10 + 22 * H(k, 87); g.strokeStyle = 'rgba(14,10,8,0.85)'; g.lineWidth = 1.5 + 1.5 * H(k, 88);
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); g.strokeStyle = 'rgba(120,112,104,0.35)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L - 1); g.stroke(); } });
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(7, 9);
-    const sc = new THREE.Mesh(new THREE.PlaneGeometry(70, 90), M(0xffffff, { map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-    sc.rotation.x = -PI / 2; sc.position.set(-40.5, 0.004, -14); sc.receiveShadow = true; sc.name = 'ScorchedGround'; W.add(sc);
+    // (review14: the 70 x 90 plate ended in a hard straight line on the grass and its 7 x 9 tiling showed) subdivided, with a
+    // vertex-colour RGBA: large soft cinder / ash patches break the repeat, and the alpha frays out to the grass on the west, north
+    // and south edges (the street edge, x -5.5, stays solid)
+    const sg = new THREE.PlaneGeometry(70, 90, 70, 90), sp = sg.attributes.position, sca = [];
+    for (let i = 0; i < sp.count; i++) { const x = sp.getX(i) - 40.5, z = -sp.getY(i) - 14;
+      const ns = 0.5 + 0.25 * Math.sin(x * 0.11 + 1.7) * Math.cos(z * 0.09 - 0.6) + 0.15 * Math.sin(x * 0.27 - z * 0.21 + 0.4) + 0.1 * Math.sin(x * 0.61 + z * 0.53);
+      const l = 0.78 + 0.42 * ns, wr = 0.97 + 0.06 * Math.sin(x * 0.19 + z * 0.13);
+      const fr = 4 + 3.5 * (0.5 + 0.5 * Math.sin(x * 0.37 + z * 0.29) * Math.cos(z * 0.47 - x * 0.12));
+      const dW = x + 75.5, dN = z + 59, dS = 31 - z, a = Math.min(sm(0, fr, dW), sm(0, fr * 1.4, dN), sm(0, fr, dS));
+      sca.push(l * wr, l, l / wr, a); }
+    sg.setAttribute('color', new THREE.Float32BufferAttribute(sca, 4));
+    const sc = new THREE.Mesh(sg, M(0xffffff, { map: t, roughness: 1, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    sc.rotation.x = -PI / 2; sc.position.set(-40.5, 0.004, -14); sc.receiveShadow = true; sc.renderOrder = -2; sc.name = 'ScorchedGround'; W.add(sc);
     // a soft edge strip between the street and the burned half (soot creeping to the kerb)
     const et = E.canvasTex(64, 8, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(40,36,34,0)'); gr.addColorStop(1, 'rgba(40,36,34,0.85)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     const es = new THREE.Mesh(new THREE.PlaneGeometry(2, 90), new THREE.MeshBasicMaterial({ map: et, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -67,7 +89,7 @@ export function town14(E, ST, U) {
   { const mtnY = SET.mtnY;
     const ctl = [[-10.5, -223], [-21, -205], [-31, -189], [-52, -155], [-73, -121], [-88, -95], [-70, -70], [-48, -50], [-30, -34], [-20, -22], [-15, -12]];
     const route = ctl.map(([x, z]) => v3(x, mtnY(x, z), z)), curve = new THREE.CatmullRomCurve3(route, false, 'centripetal'); SET.oldRoute = curve;
-    const N = 500, pos = [], uvs = [], idx = [], wAt = u => 6.5 + 5 * Math.max(0, (u - 0.72) / 0.28);   // widening as it spreads into the town
+    const N = 500, pos = [], uvs = [], idx = [], wAt = u => (6.5 + 5 * Math.max(0, (u - 0.72) / 0.28)) * (u > 0.955 ? Math.sqrt(Math.max(0.04, 1 - ((u - 0.955) / 0.045) ** 2)) : 1);   // (review14: the toe rounds off, no square end)   // widening as it spreads into the town
     for (let i = 0; i <= N; i++) { const u = i / N, p = curve.getPointAt(u), tg = curve.getTangentAt(u), sd = v3(tg.z, 0, -tg.x).normalize(), w = wAt(u);
       for (let k = 0; k <= 6; k++) { const s = (k / 6 - 0.5) * 2, q = p.clone().addScaledVector(sd, s * w / 2 * (1 + 0.12 * Math.sin(u * 60 + k)));
         q.y = mtnY(q.x, q.z) + 0.05 + 0.6 * (1 - s * s) * (0.5 + 0.5 * Math.sin(u * 140 + s * 3) ** 2) + 0.12 * Math.sin(u * 410 + k * 1.7); pos.push(q.x, q.y, q.z); uvs.push(k / 6, u); } }
@@ -76,9 +98,24 @@ export function town14(E, ST, U) {
     // ropy basalt: a dark glassy rock texture with flow ripples (cold), slightly glossy so the moon catches it
     const bt = E.canvasTex(128, 512, (c, w, h) => { c.fillStyle = '#1c1918'; c.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y += 6) { c.strokeStyle = `rgba(${y % 12 ? 56 : 8},${y % 12 ? 50 : 7},${y % 12 ? 48 : 6},0.6)`; c.lineWidth = 2; c.beginPath(); c.moveTo(0, y);
-        for (let x = 0; x <= w; x += 16) c.lineTo(x, y + Math.sin(x * 0.05 + y * 0.3) * 4 + (1 - Math.cos(x / w * 2 * PI)) * 6); c.stroke(); } });
+        for (let x = 0; x <= w; x += 16) c.lineTo(x, y + Math.sin(x * 0.05 + y * 0.3) * 4 + (1 - Math.cos(x / w * 2 * PI)) * 6); c.stroke(); }
+      // (review14) broken crust plates + cinder grit so it reads as rock, not a smooth slab
+      for (let k = 0; k < 70; k++) { let x = H(k, 41) * w, y = H(k, 42) * h; c.strokeStyle = 'rgba(4,3,3,0.9)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y);
+        for (let j = 0; j < 4; j++) { x += (H(k * 9 + j, 43) - 0.5) * 30; y += (H(k * 9 + j, 44) - 0.5) * 24; c.lineTo(x, y); } c.stroke(); }
+      for (let k = 0; k < 900; k++) { const l = H(k, 45) < 0.7 ? 6 : 70 + 40 * H(k, 46); c.fillStyle = `rgba(${l},${l * 0.94 | 0},${l * 0.9 | 0},0.7)`; c.fillRect(H(k, 47) * w, H(k, 48) * h, 1 + 2 * H(k, 49), 1 + 1.5 * H(k, 50)); } });
     bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(2, 90);
-    const m = new THREE.Mesh(g, M(0xffffff, { map: bt, roughness: 0.78, metalness: 0.0, side: THREE.DoubleSide })); m.receiveShadow = true; m.name = 'OldFlow'; W.add(m); SET.oldFlow = m; }
+    // (review14: at roughness 0.78 the moon + env sheen turned the cold basalt into a pale smooth slab under the line 3 lift)
+    const m = new THREE.Mesh(g, M(0xa8a09c, { map: bt, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.25, side: THREE.DoubleSide })); m.receiveShadow = true; m.name = 'OldFlow'; W.add(m); SET.oldFlow = m;
+    // (review14: the tongue read as a smooth dark slab) cold basalt blocks along its edges and heaped at its toe, half sunk,
+    // darkened from the mountain's rock kit (t14_mtn_rocks rock_c / rock_d / rock_g)
+    if (E.G.t14_mtn_rocks) { const dark = mt => { const c = mt.clone(); c.color = (c.color || new THREE.Color(1, 1, 1)).clone().multiplyScalar(0.42); c.envMapIntensity = 0.3; return c; };
+      const L = { rock_c: [], rock_d: [], rock_g: [] }, ks = Object.keys(L);
+      for (let k = 0; k < 90; k++) { const u = 0.62 + 0.38 * H(k, 401), p = curve.getPointAt(Math.min(0.999, u)), tg = curve.getTangentAt(Math.min(0.999, u)), sd = v3(tg.z, 0, -tg.x).normalize();
+        const toe = u > 0.94, side = toe ? (H(k, 402) - 0.5) * 2 : (H(k, 402) < 0.5 ? -1 : 1) * (0.82 + 0.25 * H(k, 403)), w = wAt(Math.min(0.999, u));
+        const q = p.clone().addScaledVector(sd, side * w / 2); if (toe) q.addScaledVector(tg, 0.6 + 1.6 * H(k, 404));
+        if (q.x > -6.6) continue;   // (never on the street)
+        const sc = 0.35 + 0.6 * H(k, 405) ** 1.5; L[ks[k % 3]].push([q.x, mtnY(q.x, q.z) - 0.12 * sc, q.z, H(k, 406) * 6.28, sc, 0.55 + 0.3 * H(k, 407), (H(k, 408) - 0.5) * 0.3, (H(k, 409) - 0.5) * 0.3]); }
+      for (const n of ks) if (L[n].length) W.add(scatter(E, parts(E, 't14_mtn_rocks', n), L[n], { name: 'oldFlowRocks', mat: dark })); } }
   // lantern posts on the west kerb (they light the burned fronts warm: luma)
   for (const z of [-30, -10, 6]) ST.lantern(v3(-5.2, 0, z), PI / 2, 1.2);
 
@@ -130,5 +167,6 @@ export function town14(E, ST, U) {
     const strM = M(0x3a2a1e); beam(v3(-0.46, 0.35, 0), v3(0, 0.66, 0), 0.012, 0.012, strM, sg); beam(v3(0.46, 0.35, 0), v3(0, 0.66, 0), 0.012, 0.012, strM, sg);
     const nail = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), M(0x888888, { metalness: 0.6 })); nail.position.set(0, 0.66, -0.01); sg.add(nail);
     SET.ovenSign = sg; MAP.OvenSign = v3(11.06, 1.95, 14.62); }
+  townVillage(E, ST);   // (village redo, town14v.js)
   return W;
 }

@@ -24,10 +24,13 @@ import { props14 } from './props14.js';     // sets r1: bread, steam, clock, foo
 import { town14 } from './town14.js';       // sets r1: the burned half, the living half, the bakery
 import { home14 } from './home14.js';       // sets r1: the bedroom (window on the mountain), the kitchen, Mom's window
 import { erupt14 } from './erupt14.js';     // sets r1: the eruption + river rig, the flashback river, Mia's cracking ledge
+import { MTN_ASSETS, mtnDetail, mountain14 } from './mountain14.js';   // (volcano redo, REDO_LOG) terraces, slope shader, rocks, path, signs
+import { crater14 } from './crater14.js';   // (volcano redo) the broken rim crags, the inner wall, wisps + plume
+import { sky14 } from './sky14.js';         // (volcano redo) the painted night / volcano / sunrise domes, the moon
 // the GLBs the sets need beyond sets.js's list (sets.js spreads this into ASSETS)
 export const ASSETS14 = ['gd_upstairs', 'bed', 'gd_pillow', 'gd_duvet', 'nightstand', 'in_lamp_table', 'gd_nightlight', 'in_rug', 'in_wardrobe',
   'in_bookshelf_full', 'in_toy_box', 'gd_plush_bear', 'gd_plush_bunny', 'in_poster', 'cw_kitchen_room', 'bt2_kitchen_counter', 'cw_fridge',
-  'in_plant_pot', 'ho_clock_wall', 'bt2_kitchen_table', 'cw_kitchen_chair', 'st_lamp_classic'];
+  'in_plant_pot', 'ho_clock_wall', 'bt2_kitchen_table', 'cw_kitchen_chair', 'st_lamp_classic', ...MTN_ASSETS];
 
 export function buildWorld14(E, ST) {
   const { THREE, PI, v3, world, SET, place } = E;
@@ -42,6 +45,7 @@ export function buildWorld14(E, ST) {
   // value noise in angle (periodic) for the ridges
   const n1 = (a, f, s) => { const x = a / (2 * PI) * f, i = Math.floor(x), u = x - i, w = u * u * (3 - 2 * u); return H(((i % f) + f) % f, s) * (1 - w) + H((((i + 1) % f) + f) % f, s) * w; };
   const ang = (x, z) => Math.atan2(x - MC.x, z - MC.z);         // 0 = toward +Z (the town)
+  const mtnD = mtnDetail(E, { MC, RR, RB, HR, n1 }); ST.mtnPathD = mtnD.pathD; ST.mtnN1 = n1;   // (volcano redo) the terraces
   const gully = (a, a0, wdt) => { let d = a - a0; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.exp(-(d * d) / (wdt * wdt)); };
   function mtnH(x, z) {
     const r = Math.hypot(x - MC.x, z - MC.z), a = ang(x, z);
@@ -55,6 +59,7 @@ export function buildWorld14(E, ST) {
     h -= 6 * gully(a, -0.55, 0.1) * Math.sin(Math.min(1, u * 1.2) * PI * 0.92);        // the old SW gully (50 years ago)
     h -= 4.5 * gully(a, 0, 0.06) * (1 - sm(0, 0.12, u)) * 0;                           // (the rim notch: below)
     if (u < 0.08) h -= 5 * gully(a, 0, 0.07) * (1 - u / 0.08);                          // the rim notch the lava spills through
+    h = mtnD(x, z, h, u, a);   // (volcano redo) ledge tiers
     return Math.max(0, h * sm(1, 0.9, u) + 0 * u);
   }
   // the engine ground (sets.js setGround): the slope, and the home's front stoop (deck top 0.36 at x -1.38..1.38, z 28.56..29.3) so
@@ -258,7 +263,8 @@ export function buildWorld14(E, ST) {
 
   // ============================================================================================ THE LAVA ROUTE + RIVER (the eruption)
   {
-    const route = [[0, -219], [0, -205], [0, -192], [0.5, -170], [-0.5, -140], [0.5, -110], [0, -85], [0, -66], [0, -50], [0, -20], [0, 10], [0, 27.4]].map(([x, z]) => v3(x, mtnH(x, z), z));
+    const route = [[0, -219], [0.4, -205], [1.4, -192], [-1.0, -180], [-2.6, -165], [0.5, -152], [3.2, -140], [1.0, -125], [-3.4, -110], [-1.5, -97], [2.0, -85], [0.8, -75], [0, -66], [0, -50],   // (review: meanders inside the gully, not a ruled strip)
+      [0, -20], [0, 10], [0, 27.4]].map(([x, z]) => v3(x, mtnH(x, z), z));
     const curve = new THREE.CatmullRomCurve3(route, false, 'centripetal');
     SET.lavaRoute = curve;
     const N = 700, pos = [], uvs = [], idx = [];
@@ -297,5 +303,6 @@ export function buildWorld14(E, ST) {
   // per frame (sets.js reset(): SET.lavaReset() then SET.lavaT(t), BEFORE the shot): every rig back to rest, the lava's clock set
   SET.lavaReset = () => { SET.lavaRiver.set(0); SET.redSky.visible = false; if (ST.eruptResetAll) ST.eruptResetAll(); for (const f of ST.propsReset || []) f(); };
   SET.lavaT = t => { ST.lavaTime = t; lavaAll(t); if (SET.lavaBubbles) SET.lavaBubbles.set(t, 1); if (SET.plume) SET.plume(t, 1); };
+  mountain14(E, ST, W); crater14(E, ST, W); sky14(E, ST);   // (volcano redo, docs/audit14/REDO_LOG.md)
   return W;
 }

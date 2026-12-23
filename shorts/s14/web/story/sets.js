@@ -41,6 +41,8 @@ import { buildDestruct } from './m12/destruct.js';
 import { townSchool, townShop, townParty } from './m12/townbuildings.js';
 import { cast14, castReset14, castAfter14, TOWN } from './cast14.js';   // the cast part (#14): faces + eyebrows, Dad's apron, props, pose helpers (docs in cast14.js; it calls cast12.js castSetup)
 import { buildWorld14, ASSETS14 } from './m14/world14.js';   // design r1: the s14 world layout (docs/STAGING.md); sets r1: + the GLBs the sets add
+import { TOWN_ASSETS, VILLAGERS } from './m14/town14v.js';   // (village redo, REDO_LOG.md) the village GLBs + the townsfolk v0..v35
+import { PROPS14_ASSETS } from './m14/props14.js';   // (props redo, REDO_LOG.md) the bpy props: bread, basket, flashlight, swing, burned houses, kitchen + bedroom dressing
 import { makeDragon, makeDragons } from './dragons14.js';   // models r2 (review14_2: wired in; was the design r1 blockout m14/dragon14.js, same API): the two dragons (Dad red, Daniel blue) + DR helpers
 export { makeDragon };
 export { Y_FB, Y_FT };
@@ -53,10 +55,10 @@ export const ASSETS = [
   'st_bench_park', 'st_flowerbed', 'st_picket_fence', 'st_planter', 'nt_bush_flower', 'bt2_barrels', 'st_crates', 'fs_bell_post',
   // #12's own models (src/models/t12_*.py): the village props, the cabins, the school / shop / party
   't12_well', 't12_cart', 't12_trunk_lantern', 't12_paper_lantern', 't12_washline', 't12_market', 't12_kerb',
-  't12_home', 't12_cabin_a', 't12_cabin_b', 't12_cabin_c', 't12_school', 't12_shop', 't12_party', ...ASSETS14];
+  't12_home', 't12_cabin_a', 't12_cabin_b', 't12_cabin_c', 't12_school', 't12_shop', 't12_party', ...ASSETS14, ...TOWN_ASSETS, ...PROPS14_ASSETS].filter((n, k, a) => a.indexOf(n) === k);
 // the cast: Daniel = av2_daniel (glasses: true), Mia (little sister, 7) = av2_sophie, Mom = av2_mom, Dad = av2_dad (human form);
 // extras via SET.crowd (add [id, av] here so the av is loaded: av_crowd_NN, assets/rbx/meta_crowd.json)
-export const EXTRAS = [...TOWN];   // cast14.js TOWN: t1-t3 adults, t4-t5 kids, t6 the kid of fifty years ago
+export const EXTRAS = [...TOWN, ...VILLAGERS];   // (village redo: + VILLAGERS v0..v35, town14v.js)   // cast14.js TOWN: t1-t3 adults, t4-t5 kids, t6 the kid of fifty years ago
 export const RBX_ASSETS = ['av2_daniel', 'av2_sophie', 'av2_mom', 'av2_dad', ...EXTRAS.map(x => x[1])];
 
 // r8 LOOKS (docs/LOOK_R8.md; STYLE_REF8 2.3): each look: AgX exposure (exp), a hemisphere fill, an image-based fill (env: [sky,
@@ -117,6 +119,7 @@ export function build(E) {
   // set, bakery + OVEN BROKEN), the home closing the street, the lava route / river. Layout: docs/STAGING.md "World layout".
   // (replaces the setup stub; SET.MAP.Stub stays a point on the street for the stub acts)
   buildWorld14(E, ST);
+  if (E.SET.settleFootprints) E.SET.settleFootprints();   // (props redo, REDO_LOG.md) Mia's prints dropped onto the final ground
   setGround((x, z) => SET.mtnY(x, z));
   // THE TWO DRAGONS (dragons14.js): built once, hidden every frame by reset() unless a shot shows them (d.g.visible = true;
   // d.g.position / rotation; d.pose({...}) every frame). SET.dragons.dad = the huge red dragon (Dad), .dan = the small blue (Daniel).
@@ -240,6 +243,7 @@ export function reset(E, t, i) {
 export function after(E, t, i) {
   castAfter14(E);   // cast14: Dad's apron skirt clear of his legs
   if (!ST) return;
+  if (E.SET.townAfter) E.SET.townAfter(E, t, i);   // (village redo, town14v.js) the townsfolk + chimney smoke for this frame
   const { THREE } = E, L = E.curLook;
   const night = !!(L && L.night);
   // r8 night look: every bluish light an act adds (b > r) is pulled 45 % toward a pale moon grey for this frame (reset() restores
