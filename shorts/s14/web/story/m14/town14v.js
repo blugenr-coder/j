@@ -191,7 +191,15 @@ export function townVillage(E, ST) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const gt = E.tex('../textures/grass_col.jpg', 1, 1); gt.anisotropy = 4;
-    const hm = new THREE.Mesh(g, M(0xffffff, { map: gt, vertexColors: true, roughness: 1 })); hm.material.color.setScalar(1.7); hm.receiveShadow = true; hm.name = 'Hills14'; W.add(hm); SET.hills = hm;
+    const hm = new THREE.Mesh(g, M(0xffffff, { map: gt, vertexColors: true, roughness: 1 })); hm.material.color.setScalar(1.7); hm.receiveShadow = true; hm.name = 'Hills14';
+    // (final pass) the meadow runs under the interior sets (bedrooms / hall x 293.8-306.2 z -27.2..11.2, kitchen x 321.7-338.3
+    // z -6.8..6.8) and its photo grass came up THROUGH their wood floors (the 'floor turns to grass' frames in L6 / L8 / L12 / L38-42).
+    // Its fragments inside those footprints are discarded; outside them (what the windows see) nothing changes.
+    hm.material.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHW;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvHW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHW;')
+        .replace('void main() {', 'void main() {\n  if ((vHW.x > 293.6 && vHW.x < 306.4 && vHW.z > -27.4 && vHW.z < 11.4) || (vHW.x > 321.5 && vHW.x < 338.5 && vHW.z > -7.0 && vHW.z < 7.0)) discard;'); };
+    hm.material.customProgramCacheKey = () => 'hills14_interiors'; W.add(hm); SET.hills = hm;
     // tree lines on the hills (instanced) + the wood along the mountain's foot (east, west, north; never the town face)
     const pines = [], oaks = [], birch = [];
     for (let k = 0; k < 2600 && pines.length + oaks.length < 950; k++) { const a = H(k, 61) * 2 * PI, r = 105 + Math.pow(H(k, 62), 0.8) * 330, x = O.x + Math.sin(a) * r, z = O.z + Math.cos(a) * r;

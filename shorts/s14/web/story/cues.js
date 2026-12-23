@@ -94,9 +94,10 @@ const OBJ = [
   { i: 20, at: ['got', -0.1], id: 'purr', dur: 1.3, g: 0.7, src: 'dadD' },                                           // "Got you, peanut." (the chest rumbles)
   { i: 21, at: ['flour', 0.05], id: 'puff', kind: 'flour', g: 0.7, src: 'dadD' },                              // the flour on his chest
   { i: 22, at: ['bubbled', -0.2], id: 'rumble', dur: 3.6, g: 0.6, occ: false, src: 'pool' },                 // the rumble rising as it bubbles up
-  { i: 23, at: ['blew', -0.03], id: 'eruption', src: 'mountain' },                                             // AND IT BLEW (+ the subboom, beats)
+  { i: 23, at: ['blew', -0.03], id: 'eruption', src: 'mountain' },
+  { i: 23, at: ['volcano', 0.0], id: 'gasp', g: 0.7, src: C('t3', 't4', 't5') },                                    // (final pass) the panic crowd in the street gasps                                             // AND IT BLEW (+ the subboom, beats)
   { i: 24, at: ['look', 0.1], id: 'grunt', src: 'dadD' },                                                      // the dragon looks away (the kid)
-  { i: 25, at: ['where', 0.05], id: 'rumble', dur: 1.3, g: 0.35, fit: true, src: C('mom') },                   // Mom asleep: the river muffled through the wall
+  { i: 25, at: ['where', 0.2], id: 'rumble', dur: 1.3, g: 0.35, fit: true, occ: false, src: C('mom') },                   // Mom asleep: the river muffled through the wall
   { i: 26, at: ['gulped', 0.02], id: 'gulp', size: 1.0, src: 'dadD' },                                         // Dad gulped
   { i: 26, at: ['gulped#1', 0.02], id: 'gulp', size: 1.05, g: 1.05, src: 'dadD' },                             //   and gulped
   { i: 27, at: ['sneezed', 0.05], id: 'puff', kind: 'sneeze', g: 1.2, src: C('dan') },                         // the sneeze (smoke)
@@ -115,6 +116,9 @@ const OBJ = [
   { i: 32, at: ['spiciest', -0.1], id: 'spicy', src: 'danD' },                                                 // the spiciest soup in the world
   { i: 33, at: ['stopped', 0.0], id: 'coolhiss', src: 'river' },                                               // THE LAVA STOPPED (a big hiss)
   { i: 33, at: ['door', 0.1], id: 'coolhiss', small: true, g: 0.8, occ: false, src: 'stop' },                   // a steam wisp at the step
+  { i: 34, at: ['fear', 0.05], id: 'gasp', g: 0.6, occ: false, src: C('t1', 't2', 't3', 't4', 't5', ...Array.from({ length: 36 }, (_, k) => 'v' + k)) },   // (final pass) the watching crowd breathes in
+  { i: 34, at: 'dad', lead: PK.dragon, id: 'roar', kind: 'dragon', g: 0.7, src: 'dadD' },                          // (final pass) THE ROAR WE ALL FEAR: Dad roaring on screen ('dad' sub)
+  { i: 34, at: ['gulping', 0.15], id: 'gulp', size: 1.0, g: 0.9, src: 'dadD' },                                   // (final pass) ...gulping the lava (the rim lens)
   { i: 35, at: ['tucking', -0.2], id: 'wingsweep', src: 'dadD' },                                              // the wings spread over the town
   { i: 36, while: [{ start: 0 }, { next: 0 }], id: 'flaps', size: 0.6, rate: 1.4, both: true, src: 'dragons' }, // two dragons flew home
   { i: 37, at: ['laughed', 0.25], id: 'laugh', src: C('mom') },                                                // Mom laughs

@@ -1,543 +1,633 @@
-# #14 "Never Climb the Mountain" shot list
+# #14 "Never Climb the Mountain": shot list v2 (the redo)
 
-The authored cut for #14: **64 shots (S01-S64)** over the 43 lines. Every time below comes from the user's real recording
-(`build/timing.json`, src 'user', 134.50 s). Every cut and beat is keyed on a word, so a re-time moves with the voice.
+The redo cut for #14, written to close every row of `docs/audit14/AUDIT_14.md` and to reach the staging, camera, crowd and
+readability level of #12 / #13. The old cut (64 shots, the one the user did not like) is kept as `docs/shotlist_v1.md`.
 
-- **Runnable form:** `web/test/sl14.js` (`TEST=sl14`). It holds every sub-shot list `SUB[0..42]` and a minimal staging per
-  line (sets, cast, the dragons, the eruption rig, looks, the warm key), so each shot's framing can be judged on a still.
-  The act authors copy the `SUB` lists into `act1.js` (lines 0-14), `act2.js` (15-28) and `act3.js` (29-42).
-  `docs/STAGING.md` stays the pose authority except where a shot below says "Differs from STAGING".
-- **Shot numbers:** the engine's segment order (`window.SEGS`), 64 segments.
-- **Check stills:** one per shot at 540x960 (never 1080), page errors 0 on every run (5 SwiftShader warnings, harmless).
-  - `docs/shotlist14/frames_r8.jpg`: all 64 shots at 10 / 50 / 90 %, with the mean luma printed (red = under 65).
-    The numbers are in `docs/shotlist14/lum_r8.json`.
-  - `docs/shotlist14/fix_r9.jpg`: the last pass on S14, S25 and S32 (after r8). S14 went back to the r8 lens after this pass.
-  - The scratch tool that renders one still per shot is `/tmp/claude-0/s/949951425115/scratchpad/s14/sl/shots.js`
-    (`OUT=<dir> SEGS=1,5 FRAC=0.1,0.5,0.9 node shots.js`). It writes `<dir>/segs.json` (every segment and cut).
-    `sheet.py <dir> <cols> <out>` makes the contact sheet and prints the luma.
-- **Coordinates:** world, from `SET.MAP` and the rigs.
-  - `PA(u)` = `SET.path.at(u)` (the mountain path, u 0 = the TURN BACK sign end).
-  - `BR(x, z, y)` = `SET.bedroomToWorld` (the bedroom set at x ≈ 300).
-  - `POOL` = `MAP.DragonPool` + (0,-1.5,0) (Dad's feet). `RIM` = `MAP.Rim` moved 1.3 u in toward the pool, onto the crest
-    (MAP.Rim sits 1.4 u below the crest on the outer slope, and the lip hid Daniel). `toR` = pool → rim, `sideR` its side.
-  - `PM / RHD / RCH` = Dad's palm / head / chest at the catch pose (k 1), measured once at load. `BHD` = Daniel-dragon's
-    head in the spicy pose, `BKP` = his back point in the flight.
-  - `DST` (1,0,16.5) the hook spot, `DANST` (3.2,0,13) and `DADST` (0,0,4) the dragons in the street.
+- **Fixed:** the voice and its timing (`build/timing.json`, 43 lines L0-L42, 134.50 s) and the story (`docs/story14/SCRIPT.md`).
+  Every time below is from `timing.json`. Every cut and beat is keyed on a word, so a re-time moves with the voice.
+- **Reference:** `../s13/docs/shotlist.md` and `../s13/web/story/act*.js` (#13, the loved one): a face or a crowd in every
+  frame, eased beats on words about every 1-2 s, medium -> wide -> close rhythm, crowds as walls of faces, one shake.
+- **Line numbers:** L0-L42 are `timing.json` indices (= the engine line `i`). Shot numbers S01-S84 are the planned engine
+  segment order (one sub-shot = one segment).
+- **Act split (confirmed in the code):** `act1.js` returns `lines: [0, 14]`, `act2.js` `[15, 28]`, `act3.js` `[29, 42]`. This
+  matches the task. **Different:** `docs/STAGING.md` still heads its acts as 0-12 / 13-26 / 27-42 (an older split). Its
+  per-line text is still usable, but the act files are the authority.
+- **Act API (all three acts):** `export default (E) => ({ lines: [a, b], shots: { i: (u, lt) => ... }, sub: { i: [sub-shots] } })`.
+  Words: `W(line, 'word', n = 0)` returns the start of the n-th occurrence of a normalised word (lower case, only `a-z0-9'`):
+  for example `W(31, 'gulp', 2)` = 101.14 and `W(5, '1159')` = 18.16. act1 / act2 throw on a missing word; act3 only warns and returns the
+  line start. **Make act3 throw too**, so a typo cannot quietly move a beat to the line start. In sub-shots, `at: 'word'`,
+  `'word#n'` or `[line, 'word', offset]`. Every pose is a pure function of story time `T0` / shot time `lt`.
+
+---
 
 ## 1. Global rules
 
-- **Lens:** fov 85 everywhere. Roll 0. `CAM.cutOffset = 0.03` (sl14.js sets it; recommend it in sets.js).
-- **Drift:** bounded wander presets:
+### 1.1 Camera (the #12 / #13 grammar)
+- fov 85, roll 0, `E.CAM.cutOffset = 0.03` (cuts land 1 frame after the first word). Drift presets as in v1:
+  `D0` near L, `DF` far L (up to ~60 u), `DD` slow inserts and faces, `DL` L on the mountain (100+ u: **no** push / crane /
+  orbit / dolly beat on a far L, only `tilt` / `pan` / `lookTo`, which turn in place).
+- **Hard cuts only.** No dissolves (closes C27 and the L24 double exposure). Flashbacks go in and out on a hard cut and a grade.
+- **THE ONE SHAKE:** L23 `shakeAt: 'blew'`. Dragon landings get a dust puff, not a shake.
+- **Crash-ins (7):** L1 "dragon", L20 "peanut", L21 "dad", L23 "blew", L27 "fire", L29 "dragon", L42 "burnt". `B.crashIn(word, k 0.55-0.8, { lead: -0.06..-0.1 })`.
+  Each one lands on a frame where the whole head (or the whole loaf) is still inside the frame.
+- **Framing (fixes "tight framing" and the crops):**
+  - The eyes sit in the top 30-45 % of the frame. The caption baseline is at 66 %, so the captions fall on the chest, never on the glasses (C2).
+  - Headroom: the whole head of the subject of the line stays inside the frame for the whole shot, including after every beat.
+    No head cut by the frame edge on a story beat (C12, C22, C28, C30, C31).
+  - Faces that the line names fill **15-35 %** of the frame height: L5, L7, L12, L20, L21, L27, L29, L32, L37, L38, L42.
+  - A wide always has a figure or a crowd at 4 % head height or more. No tiny figure alone on an empty slope (S4).
+- **Lens clearance (fixes C1, the L21 belly lens and the L29 lamp post).** Automated in `web/test/clear14.js` (new): for each
+  sub-shot it samples 12 frames and asserts:
+  1. The lens is outside every character head box (R6 heads + 0.25 u) and outside every dragon box (`DR.boxesOf(d)` + 0.4 u).
+  2. No `MAP.StreetLamps` post (x, z; y 0-4.6) and no kerb lantern projects into the frame between the lens and L, for any lens closer than 12 u to L.
+  3. Mia's lowest point is at least 1.5 u above `LAVA_Y` (131) whenever she is not in the fist (L18-L19).
+- **Dragon heads:** Dad is about 12 u tall and Daniel-dragon about 3.6 u (read `d.H` at load and frame from `d.headPt()`, `d.chestPt()`,
+  `d.palm()`, `d.mouth()`). **Every v1 dragon lens is off with these sizes, so re-derive each one from these handles.** Do not reuse
+  the v1 numbers.
+- **Dad's face** is always 3/4 or profile, never straight front (the straight-front face reads odd). Rule: the angle
+  between the lens and his head forward axis (`d.headFwd()`) is 25-70 degrees.
+- **Daniel's glasses (human):** no lens within 30 degrees of pure profile while his head is pitched down by more than 0.25 rad (the glasses
+  slide in that view): L12, L13, L27 sneeze, L41-L42. **Daniel-dragon's rings:** 3/4 front only when his head is dipped (L31, L39, L40).
+- **Continuity:** Daniel's legs are black in every shot (C35). His glasses are on in every human shot. Mia's hair stays brown under
+  the lava light: a cool moon key plus fill on her, as `coolDan` does for Daniel (C8). Mia carries her teddy from L14 to L19, and Dad's
+  other palm holds it from L19 to L22.
 
-  | Preset | Value | Use |
-  |---|---|---|
-  | `D0` | `{v:0.25, yaw:0.4, pitch:0.15, push:0.25, mode:'wander'}` | near L |
-  | `DF` | `{v:0.2, yaw:0.12, pitch:0.08, push:0.2, mode:'wander'}` | far L (up to ~60 u) |
-  | `DD` | `{v:0.07, yaw:0.5, pitch:0.2, push:0.3, mode:'wander'}` | slow inserts (clocks, faces) |
-  | `DL` | `{v:0.2, yaw:0.04, pitch:0.03, push:0, mode:'wander'}` | L on the mountain (100+ u) |
+### 1.2 Dragon options (dragons14.js / dragonsB.js)
+- **flour:** Dad defaults to 0 before L17 and 1 from L17 on (`d.opts`). L1 must be `flour: 0` (the default already does this, but keep it explicit).
+  At L17-L20 the chest stays out of the key light or out of frame. **The first readable flour is the L21 close-up** (M1, the reveal).
+- **singe** (Dad's bald, singed brow shelf): 0.85 from L17 on. **Daniel-dragon:** `brows: 1` (his tufts) at L29-L31, and `brows: 0` (singed) from L32 on.
+- **Gulps: one visible bolus per gulp word, and none anywhere else in L17-L33.**
+  - L17: one gulp on "gulping" (58.09).
+  - L26: two, on `W(26,'gulped',0)` = 82.37 and `W(26,'gulped',1)` = 82.92.
+  - L31: three, on `W(31,'gulp',0..2)` = 100.36 / 100.74 / 101.14.
+  - L34: one, on "gulping" (109.08).
+  - Drive each gulp with `gulp: clamp((T0 - Wg + 0.12) / 0.38)`. Do NOT use `gulps: { rate }` on these lines.
+  - When Dad drinks in the background with no gulp word, use `dip` + `mouthGlow 0.5` + `glow 0.4`, with no bolus.
+  - L39 is the "job" image: a slow rhythm (Dad on "night", Daniel on "too") is allowed there.
+- **gulp lens:** the jaw, the lava stream into it and the throat must all be in frame. Shoot it in side 3/4 at jaw height with the lava
+  surface in the lower third. This fixes "gulping it down never shows the mouth taking lava".
+- **spicy / tongue / tears / blush:** L32 only, with `spicy: 1`. Then `blush: 0.4` decays over L33.
+- **holdMia** (the fist grip) from the catch at L19 to L22. From L26 to L35 Mia sits on the bakery roof (see L26). She rides
+  (`DR.rideMia`) at L36.
 
-  **Warning (learned the hard way):** dolly, push, crane, orbit and the drift push all scale with the distance to L. With
-  L on the mountain they move the lens tens of units, into houses or under the ground. A far-L shot uses `DL` and no
-  push / crane / orbit beat; a crash-in toward the mountain needs a near L (S01) or a far L with a small k (S35).
-- **Shot lengths:** median **2.01 s**, mean 2.10 s, min 0.67 s (S27), max 4.38 s (S53). 64 cuts in 134.5 s. Cuts are on
-  sentence starts, except S14 "Mia thinks" (a new subject inside line 7), S38 "where Mom" and S55 "Mia rode" (each the
-  second clause of a line).
-- **Crash-ins: 8.** All physical dollies (`B.crashIn`, k 0.5-0.6, about x1.7-2, 0.5-0.55 s inOut).
+### 1.3 Crowds (V11: `web/story/m14/town14v.js`, 36 villagers + the TOWN extras)
+- The mode is chosen per frame by `SET.townLife.modeFor(i, look)`. An act overrides it with `E.CUR.townMode = 'evening' | 'day' | 'panic' | 'watch' | 'sleep' | 'dawn' | 'none'`
+  and keeps spots clear with `E.CUR.townClear = [[x, z, r], ...]` (both are cleared every frame).
+- Overrides this list needs, because the defaults are wrong for these lines:
+  - L2 'old' sub-shot: `panic` (the town fleeing, under the sepia grade).
+  - L3 and L4: `evening` (the default is `sleep` from i = 2).
+  - L34 'fear': `watch`.
+  - L35 'windows': `sleep`.
+- **New spots (town14v SPOTS, small edit, announce it in REDO_LOG):**
+  - `evening`: a parent pulling a kid back from the TURN BACK sign (about (6.8, -56.5) and (7.4, -57.2), facing the sign). Used at L0 S03.
+  - `watch`: two neighbours on the bakery roof ladder near Mia's roof spot (L33-L34).
+  - `sleep`: 3 villagers asleep in beds behind lit windows (new `SET.sleepWindow(k)`, see L35).
+- **The TOWN extras (t1-t6, cast14) were never visible.** Put them in the hero crowds:
+  - t1-t4 in the L0 evening crowd near DST.
+  - t5 and t6 at the bread stall (L4, L10).
+  - t6 also plays the kid 50 years ago (L2, L24).
+- **The mountain lines (L14 S28, L16-L22, L24, L39, L40) have no extras, by the story:** nobody is allowed to climb. Each of those shots
+  frames the lit town below (or the crater rim crowd of rocks and steam), so it is never an empty slope.
 
-  | # | Word | Time | Shot |
-  |---|---|---|---|
-  | 1 | roars | 2.82 | S01 |
-  | 2 | dragon | 5.78 | S03 |
-  | 3 | peanut | 64.78 | S30 |
-  | 4 | dad | 68.89 | S32 |
-  | 5 | blew | 75.18 | S35 |
-  | 6 | fire | 89.11 | S42 |
-  | 7 | dragon | 92.34 | S45 |
-  | 8 | burnt | 133.16 | S64 |
-
-  Snap pull-outs: "climbed" (S04, x1.8 + crane 8), "sky" (S24, x3.2 + crane 16), "small" (S45, x1.6).
-- **Fast moves:** 0.5-0.9 s whips, cranes and orbits about every 2 s on top of the drift; every shot has at least one beat,
-  a base push or an eased base move. No shot is still.
-- **Dissolves: 6**, all during a move:
-
-  | Into | Time | Length |
-  |---|---|---|
-  | S05 (old river) | 8.66 | 0.15 |
-  | S07 (swing set) | 12.34 | 0.12 |
-  | S36 (flashback rim) | 76.07 | 0.15 |
-  | S37 (river high) | 78.97 | 0.15 |
-  | S44 (wings) | 90.86 | 0.15 |
-  | S54 (flight) | 115.51 | 0.18 |
-
-- **THE ONE SHAKE:** S35, `shakeAt: 'blew'` (75.18), with `thump: 1.4` and `riser: 0.45`. No other shake: the crack (S28),
-  the catch (S29) and the fire (S42) are crane / orbit / crash moves.
-- **Captions:** the engine's one-word captions. No SFX caption.
-- **Sound:**
-  - A cut thump on every hard cut (engine). Bigger thumps: S35 (1.4), S45 (1.3).
-  - Risers: S25 (0.5, the pool reveal), S35 (0.45).
-  - Music `music/user_bg.wav` flat, about 10 dB under the voice.
-  - Story SFX only while the source is on screen (listed per shot).
-- **Looks:** `mnight` (the town and the path at night), `mflash` (the flashbacks S04-S05 and S36: defined in sl14.js as
-  mnight with sat 0.55, bri 1.08, exp 1.62, a warmer fog; **move it into sets.js LOOKS**), `mhome` (the bedroom at night),
-  `mmorning` (the kitchen, the 6 a.m. bedroom), `mday` (the bakery S17-S18), `mpath` (the red sky from S24 "sky", the hot
-  rocks S62), `mcrater` (S25-S34), `mdawn` (S54-S58).
-  - **Per-shot exposure `lift(k)`:** scales every look's `exp` for that frame only (the wrapper puts 1 back each frame).
-    Used on the night lenses near luma 65: S01 1.12, S03 1.3, S06 1.15, S07 1.6 → 1.4 (from "melted"), S24 1.1,
-    S25-S26 1.12, S32 1.5, S35 1.32 → 1.1 (from "blew"), S53 1.2, S61 1.12, S62 1.25.
-  - `CUR.fill` 0.7 by default; 1.2-1.6 on the night exteriors (S03, S06-S07, S24, S28, S35, S53, S61, S62).
-  - Lanterns (`SET.lantern`) put in for light: S06/S07 (-5.2,0,-6.2 / -9.5), S35 (7.6,0,-15).
-- **Luma:** every 10 / 50 / 90 % still ≥ 65 except S25_50 (63.3 in r8, 67.6 in r9) and S32 (61.6-64.2 in r8, 66.9-69.6
-  in r9). Lowest after the fixes: S27 65.2, S03 65.6, S02 65.7, S01 65.8. A bright end: S38 (163, Mom's window by day
-  light inside the room) and S13 (155, the kitchen).
-- **Head classes** (head height / frame height): W < 5 %, M 5-12 %, C 12-20 %, X > 20 % (crash peaks). Estimated from the
-  stills, not measured.
-- **Dragon scale:** Dad H 12.6, Daniel-dragon H 5.3 in every shot (no per-shot scale).
-- **Per-frame staging:** `SET.footprints` is visible only on lines 13-16; `SET.miaBedEmpty` only on line 13.
+---
 
 ## 2. The shots
 
-Each shot gives:
-- **Header:** the time span, the words and the head class.
-- **Set / cast:** what the staging in sl14.js does.
-- **Camera:** `P` / `L` (`P1` = end, `trk` = follow), the drift, the base ease and the beats.
-- **Sound** and **Luma** (10 / 50 / 90 % in r8, unless noted).
-
-### ACT 1 (lines 0-14)
-
-**S01 HOOK** · 0.00-3.79 · "In this town, every night at midnight, the mountain roars." · M → C
-- **Set / cast:** `mnight`. Daniel at DST (1,0,16.5), ry 0.12, his back to the lens, looking up at the crater
-  (lookAt (0,120,-230)). Face worried, scared from "roars". The roar flare (`roarFlare`: the crater light x2.6, the halo
-  and the sky glow up, the plume) pulses on "roars".
-- **Camera:** P DST+(0.75,2.0,3.7), L DST+(0.3,4.2,-7) (near L, up the street over his head). Drift: wander v 0.25,
-  yaw 0.3, pitch 0.1, push 0. Ease out.
-  - Frame 1: Daniel in the street from behind, the mountain glowing at the street's end.
-  - **CRASH 1** "roars" (k 0.5, lead -0.12, 0.55 s): over his head up the street toward the mountain.
-- **Sound:** night crickets, a far rumble that swells into the roar on "roars". No thump at frame 1.
-- **Luma:** 71 / 66 / 74.
-
-**S02** · 3.79-5.44 · "And nobody is allowed to climb it," · W (no characters)
-- **Set / cast:** the TURN BACK sign at the path foot, the path snaking up behind it.
-- **Camera:** P (3.6,1.5,-53.2), L (8.2,3.4,-62). D0, out. "climb": crane 9 (0.8 s), up the path.
-- **Sound:** wind on the slope, the roar's tail.
-- **Luma:** 68 / 66 / 69.
-
-**S03** · 5.44-6.92 · "because a dragon lives on top." · W → M (the silhouette)
-- **Set / cast:** Dad (dragon) as a silhouette (`sil 0.5`) on the rim at `SET.onRim(0,20)`, roaring (roar 0.7), wings 0.9.
-  The roar flare at full. lift 1.3, fill 1.3.
-- **Camera:** P SIL+(4,3,40), L SIL+(0,8,0). DF, out. **CRASH 2** "dragon" (k 0.5, lead -0.08).
-- **Sound:** the roar, a deep wing flap.
-- **Luma:** 69 / 66 / 66.
-
-**S04** · 6.92-8.66 · "Fifty years ago, a kid climbed it," · W
-- **Set / cast:** FLASHBACK `mflash`. The kid (cast `t6`) hiking the path PA(0.115) → PA(0.145), face happy.
-- **Camera:** P PA(0.122)+(-2.2,2.2,3.6), L PA(0.135)+(0,1.4,0), trk t6 (0.7). D0, out. "climbed": pull-out x1.8 + crane 8.
-- **Sound:** an old-film hush (low-pass the ambience), footsteps on gravel.
-- **Luma:** 77 / 76 / 72. Open: the kid is small and from behind.
-
-**S05** · 8.66-10.74 · "and lava poured down on half the town." · W (no characters)
-- **Set / cast:** `mflash`. `SET.oldRiver` from 0.25, spilling into the west half.
-- **Camera:** dissolve 0.15 in. P (44,30,30), L (-14,3,-16). DF, inOut. "half": push 0.8 / 0.9 s.
-- **Sound:** a lava roll, distant crackle.
-- **Luma:** 77 / 78 / 80.
-
-**S06** · 10.74-12.34 · "That half is still black." · M
-- **Set / cast:** `mnight`. Daniel walks (-3.2,0,-8.5) → (-3.2,0,-0.5), sad, past the charred houses. A lantern at
-  (-5.2,0,-6.2). lift 1.15, fill 1.5.
-- **Camera:** P (0.6,1.9,-9.6), L (-5.5,2.4,-3.0), trk dan (0.75). D0, inOut. Base move +2.2 z over 1.6 s (a lateral track).
-- **Sound:** his footsteps, wind through the burned frames.
-- **Luma:** 67 / 67 / 68.
-
-**S07** · 12.34-14.84 · "Burned houses. A melted swing set." · W
-- **Set / cast:** the charred row, the swing at (-13,0,-13.5). A lantern at (-5.2,0,-9.5). warm 12 on the facade.
-  lift 1.6 before "melted", 1.4 after.
-- **Camera:** dissolve 0.12 in. P (-2.6,2.6,-2.2), L (-13.5,4.2,-2.5). D0, out.
-  "melted": whip to (-13,2.4,-13.5) (0.6 s, lead -0.12). "swing": push 0.75 / 0.8 s.
-- **Sound:** a slow creak of the bent swing chain.
-- **Luma:** 68 / 79 / 79.
-
-**S08** · 14.84-17.65 · "I'm Daniel. My dad's a baker. He works the night shift." · C → M
-- **Set / cast:** `mnight`. Daniel at (-1.9,0,25.6) by the porch, facing the lens, happy, a wave at 0.15.
-  Dad at the door (0.7,0,27.4) in his apron with the bread basket (steam).
-- **Camera:** P DPOS+(-0.4,1.75,-3.3), L DPOS+(0,1.7,0). D0, out. "dad's": whip to Dad's head (0.6 s). "night": push 0.85.
-- **Sound:** porch boards, the door, the basket's crackle.
-- **Luma:** 100 / 97 / 90.
-
-**S09** · 17.65-19.15 · "Every night at 11:59," · insert (no characters)
-- **Set / cast:** `mhome`. The bedroom clock at 11:59 (`SET.bedClock.set('11:59')`).
-- **Camera:** P BR(-6.0,-3.2,2.9), L the clock. DD, out, base push 0.15.
-- **Sound:** a loud clock tick.
-- **Luma:** 140 / 139 / 139.
-
-**S10** · 19.15-22.38 · "he kisses my little sister Mia. Night, peanut. And he leaves." · M
-- **Set / cast:** `SET.kissGoodnight('dad','mia', BedMia, k)`: k ramps in to "kisses", holds, releases to "leaves". From
-  "leaves" Dad walks BR(-6.8,-1.2) → BR(-0.6,1.0) and Mia sleeps. Daniel lies in his bed (`lieIn14`), watching.
-- **Camera:** P BR(-7.0,0.4,2.3), L BR(-8.6,-3.8,1.4). D0, out. "peanut": push 0.78 / 0.6 s. "leaves": whip to the door
-  BR(-4.0,1.5,1.8).
-- **Sound:** the kiss (soft), "night, peanut" is the voice; the door click on "leaves".
-- **Luma:** 117 / 116 / 103. Open: at 90 % Dad walks past the lens close (a wipe; keep it or move the walk 0.5 u away).
-
-**S11** · 22.38-24.27 · "One minute later, the roar." · M
-- **Set / cast:** `mhome`. Daniel at the window BR(-9.6,1.2) from behind, worried, a `look` clip. `SET.bedroomGlow` pulses
-  on "roar" (the mountain flares in the window).
-- **Camera:** P BR(-6.4,3.4,2.4), L BR(-11,0.2,2.6). DD, out. "roar": push 0.72 / 0.8 s (lead -0.1).
-- **Sound:** the roar through the glass, the window rattles.
-- **Luma:** 110 / 111 / 110.
-
-**S12** · 24.27-26.20 · "At sunrise, he brings home hot bread." · M
-- **Set / cast:** `mmorning`, the kitchen. Dad walks in (337.0,0,2.6) → (334.6,0,2.0) with the steaming basket.
-- **Camera:** P (333.6,2.3,6.2), L (336.2,1.7,2.2). D0, out. "bread": orbit -14.
-- **Sound:** birds, the back door, a bread crackle.
-- **Luma:** 136 / 138 / 139.
-
-**S13** · 26.20-28.45 · "His eyebrows are always burned off." · C
-- **Set / cast:** Dad at (332.2,0,2.2) with the basket, happy, no brows (his model has none).
-- **Camera:** P KDad+(-1.3,2.4,2.4), L KDad+(0,2.25,0). DD, out, base push 0.25.
-- **Sound:** a comic little "tink".
-- **Luma:** 150 / 155 / 155.
-
-**S14** · 28.45-29.62 · "Mia thinks it's hilarious." · M
-- **Set / cast:** `SET.laughing('mia')` at (330.6,0,3.4), pointing at Dad's head.
-- **Camera:** P KMia+(2.2,1.05,-0.9), L KMia+(0,1.1,0). D0, out. "hilarious": push 0.85 / 0.6 s.
-- **Sound:** Mia's giggle.
-- **Luma:** 129 / 133 / 141. Open: the 10 % frame has Dad's sleeve in the near left edge; the laugh pose bends forward,
-  so her face is only seen at 50-90 %. A lens from her front (tried in r9) shows her back: the pose needs a turn of ~0.5 rad
-  toward the lens, or the camera on the other side of Dad.
-
-**S15** · 29.62-32.44 · "His hands are hot like a heater. Mia warms her feet on them." · M
-- **Set / cast:** `SET.warmFeet('dad','mia', (331,0,2), π)` with the heat shimmer.
-- **Camera:** P WF+(4.2,1.8,1.2), L WF+(0,1.2,0.8). D0, inOut. "mia": orbit 16 (1.2 s). No hand close-up.
-- **Sound:** a cosy hum, a tiny sizzle.
-- **Luma:** 126 / 126 / 122. Open: the warm-feet pose reads weakly (Mia high on a stool, her feet hidden by Dad's arms).
-
-**S16** · 32.44-35.06 · "But Dad's never tucked me in. Not once." · M
-- **Set / cast:** `mhome`. Daniel alone in bed (`lieIn14`, sad); Mia asleep in hers.
-- **Camera:** P BR(-3.0,-1.2,4.6), L BR(-3.6,-3.6,0.8). DD, out, base push 1.25. "not": whip to the empty doorway
-  BR(-0.4,4.0,1.6).
-- **Sound:** silence but the clock; a single low note on "not once".
-- **Luma:** 113 / 115 / 110.
-
-**S17** · 35.06-37.38 · "And the sign on his bakery says, oven broken." · W → sign
-- **Set / cast:** `mday`. Daniel at (8,0,12.6) looking at the OVEN BROKEN sign (`MAP.OvenSign`).
-- **Camera:** P DBK+(-1.8,1.9,2.6), L the sign -0.3 y. D0, out. "oven": push 0.55 / 0.7 s (lead -0.2).
-- **Sound:** a street by day, a shop bell.
-- **Luma:** 123 / 125 / 127. Open: Daniel is out of frame (the sign carries the shot).
-
-**S18** · 37.38-39.30 · "So where does the hot bread come from?" · M
-- **Set / cast:** `mday`. Daniel at (6,0,12.4) facing the mountain, worried, a `confused` act clip.
-- **Camera:** P DBK2+(0.45,1.75,3.0), L (4.6,9,-60) (far L). DL, out (no push).
-- **Sound:** a questioning sting.
-- **Luma:** 113 / 108 / 103. Open: the drift carries Daniel to the left edge by 50 %.
-
-**S19** · 39.30-42.92 · "Also, lately, when I sneeze, a little smoke comes out." · M → C
-- **Set / cast:** `mhome`. Daniel at BR(-8.0,1.6). `SET.sneeze` + `DR.sneeze` smoke (scale 1.15) from "sneeze".
-- **Camera:** P BR(-5.4,2.4,1.9), L his head. D0, out. "sneeze": push 0.6 / 0.45 s. "smoke": crane 6.
-- **Sound:** "ah-choo" is the voice; a soft puff, a hiss.
-- **Luma:** 107 / 95 / 98.
-
-**S20** · 42.92-45.64 · "One night, right after Dad left, Mia's bed was empty." · M
-- **Set / cast:** `mhome`. Daniel sits up on his bed (`sitOn`, fright). Mia's bed empty (`miaBedEmpty`).
-- **Camera:** P BR(-1.0,0.8,2.2), L BR(-3.6,-2.2,1.9). D0, out. "mia's": whip to her bed (0.7 s). "empty": push 0.85.
-- **Sound:** a curtain flapping at the open window.
-- **Luma:** 109 / 108 / 112.
-
-**S21** · 45.64-47.90 · "Her tiny footprints went past the turn back sign." · W (no characters)
-- **Set / cast:** `mnight`. The footprints (`SET.footprints`) up to and past the sign.
-- **Camera:** P (4.6,0.9,-55.5), L (7.6,0.6,-63). D0, out. "turn": crane 9 (0.9 s).
-- **Sound:** wind, a far rumble.
-- **Luma:** 81 / 84 / 90.
-
-**S22** · 47.90-49.43 · "She wanted to see where Dad bakes." · W
-- **Set / cast:** Mia hiking PA(0.12) → PA(0.14) with her teddy (`SET.teddy('mia','ArmL')`), happy.
-- **Camera:** P PA(0.09)+(-2.4,2.4,6.0), L PA(0.13)+(0,1,0). D0, out. "bakes": push 0.8 / 0.8 s.
-- **Sound:** tiny footsteps.
-- **Luma:** 68 / 68 / 68. Open: Mia is tiny (W): it is the "small girl, big mountain" frame, but the teddy does not read.
-
-### ACT 2 (lines 15-28)
-
-**S23** · 49.43-51.59 · "So I grabbed a flashlight, and I climbed." · M
-- **Set / cast:** `mnight`. Daniel at the path foot (`SET.hike` with the flashlight; it switches on at "flashlight"),
-  brave; he starts up from "and".
-- **Camera:** P PA(0)+(1.6,1.7,3.6), L PA(0)+(0,1.4,0). D0, out. "climbed": orbit -70 (0.9 s) round behind him.
-- **Sound:** the flashlight click, gravel.
-- **Luma:** 85 / 88 / 75.
-
-**S24** · 51.59-54.02 · "The rocks got hotter. The sky turned red." · M → W
-- **Set / cast:** Daniel hiking PA(0.29) → PA(0.32) with the beam, wiping his brow. `mnight`, then `mpath` (the red sky)
-  from "sky". lift 1.1, fill 1.6.
-- **Camera:** P PA(0.31)+(1.6,0.9,2.6), L PA(0.30)+(0,1.3,0), trk dan (0.4). D0, out. "sky": snap pull-out x3.2 + crane 16.
-- **Sound:** a rock crackle, heat shimmer hum.
-- **Luma:** 80 / 70 / 71.
-
-**S25** · 54.02-56.86 · "At the top was a giant hole full of glowing lava." · M (OTS) / W pool
-- **Set / cast:** `mcrater`. Daniel on the crest at RIM, facing the pool, standing (crouch 0), shock. Dad gulping in the
-  pool (`crater`: dip 0.35, gulps rate 0.8). lift 1.12.
-- **Camera:** P RIM+toR·2.4+sideR·1.1+(0,3.4,0), L POOL+(0,1.5,0). D0, out. riser 0.5. "lava": push 0.92 / 0.9 s.
-- **Sound:** the riser, the lava's bubbling roar opening up.
-- **Luma:** 73 / 68 / 75 (r9). Open: the rim rocks fill the lower third; Daniel goes small as the push lands.
-
-**S26** · 56.86-59.20 · "And a huge red dragon gulping it down." · C (dragon)
-- **Set / cast:** the dragon's head up, the gulp bulge going down. Daniel crouching (0.6) on the rim, off frame.
-- **Camera:** P POOL+toR·9.5+(0,6.5,0), L POOL+(0,8.5,0). D0, out. "gulping": crane -8.
-- **Sound:** a huge wet gulp on "gulping".
-- **Luma:** 94 / 95 / 97.
-
-**S27** · 59.20-59.87 · "Mia was standing on the edge." · M (0.67 s, the shortest)
-- **Set / cast:** Mia on EdgeTop, arms out (balancing: the `slipOff` pose at k 0), happy.
-- **Camera:** P POOL.lerp(ET,0.62)+(2.2,0.2,2.2), L ET+(0,0.9,0). D0, out. "edge": push 0.85 / 0.6 s.
-- **Sound:** a small pebble falling into the lava.
-- **Luma:** 67 / 66 / 65. Open: a rock in the foreground covers her legs; she is small and seen from behind.
-
-**S28** · 59.87-62.17 · "The rock cracked. She slipped." · M → W
-- **Set / cast:** `SET.edgeCrack` from "cracked" - 0.2; Mia slips (`slipOff`, drop 5) from "slipped" - 0.1. fill 1.2.
-- **Camera:** P POOL.lerp(ET,0.7)+(3.6,3.2,3.0), L ET+(0,0.2,0). D0, out. "slipped": crane 22 (0.6 s, lead -0.08).
-- **Sound:** a sharp rock crack, a gasp.
-- **Luma:** 84 / 84 / 92.
-
-**S29** · 62.17-64.42 · "The dragon spun around and caught her in one claw." · M (claw + Mia + chest)
-- **Set / cast:** the catch (`DR.catchOpts(k)` over 1.1 s from "spun" - 0.1); `DR.holdMia` from k 0.55.
-- **Camera:** P PM+cf·9+cr·(-4)+(0,1.5,0), L PM.lerp(RCH,0.4). D0, out. "spun": orbit -22 (0.5 s inOut). "claw": push 0.85.
-- **Sound:** a wing whoosh on "spun", a soft thump on "caught".
-- **Luma:** 94 / 86 / 87.
-
-**S30** · 64.42-65.79 · "Got you, Peanut." · C → X
-- **Set / cast:** the claw lifted to his face (clawR lift 1), Mia happy, Dad looking at her (look -0.3,0.45), jaw 0.15.
-- **Camera:** P PM.lerp(RHD,0.5)+cf·6.5+cr·(-2.5)+(0,-1,0), L PM.lerp(RHD,0.5). D0, out. **CRASH 3** "peanut" (k 0.55).
-- **Sound:** a warm low rumble under the line.
-- **Luma:** 83 / 99 / 96.
-
-**S31** · 65.79-68.64 · "The dragon had no eyebrows and flour on its chest." · C → M
-- **Set / cast:** the dragon holding Mia (k 1). The flour patch on the chest (rig).
-- **Camera:** P RHD+cf·5.5+(0,1.2,0), L RHD+(0,0.5,0). DD, out. "flour": `lookTo` RCH + `move` (0,-4.2,0) (0.7-0.9 s,
-  inOut): a tilt down to the chest.
-- **Sound:** a little flour puff.
-- **Luma:** 92 / 88 / 117.
-
-**S32** · 68.64-69.92 · "It was Dad." · C → X
-- **Set / cast:** Daniel on the crest at RIM, facing the pool, looking at the lens, shock → cry_smile at "dad". lift 1.5,
-  warm 4.5 from the lens side. **Differs from STAGING:** he stands on the crest (RIM moved 1.3 u inward), not at MAP.Rim.
-- **Camera:** P RIM+toR·(-2.2)+(0,4.4,0) (above him on the pool side), L RIM+(0,1.7,0). D0, out. **CRASH 4** "dad" (k 0.5).
-- **Sound:** a single held note; the lava drops away under it.
-- **Luma:** 67 / 70 / 69 (r9). Open: the high angle plus the crest makes the frame mostly red ground; his body is cut by
-  the ground edge (he reads as crouched). A level lens would need the camera over the pool.
-
-**S33** · 69.92-71.80 · "But behind him, the lava bubbled up." · W
-- **Set / cast:** `SET.eruptAt` (the pool boiling up). The dragon + Mia from behind.
-- **Camera:** P POOL+cf·(-9)+cr·3+(0,3.2,0), L POOL+(0,4.5,0). D0, out. "bubbled": crane 10.
-- **Sound:** big lava bubbles, a rising rumble.
-- **Luma:** 87 / 83 / 84.
-
-**S34** · 71.80-73.70 · "For one second, he'd stopped gulping." · C (dragon)
-- **Set / cast:** the dragon's head turns back to the pool (look -0.9 by "stopped"), face scared.
-- **Camera:** P RHD+cf·7+cr·(-4)+(0,0.8,0), L RHD. D0, out. "stopped": push 0.75 / 0.7 s.
-- **Sound:** the rumble stops for a beat (silence on "stopped").
-- **Luma:** 85 / 84 / 84.
-
-**S35** · 73.70-76.07 · "The mountain was a volcano, and it blew." · W
-- **Set / cast:** `mnight`, the town and the mountain. `SET.eruptAt` (the blast at 75.18). A lantern at (7.6,0,-15),
-  fill 1.5, warm 4. lift 1.32 → 1.1 at "blew".
-- **Camera:** P (6,5,-10), L (0,120,-230). DL, out. thump 1.4, riser 0.45. "volcano": push 0.9 / 0.8 s.
-  **CRASH 5** "blew" (k 0.6) + **THE ONE SHAKE** (`shakeAt: 'blew'`).
-- **Sound:** the riser, then the blast (the biggest hit of the video), falling rocks.
-- **Luma:** 77 / 67 / 77.
-
-**S36** · 76.07-78.97 · "Just like 50 years ago, when that kid made the dragon look away." · M (dragon) / W (kid)
-- **Set / cast:** FLASHBACK `mflash`. The kid t6 on the rim at RIM waving; the dragon turns from the pool to him by "away"
-  (dip released). `SET.oldRiver` from 0.15.
-- **Camera:** dissolve 0.15 in. P RIM+toR·1+sideR·1.5+(0,7.5,0), L POOL.lerp(RIM,0.4)+(0,2.5,0). DF, inOut.
-  "that": orbit 14 (1.4 s). "look": push 0.8.
-- **Sound:** the old-film hush again, the dragon's curious grunt.
-- **Luma:** 102 / 102 / 109. Open: the kid is out of frame (behind the lens); the shot reads as "the dragon looking away".
-
-**S37** · 78.97-80.77 · "Lava rolled down, straight at our house," · W
-- **Set / cast:** the eruption river racing down the slope.
-- **Camera:** dissolve 0.15 in. P (26,30,-32), L (0,6,-66). DL, out. "straight": whip to (0,2,26) (the house; 0.7 s).
-- **Sound:** a roaring lava river, crackle.
-- **Luma:** 91 / 93 / 80.
-
-**S38** · 80.77-82.03 · "where Mom was sleeping." · M
-- **Set / cast:** Mom asleep (`sleepIn('mom', MAP.MomBed)`), `SET.momGlow` ramping 0.3 → 0.9 on the glass.
-- **Camera:** P (MW.x-0.3,3.0,MW.z-1.5), L (MW.x+0.7,1.2,MW.z+2.8). DD, out, base push 0.2.
-- **Sound:** a quiet room, the river's rumble muffled through the wall.
-- **Luma:** 152 / 162 / 163. Open: the window frame bars cross the bed; Mom is small behind them.
-
-**S39** · 82.03-83.57 · "Dad gulped and gulped." · M (dragon)
-- **Set / cast:** Dad in the street at DADST, facing the river (dip 0.8, gulps rate 1.4, glow 0.5).
-- **Camera:** P (8.2,2.2,-3.0), L (0,5,2). D0, out. "gulped" (the 2nd): push 0.85 / 0.6 s.
-- **Sound:** gulp, gulp (big, wet).
-- **Luma:** 78 / 77 / 84.
-
-**S40** · 83.57-85.63 · "But it was too much lava for one dragon." · W
-- **Set / cast:** the river flowing past him toward the house.
-- **Camera:** P (14,24,26), L (0,1,6). DF, out. "dragon": crane 8.
-- **Sound:** the river louder, Dad straining.
-- **Luma:** 89 / 91 / 94.
-
-**S41** · 85.63-87.33 · "I was so scared, I sneezed." · M
-- **Set / cast:** Daniel at DANST behind Dad, fright; the smoke sneeze (`DR.sneeze`, scale 1.15) from "sneezed".
-- **Camera:** P DANST+(-1.2,1.7,-3.4), L DANST+(0,1.55,0). D0, out. "sneezed": push 0.8 / 0.4 s.
-- **Sound:** the sneeze puff.
-- **Luma:** 89 / 87 / 90.
-
-**S42** · 87.33-89.84 · "And this time, it wasn't smoke. It was fire." · M → C
-- **Set / cast:** Daniel turned 3/4 (facing (-4,0,-0.6)) so the fire crosses the frame; the fire sneeze
-  (`DR.sneeze(..., {fire: true, scale: 1.8})`) from "fire".
-- **Camera:** P DANST+(-1.8,1.6,-4.0), L DANST+(0,1.5,0). D0, out. **CRASH 6** "fire" (k 0.6).
-- **Sound:** a fire whoosh, a crackle.
-- **Luma:** 89 / 94 / 104. Open: the fire is small at 80-95 % (a puff by his face); a bigger cone would need the fx rig.
-
-**S43** · 89.84-90.86 · "My hands glowed," · M (not a hand close-up)
-- **Set / cast:** `DR.transform(k)` 0.18 → 0.42: both arms up, the hands glowing.
-- **Camera:** P DANST+(-2.2,0.9,-3.4), L DANST+(0,1.6,0). D0, out. Orbit 25 (1.0 s) from the start.
-- **Sound:** a rising magic hum.
-- **Luma:** 105 / 98 / 101.
-
-**S44** · 90.86-92.00 · "and I grew wings." · M
-- **Set / cast:** `DR.transform(k)` 0.42 → 0.72: the wings sprout, from behind.
-- **Camera:** dissolve 0.15 in. P DANST+(1.6,1.6,3.6), L DANST+(0,1.7,0). D0, out. Orbit -20 (1.0 s).
-- **Sound:** a leathery wing snap.
-- **Luma:** 114 / 119 / 121.
-
-### ACT 3 (lines 29-42)
-
-**S45** · 92.00-96.30 · "I was a dragon, small, blue, with rings around my eyes like glasses." · M → C
-- **Set / cast:** `DR.transform(k)` 0.78 → 1 in 0.5 s (the flash), the blue dragon facing the same way as Daniel;
-  look up (0,0.45), then to the lens (0,0.1) from "rings".
-- **Camera:** P DANST+(-1.2,3.8,-9.5), L DANST+(0,4.4,0). D0, out, thump 1.3. **CRASH 7** "dragon" (k 0.55).
-  "small": pull-out x1.6 (0.6 s). "rings": push 0.7 / 0.9 s to the glasses rings.
-- **Sound:** a transformation boom on "dragon", a sparkle on "glasses".
-- **Luma:** 84 / 96 / 98.
-
-**S46** · 96.30-98.29 · "Dad roared, swallow with me, son." · M (both dragons)
-- **Set / cast:** Dad at DADST facing Daniel, roaring; Daniel-dragon at DANST facing Dad.
-- **Camera:** P (9,1.2,15), L (1,6.5,6). D0, out. "swallow": push 0.72 / 0.6 s.
-- **Sound:** the roar under the line.
-- **Luma:** 85 / 87 / 87. Open: a lamp post / roof edge in the top left corner.
-
-**S47** · 98.29-100.32 · "So I dove at the lava and swallowed." · M → W
-- **Set / cast:** Daniel dives (4,9,16) → (-2.6,0.6,7.2) over 1.2 s from "dove", then dips at the front at DGP.
-- **Camera:** P (6.5,8.5,20.5), L (0,3.5,10). D0, out. "lava": whip to (-2.6,1.5,7).
-- **Sound:** a dive whoosh, a lava splash.
-- **Luma:** 106 / 102 / 98.
-
-**S48** · 100.32-101.62 · "Gulp, gulp, gulp." · M
-- **Set / cast:** Daniel at DGP gulping (gulp phase on each "gulp"); Dad behind.
-- **Camera:** P DGP+(-6.6,1.6,1.4) (the west side), L DGP+(0,1.8,-1). D0, out. Push 0.9 / 0.3 s on each "gulp".
-- **Sound:** three gulps in sync.
-- **Luma:** 98 / 119 / 126.
-
-**S49** · 101.62-104.25 · "It tasted like the spiciest soup in the world." · C
-- **Set / cast:** Daniel-dragon at DGP, spicy (tongue out, smoke 0.6, glow 0.6), no brows.
-- **Camera:** P BHD+(1.3,0.2,3.4), L BHD+(0,-0.3,0). Drift wander v 0.35, yaw 0.6, pitch 0.25 (the comic wobble). Out.
-  "spiciest": push 0.82.
-- **Sound:** a comic sizzle, a steam whistle.
-- **Luma:** 100 / 100 / 98.
-
-**S50** · 104.25-105.24 · "The lava stopped," · W
-- **Set / cast:** the crusted front (`erupt`), the house beyond. The dragons in the street behind the lens.
-- **Camera:** P (1.6,0.9,16.5), L (0,1.2,28.5). DD, out. "stopped": push 0.85 / 0.8 s.
-- **Sound:** the river stops; a hiss of cooling rock.
-- **Luma:** 85 / 86 / 91.
-
-**S51** · 105.24-107.21 · "one step from our front door." · M (the door)
-- **Set / cast:** the front against the porch step, the door.
-- **Camera:** P (3.6,1.3,23.0), L (-0.4,0.5,28.4). D0, out. "door": push 0.8 / 0.8 s.
-- **Sound:** a steam wisp, a last crackle.
-- **Luma:** 122 / 128 / 149.
-
-**S52** · 107.21-111.12 · "The roar we all fear is Dad, gulping the lava so it never spills." · M → W
-- **Set / cast:** Dad (-2.5,0,14) and Daniel (2.8,0,17) in the steaming street; `SET.lavaCool` from 0.4.
-- **Camera:** P (6.5,5,24), L (0,4.5,13). DF, inOut. From "dad": P → (10,30,36) and lookTo (0,20,-80), 2.4 s inOut
-  (the crane up to the town and the mountain).
-- **Sound:** a calm low hum; the music swells a little here (still under the voice).
-- **Luma:** 97 / 104 / 84.
-
-**S53** · 111.12-115.51 · "Dad never tucked me in, because every night, he was tucking in the whole town." · M (dragon)
-- **Set / cast:** `mnight`. Dad on the rim at `SET.onRim(0.1,20)`, wings spreading over 2.5 s, the roar flare 0.6. lift 1.2,
-  fill 1.6.
-- **Camera:** P RIM2+(4,15,-18) (behind and above him), L RIM2+(0,4,14) (over him to the town). DF, out. "night": push 0.85.
-  "tucking": crane -8.
-- **Sound:** a slow wing sweep, the town quiet below.
-- **Luma:** 71 / 67 / 78. Open: the town below is dark; the wings-as-blanket idea reads only from the wings.
-
-**S54** · 115.51-117.84 · "At sunrise, two dragons flew home." · W
-- **Set / cast:** `mdawn`. The flight over the town at y 42: Daniel (with Mia waving) and Dad behind/above.
-- **Camera:** dissolve 0.18 in. P (-6,45,14), L (-8,44,-5). DF, inOut. Base move +7.5 x over 2.4 s (a side track).
-- **Sound:** wing beats, morning birds below.
-- **Luma:** 99 / 100 / 99.
-
-**S55** · 117.84-119.11 · "Mia rode on my back." · M
-- **Set / cast:** Mia riding (`DR.rideMia`, waving) on Daniel's back.
-- **Camera:** P BKP+(0.5,1.2,5.0), L BKP+(0,0.5,0). D0, out. Base move +3.8 x (lin, 1.2 s) keeping pace.
-- **Sound:** wind, Mia's happy shout.
-- **Luma:** 97 / 105 / 105. Open: Mia is half hidden behind his head and wing; only her hair and arm read.
-
-**S56** · 119.11-121.13 · "Mom was on the porch. She just laughed." · M
-- **Set / cast:** `mdawn`. Mom laughing on the porch at (0.4,0.36,28.6). Daniel (-0.9,0,25.6) and Dad (-2.6,0,26.4) as
-  humans, off frame.
-- **Camera:** P MP+(1.6,1.6,-4.4), L MP+(0,1.8,0). D0, out. "laughed": push 0.85 / 0.6 s.
-- **Sound:** Mom's laugh.
-- **Luma:** 120 / 120 / 121.
-
-**S57** · 121.13-122.37 · "There go your eyebrows!" · C
-- **Set / cast:** Daniel grinning with burnt brows (`SET.brows('dan','burnt')`).
-- **Camera:** P DP37+(0.55,1.95,1.5), L DP37+(0,1.85,0). DD, out. "eyebrows": push 0.8 / 0.6 s.
-- **Sound:** a comic "poof".
-- **Luma:** 101 / 100 / 105.
-
-**S58** · 122.37-123.79 · "She always knew." · M (two-shot)
-- **Set / cast:** Mom smiling to Dad; Daniel in front.
-- **Camera:** P MP+(4.0,1.9,-3.4), L MP.lerp(DD37,0.5)+(0,1.9,0). D0, out. "knew": orbit 10.
-- **Sound:** a warm chord.
-- **Luma:** 115 / 113 / 108.
-
-**S59** · 123.79-124.70 · "At 6 a.m.," · insert
-- **Set / cast:** `mmorning`. The clock at 6:00.
-- **Camera:** P BR(-3.0,-3.0,2.9), L the clock. DD, out, base push 0.2.
-- **Sound:** a clock tick, morning birds.
-- **Luma:** 133 / 134 / 133.
-
-**S60** · 124.70-127.52 · "Dad tucked me in. For the first time ever." · M
-- **Set / cast:** `SET.tuckIn14('dad','dan', BedDan, k)` over 1.4 s from "dad"; Mia asleep.
-- **Camera:** P BR(-1.2,1.8,2.6), L BR(-3.6,-3.2,1.3). D0, out, base push 0.25. "first": push 0.85 / 1.0 s.
-- **Sound:** the blanket rustle, a soft music lift.
-- **Luma:** 122 / 123 / 123. Open: Dad's back covers Daniel; the tuck reads only from Dad's pose.
-
-**S61** · 127.52-129.04 · "Now I work the night shift, too." · W
-- **Set / cast:** `mnight`. Two dragon silhouettes (sil 0.85) side by side on the rim at `onRim(-0.08)` / `onRim(0.12)`,
-  the roar flare at 1. lift 1.12, fill 1.6.
-- **Camera:** P mid+(6,6,46), L mid+(0,5,0). DF, out. "night": push 0.7 / 0.7 s.
-- **Sound:** two roars, one deep, one small.
-- **Luma:** 71 / 70 / 67.
-
-**S62** · 129.04-130.57 · "We bake the bread on the hot rocks." · M (dragons)
-- **Set / cast:** `mpath`. The hot rocks (`MAP.HotRocks`) with loaves; Dad and Daniel-dragon behind, Daniel reaching.
-  lift 1.25, fill 1.6, warm 5.
-- **Camera:** P HR+HRo·8+HRs·3+(0,4.5,0), L HR+HRo·(-3)+(0,3.5,0). D0, out, dof. "rocks": crane 8.
-- **Sound:** bread crackling on the rocks.
-- **Luma:** 70 / 70 / 72.
-
-**S63** · 130.57-132.77 · "And every morning, Mia gets warm bread." · M (two-shot)
-- **Set / cast:** `mmorning`, the kitchen. Mia eats a steaming loaf at (331.4,0,3.0); Daniel at (329.6,0,3.4) with his
-  burnt loaf (k 0).
-- **Camera:** P KM.lerp(KDn,0.6)+(0.1,1.6,3.9), L KM.lerp(KDn,0.6)+(0,1.35,0). D0, out. "warm": push 0.85 / 0.7 s.
-- **Sound:** a crunchy bite, birds.
-- **Luma:** 125 / 123 / 121.
-
-**S64** · 132.77-134.50 · "Mine's a little burnt." · C → X
-- **Set / cast:** Daniel with the burnt loaf (`eatBread ... burnt, k 1`), burnt brows.
-- **Camera:** P KDn+(0.5,1.7,2.8), L KDn+(0,1.65,0). D0, out. **CRASH 8** "burnt" (k 0.5). Hold for the tail.
-- **Sound:** a smoky "fff" puff, a last comic sting; the music out.
-- **Luma:** 124 / 118 / 117.
-
-## 3. What is not done / open
-
-- **Weak poses (cast work, not lens):** S15 the warm feet, S60 the tuck-in (Dad's back covers Daniel), S55 Mia on Daniel's
-  back (half hidden), S14 Mia's laugh (bends away), S27 Mia on the edge (small, from behind, a rock over her legs).
-- **Framing still open:** S17 (Daniel out of frame), S18 (Daniel at the left edge after 50 %), S32 (high angle, he reads
-  as cut by the ground), S36 (the kid not in frame), S38 (window bars over Mom), S42 (the fire puff small), S46 (a corner
-  object top left), S10 90 % (Dad's walk wipes the lens).
-- **The flashback grade `mflash`** lives only in sl14.js; move it into sets.js LOOKS.
-- **`lift(k)` per-shot exposure** is a test-file helper; the acts need the same (or the looks re-balanced).
-- act1.js / act2.js / act3.js are not updated with these `SUB` lists.
-- No clip render was made (stills only, 540x960); the moves, the dissolves, the shake and the sound are unchecked in motion.
-- The head classes and the "cuts on sentence starts" were judged from the stills and the words, not measured.
+Per line: **time / words** · **Understand** (what the viewer must get) · **Set / look** · **On screen** · **Shots** (lens and moves) ·
+**Poses / props** · **Dragon** · **Extras** · **Closes** (AUDIT_14 row ids from section 3).
+
+### ACT 1 (act1.js, L0-L14)
+
+#### L0 · 0.14-5.12 (5.0 s) · "In this town, every night at midnight, the mountain roars. And nobody is allowed to climb it,"
+- **Understand:** a living, cosy town under a huge volcano. At midnight it ROARS and the people flinch. Climbing is forbidden.
+- **Set / look:** `mnight` main street. The V1 volcano (mountain14 terraces, green lower slopes, ledges) fills the street's end. Lantern strings, chimney smoke.
+- **On screen:** Daniel (glasses, blue hoodie, black legs) at DST (1, 0, 16.5). The evening crowd.
+- **Shots:**
+  - **S01 `hook`** (cut 0.17 to "roars"): a 3/4 front medium on Daniel, lens DST + (0.9, 1.55, 3.2), L = DST + (0, 2.4, -6). His eyes sit at
+    about 38 % from the top, and the volcano rises over his head. Ease-out push 0.9. `B.crane('mountain', 6)` lifts the frame to the summit glow.
+    **The lens stays 1.8 u or more from his face** (C1).
+  - **S02 `roar`** (at "roars", lead -0.05): a low wide from the kerb, P (-3.4, 0.7, 11), L near on the crowd group (3, 1.6, -7). Drift `D0`.
+    On "roars" + 0.25: `B.lookTo` the summit (0, 140, -236), 0.6 s. The summit glow flares (`roarFlare`), the plume pulses and the
+    lantern strings swing. The villagers flinch and turn to the mountain (the evening mode does this at T_ROAR).
+  - **S03 `sign`** (at "and"): the new TURN BACK sign (t14_mtn_sign) by the path foot. A parent pulls a kid back from it.
+    `B.crane('climb', 9)` lifts the frame up the switchbacks.
+- **Poses:** Daniel 'worried' to 'scared' on "roars", looking at the lens, then over his shoulder at the mountain. Arms down (no 45-degree rest pose).
+- **Extras:** evening mode plus t1-t4 around DST (2-6 u behind him, lanterns), v28/v29 kids, the dog-walker v31. At the sign, the new parent + kid pair.
+- **Closes:** C1, C2, M3, S1, R2, R3.
+
+#### L1 · 5.41-6.71 (1.3 s) · "because a dragon lives on top."
+- **Understand:** something huge lives in the summit glow. We do NOT see who it is (no flour, no face detail).
+- **Set / look:** `mnight`, the summit rim (the new crater14 crags, not dice).
+- **Shots:** **S04 `sil`**: from the slope below the rim (SIL + (4, 7.5, 40) measured for the 12 u dragon), L = his head. CRASH 2 on
+  "dragon" (k 0.55). Dad as a silhouette (`sil: 0.8`), two lit eyes, one wing unfolding against the red glow on "lives" (`wing 0.2 -> 0.9`).
+- **Dragon:** `flour: 0`, `sil: 0.8`, `roar: 0` (a low breath only). The painted cloud bands of sky14 are behind him, not sprite blobs.
+- **Extras:** none (the summit). The town lights are in the lower frame.
+- **Closes:** M1, M2, S10.
+
+#### L2 · 6.89-10.54 (3.7 s) · "Fifty years ago, a kid climbed it, and lava poured down on half the town."
+- **Understand:** a flashback. A kid broke the rule, and lava destroyed half the town. The houses were fine BEFORE the lava.
+- **Set / look:** the `mflash` sepia grade (warm, low saturation, grain). The path is the new Path14. In the second shot the west half has **unburned** houses.
+- **Shots:**
+  - **S05 `kid`**: t6 (the kid) climbing the path, a 3/4 front lens from up the path, low, the summit glow behind him.
+    `B.pullOut('climbed', 1.8, 8)`. The kid's face reads: nervous, not waving.
+  - **S06 `old`** (at "and", a hard cut, no dissolve): low over the east roofs, looking up the old river (`SET.oldRiver.set`, banks on).
+    The lobed front comes down the slope and pours into the west-half street. **New:** `SET.burnK(x)` turns each west house from the
+    t12 look to the burned14 model as the front passes it (fallback: frame it so the lava covers each house before it is seen
+    burned). `B.push('half', 0.85)` on a near L (-14, 3, -16).
+- **Extras:** a forced `townMode 'panic'` in S06: runners in the street foreground (sepia).
+- **Closes:** S1, R3, the audit's "corrected" note (the houses burned before the lava).
+
+#### L3 · 10.71-14.24 (3.5 s) · "That half is still black. Burned houses. A melted swing set."
+- **Understand:** today the west half is a black scar. The burned houses and the melted swing are real, sad objects.
+- **Set / look:** `mnight`. burned14: houses a/b/c at x -14.2, charred fences, dead trees, the ScorchedGround fray, t14_prop_swing, the 1976 plaque (MAP.Plaque).
+- **Shots:**
+  - **S07 `walk`**: a lateral track on Daniel walking past the burned row (sad), the lens on the living side, a lantern practical beside him.
+  - **S08 `houses`** (at "burned"): low dolly past a charred porch in the close foreground (broken rafters, ember-orange window frames), the row beyond. `move` 0.9 u.
+  - **S09 `swing`** (at "a"#1 = 13.28): a medium close on the melted swing (sagging bar, fused chains, drips). Push on "swing".
+    On "set": `B.whipTo` the cracked 1976 plaque at its foot.
+- **Extras:** forced `evening`. v11 (a lantern, gazing at the ruins), v12 (sad, at (-5.7, 2.6)), v14 far.
+- **Closes:** M15, R1, R2, R3.
+
+#### L4 · 14.81-17.33 (2.5 s) · "I'm Daniel. My dad's a baker. He works the night shift."
+- **Understand:** meet the narrator. Dad is a baker at a REAL bakery. He leaves for work at night.
+- **Set / look:** `mnight` evening, the bakery front (t12_shop, the t14_town breadbay, breadstall, chalkboard), MAP.BreadStall (6.2, 0, 21.3), MAP.BakeryDoor (10.6, 0, 14.62).
+- **Shots:**
+  - **S10 `me`**: Daniel by the bread stall, a 3/4 front medium. A cheerful look to the lens, his thumb to his chest on "Daniel" (`SET.aim`, NOT the stock wave).
+  - **S11 `dad`** (at "my"): a cut to Dad (av2_dad: yellow shirt, trimmed moustache, the fitted apron with the floury handprint) in the
+    lit bakery doorway with a tray of loaves, 3/4. On "night": he hangs his apron hook, takes a basket and turns his head to the
+    mountain (3/4 profile). `B.push('night', 0.85)`.
+- **Extras:** forced `evening`. t5/t6 and v8/v9 queue at the stall, v17 walks past, v20 has a lantern.
+- **Closes:** C33 (bakery, not the house door; no stock wave), M14 (apron), C35.
+
+#### L5 · 17.62-22.18 (4.6 s) · "Every night at 11:59, he kisses my little sister Mia. Night, Peanut. And he leaves."
+- **Understand:** the nightly ritual: the clock says 11:59, a tender kiss, "Night, Peanut", and Dad goes. **Both faces read.**
+- **Set / look:** `mhome` bedroom (home14 dressing: MIA bunting, fairy lights). BedMia, BedDan, MAP.Clock.
+- **Shots:**
+  - **S12 `clock`**: the bedroom clock insert at 11:59. Check that the minute hand is at -6 degrees, not 12:00 (`SET.bedClock.set('11:59')`). The lens is 0.25 higher than v1, so the lamp top is not in the frame. Slow push, `DD`.
+  - **S13 `kiss`** (at "he"): a 3/4 side angle at pillow height from the window side of Mia's bed. Mia's face up and readable on the
+    pillow. Dad leans in from the far side, his face 3/4 to the lens, the flour on his apron in frame. `kissGoodnight` on the far
+    side (no arm or apron through the bed). Push on "peanut" to a close two-shot (both heads about 18 %).
+  - **S14 `leaves`** (at "and"): from Daniel's pillow (POV, his glasses' edge soft in the foreground): Dad walks to the door. The hall
+    light spills in, and the door swings shut on "leaves".
+- **Poses:** Mia 'happy', eyes closing after "peanut". Daniel 'normal', watching.
+- **Closes:** C3, S11.
+
+#### L6 · 22.35-26.00 (3.6 s) · "One minute later, the roar. At sunrise, he brings home hot bread."
+- **Understand:** right after he leaves, the roar. In the morning: hot bread.
+- **Shots:**
+  - **S15 `window`**: Daniel at the bedroom window, a 3/4 front from the side of the window (his face lit by the summit flash, the peak in the panes). `B.push('roar', 0.72)`, `bedroomGlow` pulse.
+  - **S16 `bread`** (at "at"): a hard cut to the `mmorning` kitchen. Sunrise shafts through the window (`SET.kitchenSunK(1.5)`).
+    Dad comes in at the back door with the steaming basket, 3/4. `B.orbit('bread', -14)`. The lens is at chest height, tilted so the
+    ceiling is no more than 12 % of the frame.
+- **Extras:** (interior). Through the window in S15: the `sleep` town, with lit windows dimming.
+- **Closes:** S6.
+
+#### L7 · 26.17-29.42 (3.2 s) · "His eyebrows are always burned off. Mia thinks it's hilarious."
+- **Understand:** Dad has no eyebrows (singed, bald), a clue. Mia laughs at it.
+- **Shots:**
+  - **S17 `brows`**: a 3/4 close-up of Dad (head about 28 %): the bald singed brow patches (dad14_brows overlay), the moustache. Slow push to
+    the brows, `DD`, `dof`. Mia laughing out of focus in the foreground.
+  - **S18 `laugh`** (at "mia"): a medium two-shot, Mia laughing and pointing up at his brows (the arm below her face line), Dad grinning. Push on "hilarious".
+- **Closes:** M14.
+
+#### L8 · 29.59-32.24 (2.6 s) · "His hands are hot like a heater. Mia warms her feet on them."
+- **Understand:** Dad's hands are HOT (a clue). Mia's bare feet rest on his palms. The viewer must see the hands AND the feet.
+- **Shots:**
+  - **S19 `hands`**: a medium close on Dad's two upturned palms at chest height (his face at the top of the frame). Orange glow under
+    the skin (`glowHands 0.55`, bloom capped so no blob), steam curls.
+  - **S20 `feet`** (at "mia"): a side medium. Mia on the chair, legs out, her socks off, her soles on his palms (the v1 A1FIX rig: the hand ends touch the soles).
+    Both faces read. A gentle `B.orbit('feet', 10)`.
+- **Closes:** C4.
+
+#### L9 · 32.41-34.46 (2.0 s) · "But Dad's never tucked me in. Not once."
+- **Understand:** Daniel is hurt. Dad tucks Mia in, never him.
+- **Shots:** **S21 `alone`**: over Daniel's pillow, his sad face 3/4 (head about 20 %, glasses on, not head-down). His door ajar with a hall light.
+  On "not": Dad's shadow crosses the light strip in the door gap and does not stop (a shadow card, or Dad walking past in the hall). Push 0.35.
+- **Closes:** S6 (no ceiling in the frame).
+
+#### L10 · 35.03-37.18 (2.2 s) · "And the sign on his bakery says, oven broken."
+- **Understand:** the bakery's oven is BROKEN, yet there is bread. This is a mystery.
+- **Set / look:** `mday`. The bakery, the OVEN BROKEN board on the door (t14 sign), MAP.OvenSign (11.06, 1.95, 14.62).
+- **Shots:** **S22 `sign`**: Daniel 3/4 at the left of the frame, pointing at the sign. `B.push('oven', 0.7)` on a NEAR L (the sign) until the board fills about a third of the frame.
+- **Extras:** `day` mode. The irony: t5/t6 + v5/v6/v32 walk off from the stall with steaming loaves, right under the sign. Passers-by in the street.
+- **Closes:** C33.
+
+#### L11 · 37.35-38.79 (1.4 s) · "So where does the hot bread come from?"
+- **Understand:** Daniel asks the question and LOOKS at the mountain. The answer is up there.
+- **Shots:** **S23 `where`**: a 3/4 front medium. Daniel turns from the stall with a puzzled face, palms up (the 'confused' act). On "bread": he
+  turns to look up the street, and `B.orbit` 40 degrees round behind his shoulder (OTS), the volcano over the roofs. Push on "from".
+- **Extras:** `day` mode. A villager holding a loaf walks through the frame.
+- **Closes:** C34, C35.
+
+#### L12 · 39.27-42.31 (3.0 s) · "Also, lately, when I sneeze, a little smoke comes out."
+- **Understand:** Daniel's own clue: smoke comes from his NOSE.
+- **Shots:** **S24 `sneeze`**: a 3/4 front close-up (head about 25 %) in the bedroom at night. Not in profile, so the glasses stay seated. A head snap on
+  "sneeze" (`SET.sneeze`), then `DR.sneeze` with the puff emitted **at the nose socket** (check that the emitter is not at the forehead, and that
+  there is no red dot). The puff rolls up into the frame. On "smoke": he looks at his hand, puzzled. `B.crane('smoke', 6)`.
+- **Closes:** C18.
+
+#### L13 · 42.89-45.44 (2.6 s) · "One night, right after Dad left, Mia's bed was empty."
+- **Understand:** Mia is GONE. Her bed is empty, the duvet thrown back, the window open.
+- **Shots:**
+  - **S25 `situp`**: Daniel sits up in bed, 3/4 front, **legs under the duvet** (new `SET.sitUpIn(id, bed, k)`: the lieIn14 pose with the torso raised; the duvet stays over the legs).
+  - **S26 `empty`** (at "mia's"): a reverse at mattress height + 0.6 (not floor level). Mia's bed (pink duvet thrown back, MIA bunting, no teddy), the curtain moving at the open window. Push on "empty".
+- **Closes:** C5, C6, S6.
+
+#### L14 · 45.61-49.23 (3.6 s) · "Her tiny footprints went past the turn back sign. She wanted to see where Dad bakes."
+- **Understand:** Mia went UP the forbidden path, to find Dad.
+- **Set / look:** `mnight`, MAP.TurnBack (8.6, 0, -60.5), the props14 shoe-print decals (Footprints2 copy), Path14.
+- **Shots:**
+  - **S27 `prints`**: low along a line of small shoe prints. The nearest print is 1.2 u or more from the lens (no huge foreground oval). A
+    dropped hair clip, the TURN BACK sign in the top third. `B.crane('turn', 9)`.
+  - **S28 `mia`** (at "she"): up the path, a medium from her downhill side. Mia climbs with her teddy under her arm (`SET.holdProp`), her
+    head facing the way she walks, lit by the summit glow, the lit town far below in the frame. Push on "bakes".
+- **Extras:** none (night; the town is asleep). The town lights below.
+- **Closes:** S2, C7, S1, R3.
+
+### ACT 2 (act2.js, L15-L28)
+
+#### L15 · 49.40-51.18 (1.8 s) · "So I grabbed a flashlight, and I climbed."
+- **Understand:** Daniel goes after her with a REAL flashlight.
+- **Shots:**
+  - **S29 `grab`**: at our front door (MAP.HomeDoor), under the porch lantern. Daniel takes the t14_prop_flashlight off a hook by the door (3/4 front medium), and it clicks on at "flashlight" (beam cone + SpotLight, aimed down 0.3).
+  - **S30 `climb`** (at "and"): past the TURN BACK sign. The lens ahead on the path, looking down at him, the beam sweeping the ledges. `B.orbit('climbed', -50)`.
+- **Extras:** `sleep` mode behind S29 (lit windows, the two lantern watchmen v16 and v2 far up the street).
+- **Closes:** M13.
+
+#### L16 · 51.56-53.51 (2.0 s) · "The rocks got hotter. The sky turned red."
+- **Understand:** danger rising: glowing cracks, steam, and the sky turns red and STAYS red.
+- **Shots:**
+  - **S31 `hot`**: low beside his sneakers. The hot path cracks (the zoneP shader), the steam vents, the hot_a/b rocks. Daniel wipes his brow (face 3/4, head about 12 %).
+  - **S32 `sky`** (at "the"#1 = 52.62): `B.pullOut('sky', 3.0, 16)`. Daniel on the switchback, RED2 fading up from "sky" to "red", then the
+    `volcano` sky (red underside) for every shot up to L22. The town lights below.
+- **Extras:** none (the mountain).
+- **Closes:** S4, S3, M3.
+
+#### L17 · 53.99-59.00 (5.0 s) · "At the top was a giant hole full of glowing lava. And a huge red dragon gulping it down."
+- **Understand:** the crater is huge and real. Out of it rises a HUGE red dragon, and we SEE him drink lava: the mouth open, lava going in, the throat glowing.
+- **Set / look:** `mcrater` with the red sky. The crater14 terraced bowl with glowing seams, the rim crags, the pool (LAVA_Y 131), round moon.
+- **Shots:**
+  - **S33 `rim`**: over Daniel's shoulder (he crouches on the crest RIM, the cool moon rim light on his hair). The bowl and the pool,
+    `riser 0.5`, `B.push('lava', 0.92)`. On the far side of the pool, steam and a dark shape (Dad with his head down in the lava, `sil 0.6`).
+  - **S34 `rise`** (at "and"): low over the lava, 3/4 from in front of him. Dad lifts out of the steam into the lava light (`sil 0.6 -> 0` over "huge" .. "red"),
+    the cool `uRim` separating the crimson from the orange. Daniel tiny on the crest in the top corner, for scale.
+  - **S35 `gulp`** (at "gulping", 58.09): a side 3/4 at jaw height. Dad's head dips to the surface, the jaw opens (`mouth 0.6`), and the lava stream
+    goes INTO the mouth. ONE gulp: the bolus runs down the throat and the belly glows. The pool surface in the lower third. Push 0.9 on "down".
+- **Dragon:** `flour: 1` (the chest stays shadowed by the dip), `singe 0.85`. S35: `gulp: clamp((T0 - W(17,'gulping') + 0.12) / 0.38)`, `dip` 0.35 -> 0.9, `mouthGlow 0.6`.
+- **Extras:** none.
+- **Closes:** M4, M5, M2, S3, S5.
+
+#### L18 · 59.17-61.86 (2.7 s) · "Mia was standing on the edge. The rock cracked. She slipped."
+- **Understand:** Mia (her FACE) on the very edge, the rock really splits, and she falls.
+- **Shots:**
+  - **S36 `edge`**: lens over the lava IN FRONT of her, at chest height, within 30 degrees of her face axis (her face, not her side or
+    back). `SET.edgePeek` (bend 0.3, hands on her knees, the teddy hugged, head tipped up `o.look`). A cool key keeps her hair brown. Push on "edge".
+  - **S37 `crack`** (at "the"#1 = 60.49): a low insert on the t14_mtn_ledge pieces: the crack runs (`SET.edgeCrack`), debris drops, and
+    `ledge_b` tilts on "cracked". Her sneakers in the top of the frame.
+  - **S38 `slip`** (at "she"): low from the lava side, looking up. The teeter (`SET.slipOff` 0 -> 0.3), arms windmilling, then
+    `SET.slipping`: she falls backward toward the lens, the teddy flying, the lava below in the frame. Her face reads.
+- **Guard:** from here to the fist, her lowest point is 1.5 u or more above the lava (clear14 test).
+- **Closes:** C8, C9.
+
+#### L19 · 62.14-64.22 (2.1 s) · "The dragon spun around and caught her in one claw."
+- **Understand:** a real SPIN, and a clean, close catch in the fist. She NEVER touches the lava.
+- **Shots:**
+  - **S39 `spin`**: a wide from the crater wall. Dad's whole body yaws 0 -> pi between "spun" and "around" + 0.3, the tail sweeping and the wings flaring
+    (`DR.catchOpts(k)` plus a root yaw). Mia is in the air in the top third, falling.
+  - **S40 `catch`** (at "and"): a medium on the claw, 3/4 from the palm side, Mia big (head 5 % or more). The fist closes round her at k 0.9, one frame
+    before contact (`holdMia`'s contact check, verified on a 0.1 s strip). `B.push('caught', 0.65)`. The teddy lands in his other palm.
+- **Closes:** C10, C11.
+
+#### L20 · 64.39-65.09 (0.7 s) · "Got you, Peanut."
+- **Understand:** the dragon calls her "Peanut", Dad's word. Tender, face to face.
+- **Shots:** **S41 `peanut`**: a close two-shot. Dad's eye and snout 3/4 on the left (the whole head in frame), Mia in the fist on the right, looking at
+  each other. CRASH 3 on "peanut" (k 0.75, so the head stays in frame). Soft jaw (0.15) on "peanut".
+- **Closes:** C12.
+
+#### L21 · 65.76-69.32 (3.6 s) · "The dragon had no eyebrows and flour on its chest. It was Dad."
+- **Understand:** the reveal: NO eyebrows, FLOUR on the chest. It is Dad (yellow shirt, moustache, the floury apron), not a Daniel clone.
+- **Shots:**
+  - **S42 `brows`**: Daniel's POV from the crest. A 3/4 close-up of Dad's head (about 30 %): the bald singed brow shelf (`singe 0.85`). Push on "eyebrows".
+  - **S43 `flour`** (at "and"): a close-up of the flour patch on his chest (`d.chestPt()`), lit by a warm key so the white reads against the dark crimson.
+    **The lens is outside his body:** P = chestPt + chest normal x (chest half-depth + 2.5 u), checked against `DR.boxesOf(RD)`. v1's 5.2 u
+    was inside the new, bigger belly. From "chest": a slow tilt up toward the face.
+  - **S44 `memory`** (at "it"): a flash insert, the bedroom at 11:59 in a warm grade. Human Dad's floury apron in the L5 kiss pose (the same framing as the flour patch),
+    tilting up to his face. CRASH 4 on "dad".
+  - **S45 `dan`** (at [21, 'dad', 0.24]): Daniel on the crest, his face 3/4 under the cool moon key, shock -> cry_smile.
+- **Closes:** M6, M7, C13.
+
+#### L22 · 69.89-73.50 (3.6 s) · "But behind him, the lava bubbled up. For one second, he'd stopped gulping."
+- **Understand:** because Dad stopped drinking to save Mia, the pool rises. His face shows he knows.
+- **Shots:**
+  - **S46 `bubble`**: 3/4 front, a little high. Dad looks down tenderly at Mia in his fist (not at the lens). Behind him the pool rises
+    (`SET.eruptPool`), crust plates split and the glow climbs his back. `B.crane('bubbled', 8)`.
+  - **S47 `turn`** (at "for"): a 3/4 close-up. His eyes go wide (lids 1), and the head turns back to the pool on "stopped". Push 0.75.
+- **Dragon:** no gulps on this line.
+- **Closes:** C14.
+
+#### L23 · 73.67-75.66 (2.0 s) · "The mountain was a volcano, and it blew."
+- **Understand:** seen from the town, the mountain EXPLODES.
+- **Shots:** **S48 `blew`**: a hard cut down to the town street, lens (1.5, 6, -8) toward the summit, panic villagers in the
+  foreground looking up and pointing. The glow and smoke build on "volcano" (`B.tilt` up 6 degrees, which is safe on a far L). On "blew":
+  the V9 eruption (erupt14: modelled billows lit from below, the lava fountain, a shockwave ring through the cloud bands, ash fall),
+  CRASH 5 (k 0.8) and **THE ONE SHAKE**. `thump 1.4`, `riser 0.45`.
+- **Extras:** `panic` (the default from i = 23). The pointers v6/v8/v10 are kept in frame.
+- **Closes:** M16, M17, M3, R2.
+
+#### L24 · 76.04-78.77 (2.7 s) · "Just like 50 years ago, when that kid made the dragon look away."
+- **Understand:** the same thing happened before: the kid distracted the dragon from drinking.
+- **Shots:** `mflash24` sepia. The cut in is hard (no double exposure), and so is the cut out.
+  - **S49 `kid`**: the kid (t6) on the rim, 3/4 front, holding up a lantern and calling out. Scared, NOT waving.
+  - **S50 `look`** (at "dragon"): over the kid's shoulder. The dragon (`sil 0.35`) turns his head from the pool to the kid on "look away", and the pool rises behind him.
+- **Continuity:** t6's hair is one colour in both shots (one grade, and the warm key colour fixed).
+- **Closes:** C15, S10.
+
+#### L25 · 78.94-81.83 (2.9 s) · "Lava rolled down, straight at our house, where Mom was sleeping."
+- **Understand:** a real, lobed lava flow comes down and into OUR street. Mom is asleep under her duvet and doesn't know.
+- **Shots:**
+  - **S51 `flow`**: high over the lower slope. The V3 front (lobes, toes, crust plates, banks on) meanders down the gully, not a ruled strip. Push on "rolled".
+  - **S52 `street`** (at "straight"): low in our street at z 24, looking north. The front enters the street's end, steam off the paving,
+    villagers running past the lens. Our porch rail in the right foreground. Push on "house".
+  - **S53 `mom`** (at "where"): Mom asleep **under** her duvet (fix `momLift`: the duvet over her, her face on the pillow). 3/4 from the pillow side, not top-down.
+    The window behind her goes orange (`momGlow` capped at 0.7, a cool fill, so the room is not salmon).
+- **Extras:** `panic`.
+- **Closes:** M10, S7, R2.
+
+#### L26 · 82.00-85.22 (3.2 s) · "Dad gulped and gulped. But it was too much lava for one dragon."
+- **Understand:** Dad lands in the street and drinks the front (two clear gulps), but the lava pours round both sides of him.
+- **Shots:**
+  - **S54 `gulps`**: a low side 3/4 of Dad at DADST (0, 0, 4), facing the front. At the line start he sets Mia on the bakery roof
+    (new MAP.MiaRoof, about (8.5, 5.6, 12)). She is visible at the frame edge, hugging the teddy. He dips, and there are exactly two gulps, on
+    `W(26,'gulped',0)` and `W(26,'gulped',1)`, each with the stream into the jaw. `B.push('gulped#1', 0.85)`.
+  - **S55 `toomuch`** (at "but"): high and wide from behind our house. The front splits round both sides of him and runs on toward the house.
+    Villagers flee. `B.crane('dragon', 8)`.
+- **Extras:** `panic`. `townClear` around DADST, r 7.
+- **Closes:** C16, R2.
+
+#### L27 · 85.60-89.64 (4.0 s) · "I was so scared, I sneezed. And this time, it wasn't smoke. It was fire."
+- **Understand:** Daniel is TERRIFIED (we see it on his face). His sneeze is FIRE, out of his nose and mouth.
+- **Shots:**
+  - **S56 `scared`**: a 3/4 front close-up (head about 22 %): frightened eyes, the lava light rising on his face, arms pulled in.
+    Villagers running behind him, soft (`dof`). On "sneezed": the head snap, and the smoke puff at the nose socket (not the top of his head).
+  - **S57 `fire`** (at "and"): a 3/4 medium from the +X side, clear of Dad. On "fire": a cone of fire from his nose and mouth
+    (`DR.sneeze` fire, scale 2.3, about 3 u) lights his face and the paving. A lantern post catches fire (new flame fx on `SET.lantern`). CRASH 6.
+- **Extras:** `panic`. `townClear` [DANST, 2.5].
+- **Closes:** C17, C19.
+
+#### L28 · 89.81-91.80 (2.0 s) · "My hands glowed, and I grew wings."
+- **Understand:** the transformation starts: glowing hands become claws, and real wings push out of his back.
+- **Shots:**
+  - **S58 `hands`**: a chest-up medium. His raised hands in the middle of the frame, his face at the top. The orange veins and the flames turn the fingers into blue claws (`DR.transform` k 0.16 -> 0.42).
+  - **S59 `wings`** (at "and"): a hard cut (no dissolve), 3/4 from behind. The wing bones tear out of the hoodie back (k 0.42 -> 0.72), fire at the roots. No flat planes.
+- **Extras:** `panic`, kept clear of him.
+- **Closes:** C20.
+
+### ACT 3 (act3.js, L29-L42)
+
+#### L29 · 91.97-95.79 (3.8 s) · "I was a dragon, small, blue, with rings around my eyes like glasses."
+- **Understand:** Daniel IS a dragon: small next to Dad, blue, with his glasses as rings round his eyes. The face must be big and sharp.
+- **Shots:**
+  - **S60 `reveal`**: a medium. The fire column rises round him, the swap happens inside it, and the fire sinks off him head first (k 0.55 -> 1 by
+    "dragon" + 0.25). CRASH 7 on "dragon". Lens from the north, with our house and the `watch` neighbours behind him.
+  - **S61 `small`** (at "small"): full body, 3/4 front. Daniel-dragon (about 3.6 u, on four legs) beside Dad's huge foreleg and claw for scale.
+    Dad's head is out of the top of the frame on purpose. On "blue": a small orbit.
+  - **S62 `rings`** (at "with"): a 3/4 front close-up, his head about 40 % of the frame, the eye rings sharp (`dof`). He blinks on "eyes" and
+    looks down at his claws on "glasses" (head pitch stays above -0.15). **No lamp post in the view:** v1's lens (DANST + (2.1, 4.1, -9.3)) looks
+    through the post at (4.75, 7.2), and the lamp at about 7.6 s of the old shot popped across the glasses. Put the lens on the west side of the
+    street, about (1.2, 3.1, 10.6) toward his head, and check it with the clear14 lamp test.
+- **Dragon:** Daniel `brows: 1`, `singe 0`. Dad wings folded to 0.2 (clear of the lens).
+- **Extras:** `watch` (neighbours on their porches at z 22-27, gasping).
+- **Closes:** M8, S8, C21.
+
+#### L30 · 96.27-98.09 (1.8 s) · "Dad roared, swallow with me, son."
+- **Understand:** Dad, as a dragon, calls him "son". They will do it together.
+- **Shots:** **S63 `roar`**: a low two-shot from the side, both heads fully in frame. Dad 3/4 profile, his roar with breath vapour (wisps at
+  `d.mouth()`) and the head thrown toward the lava. Daniel-dragon looks up at him, wide-eyed, not cut by the frame edge. A dust puff where Dad's forefoot
+  lands (no shake). `B.push('swallow', 0.75)`.
+- **Extras:** `watch`.
+- **Closes:** C22.
+
+#### L31 · 98.26-101.42 (3.2 s) · "So I dove at the lava and swallowed. Gulp, gulp, gulp."
+- **Understand:** a real dive, then three clear gulps, each one shrinking the front.
+- **Shots:**
+  - **S64 `dive`**: `DR.flyAlong` on a curve from the roof height DIVE0 (9.5, 10.5, 12.5) down into the front at DG31. A side tracking lens, wings tucked.
+    `B.whipTo('lava')` follows him in.
+  - **S65 `gulps`** (at "gulp", 100.36): 3/4 front and low on Daniel-dragon in the front, his snout dipped. Exactly three gulps, on `W(31,'gulp',0..2)`:
+    jaw open, a gob of lava into the jaw, the bolus, the belly glow 0.3 -> 0.6 -> 0.9. The front lobe shrinks per gulp (new
+    `SET.frontShrink(k)` on erupt's front: 1 -> 0.85 -> 0.7 -> 0.55). Dad is out of frame, or his gulps fall on the SAME three words.
+- **Dragon:** "swallowed" (99.50) is the landing and the first dip, with no bolus.
+- **Extras:** `watch`.
+- **Closes:** C23.
+
+#### L32 · 101.59-104.05 (2.5 s) · "It tasted like the spiciest soup in the world."
+- **Understand:** a comic beat: he is burning hot inside.
+- **Shots:** **S66 `spicy`**: a 3/4 front close-up (head 30-35 %): eyes squeezed, blush, tongue out, tears, steam from the ears (`spicy 1`), a claw fanning
+  his mouth. `B.push('spiciest', 0.85)`, ending on the readable face. The lens stays 1.2 head lengths or more from it (no "wall of blue").
+- **Dragon:** `brows: 0` from here on (singed).
+- **Closes:** C24.
+
+#### L33 · 104.22-106.61 (2.4 s) · "The lava stopped, one step from our front door."
+- **Understand:** it STOPPED, and only one step from our door.
+- **Shots:**
+  - **S67 `stop`**: medium-high. The front stops (front_stop: crust plates, levee, drips), steam rises, the two dragons pant behind it, Mia on the roof.
+  - **S68 `step`** (at "one"): ground level from the porch step. The doormat in the foreground, and the stopped nose one step away, cooling orange -> black
+    (`SET.lavaCool`) with steam and the FrontDoorGlow on the step. On "door": a tilt up to the dragons beyond (3/4).
+- **Extras:** `watch`. After T_STOP the neighbours cheer. Two neighbours help Mia down the roof ladder.
+- **Closes:** M9, R2.
+
+#### L34 · 107.18-110.71 (3.5 s) · "The roar we all fear is Dad, gulping the lava so it never spills."
+- **Understand:** the meaning of the roar: every night Dad drinks the lava so it NEVER SPILLS. **No flowing lava is on screen on this line.**
+- **Shots:**
+  - **S69 `fear`**: low behind the villagers' shoulders (the `watch` crowd, a wall of faces 3/4 to the lens). They look up at Dad, who roars softly at
+    the sky (3/4). The street flow is cooled black (`lavaCool 1`; the erupt river and front glow are OFF).
+  - **S70 `rim`** (at "gulping"): a backlit wide. Dad on the volcano rim, every night, lit from the crater, the town asleep below with lit windows in the
+    foreground. One gulp on "gulping" (109.08), the glow pulsing down his throat. The lava stays in the crater. `DL`, a slow `tilt` only.
+- **Extras:** forced `watch` in S69. `sleep` in S70.
+- **Closes:** C25, M3.
+
+#### L35 · 111.09-114.81 (3.7 s) · "Dad never tucked me in, because every night, he was tucking in the whole town."
+- **Understand:** the heart of the story: Dad's night shift protects (tucks in) everyone.
+- **Shots:**
+  - **S71 `windows`**: a slow lateral dolly past lit windows. Behind them, villagers asleep in beds (new `SET.sleepWindow(k)`: 3 extras in
+    `sleepIn` poses behind the window planes of the street houses). The far roar on the soundtrack.
+  - **S72 `blanket`** (at "because"): a high forced-perspective wide from the south over our roof. Dad at TK (0, 0, 6), 3/4, his wings spread over the lit roofs
+    and his tail curled round the houses, the head bowed. `B.pullOut('tucking', 1.6, 5)` shows the whole street under his wings.
+- **Extras:** forced `sleep` (the windows half dimmed). Mia asleep on the bakery roof, against his wing.
+- **Closes:** C26, R2.
+
+#### L36 · 115.48-118.69 (3.2 s) · "At sunrise, two dragons flew home. Mia rode on my back."
+- **Understand:** dawn, the two dragons flying home, and Mia clearly riding Daniel.
+- **Shots:**
+  - **S73 `fly`**: a HARD cut to `mdawn` (no crossfade). An air-to-air wide of both dragons over the town, the volcano steaming quietly
+    behind, the villagers below waving up. The lens tracks at their speed (`move` 7.5 u).
+  - **S74 `ride`** (at "mia"): an air-to-air medium, the lens above and a little ahead of Mia on the side away from his raised head. Daniel-dragon 3/4,
+    his head turned a little off the line between the lens and Mia. Mia astride his shoulders (`DR.rideMia`, the seat checked for clipping, nothing buried), her hands
+    on his neck, laughing, her face to the lens. The rings read. Dad's wing tip in the corner, his head NOT cut.
+- **Extras:** `dawn` (the default for mdawn).
+- **Closes:** S9, C27, C28.
+
+#### L37 · 119.08-123.19 (4.1 s) · "Mom was on the porch. She just laughed. There go your eyebrows! She always knew."
+- **Understand:** Mom was waiting, laughs (no surprise) and teases Daniel about his eyebrows. She knew all along. Mom, Mia, Dad and Daniel are all visible.
+- **Shots:**
+  - **S75 `porch`**: Mom on the porch (MP) in the dawn light, a 3/4 front medium. Mia (human, by her side) runs into her arms.
+  - **S76 `laugh`** (at "she"): Mom's laugh, an upper-body pose only (head back, hand to mouth, feet planted: a new `SET.laughing(.., { legs: false })`). No crouch, no arm through her face. Push on "laughed".
+  - **S77 `brows`** (at "there"): a close-up of Daniel (human), his singed, bald brows, a sheepish grin, Dad's floury hand on his shoulder. Push on "eyebrows".
+  - **S78 `knew`** (at "she"#1): a three-shot from the street side. Mom (a knowing smile, 3/4), Dad (3/4, smile -> proud, face fully visible), Mia between them.
+    Neighbours on their porches waving. `B.orbit('knew', 10)`.
+- **Extras:** `dawn` (v3/v6 waving, v28/v29 cheering).
+- **Closes:** C29, C30.
+
+#### L38 · 123.76-126.91 (3.2 s) · "At 6 a.m., Dad tucked me in. For the first time ever."
+- **Understand:** the payoff: Dad finally tucks Daniel in, properly under the duvet. Both faces.
+- **Shots:**
+  - **S79 `clock6`**: the clock at 6:00 in the foreground of the very first frame, Daniel's bed beyond (no empty corner). Rack the focus onto the bed.
+  - **S80 `tuck`** (at "dad"): Daniel UNDER the duvet (fix `tuckIn14`, so no leg blocks stick up). Dad on the far side of the bed, facing the lens 3/4, pulls the duvet up
+    to Daniel's chin and kisses his forehead on "first". The apron flour is in frame. Lens from the window side. Push on "first".
+- **Closes:** S12, C31.
+
+#### L39 · 127.49-128.63 (1.1 s) · "Now I work the night shift, too."
+- **Understand:** Daniel now drinks the lava with Dad, every night.
+- **Shots:** **S81 `shift`**: both dragons on the crater rim at night, side by side, lit from below. They dip and drink. Dad's gulp is on "night" and Daniel's smaller one on "too"
+  (3/4 front, so the rings catch the light). The town lights far below. `B.push('night', 0.8)`.
+- **Extras:** none (the summit).
+- **Closes:** C32, M2.
+
+#### L40 · 129.01-130.37 (1.4 s) · "We bake the bread on the hot rocks."
+- **Understand:** THE ANSWER to "where does the bread come from": they bake it on the volcano's hot rocks.
+- **Shots:** **S82 `rocks`**: low over MAP.HotRocks. Scored loaves (`warmCrust`: golden, not orange eggs) on dark stones over glowing coals, steam. Daniel-dragon's
+  claw turns a loaf with the wooden peel (`claw { at }` + the peel parented to the palm socket). Dad's head is in frame behind him (3/4, not headless legs), and dawn rises behind. `B.crane('rocks', 4)`.
+- **Extras:** none (the mountain). The town is below.
+- **Closes:** M11.
+
+#### L41 · 130.54-132.36 (1.8 s) · "And every morning, Mia gets warm bread."
+- **Shots:** **S83 `warm`**: the sunrise kitchen with window shafts. Mia bites a golden, steaming loaf, delighted (a medium close, the ceiling under 12 % of the frame). Push on "warm".
+- **Closes:** S6.
+
+#### L42 · 132.74-133.52 (+1.1 s tail) · "Mine's a little burnt."
+- **Understand:** the gag: Daniel's loaf is BLACK and smoking. He shrugs and grins.
+- **Shots:** **S84 `burnt`**: Daniel (human, singed brows, glasses) holds the charcoal loaf up beside his face (`SET.holdBread` burnt, IN the fist). The bright kitchen window
+  is BEHIND the loaf, so the dark smoke reads (raise the burnt wisp for this shot: opacity x1.8, scale x1.5). CRASH 8 on "burnt" with L between his face and the loaf, so both
+  stay in frame to the last frame of the tail. A shrug on "burnt".
+- **Closes:** M12.
+
+---
+
+## 3. Coverage: every AUDIT_14 row -> line -> planned fix
+
+IDs: R = root cause, M = MODEL table, S = SET / LIGHTING, C = STAGING / CAMERA / CLIPPING / ANIMATION, each in the order of the audit's table.
+There are 67 rows (R1-R3, M1-M17, S1-S12, C1-C35). The audit's "65" counts the three root-cause bullets as one finding.
+
+| id | audit row (short) | line(s) | planned fix |
+|---|---|---|---|
+| R1 | no new modelled assets | L3, L14-L17, L23, L25, L33, L40, L42 (all) | the m14 GLBs (mtn kit, crater, ledge, lava front, swing, burned, props, town) + the detailed B dragons are used in every hero shot; no primitive hero objects |
+| R2 | empty town, no extras visible | L0, L2-L4, L10-L11, L15, L23, L25-L37 | town14v modes per line (sec. 1.3), the overrides, the new spots, TOWN t1-t6 in hero crowds |
+| R3 | flat ground planes, dice rocks, sphere clouds | L0, L2, L3, L14, L16 | Path14 with frayed edges, terraces, the photo grass slope, the ScorchedGround fray, seated boulders, sky14 painted cloud banks |
+| M1 | flour visible at L1 / dragon just stands | L1 | silhouette `sil 0.8`, `flour 0`, wing unfolds on "lives"; first flour close-up at L21 |
+| M2 | crater rim dice boulders | L1, L17, L39 | crater14 rim crags + terraced bowl in every rim frame |
+| M3 | volcano is one smooth cone | L0, L14, L16, L23, L34 | mountain14 terraces, strata, green lower third, path posts |
+| M4 | "gulping": mouth shut, neck-brace ring, nostril balls, salmon | L17 | S35: side 3/4 jaw-height gulp lens, jaw open, lava stream into the mouth, ONE bolus; B dragon dark crimson |
+| M5 | capsule-built Dad-dragon | L17-L40 | the detailed B dragon (dragonsB); verify first appearance at L17 S34 |
+| M6 | brow pads vs "no eyebrows" | L21 | S42: 3/4 CU of the bald brow shelf, `singe 0.85` |
+| M7 | "It was Dad" shows a Daniel clone | L21 | S44: human av2_dad (moustache, yellow shirt, floury apron) flash insert |
+| M8 | Daniel-dragon glasses: floating torus | L29 (and L31-L40) | B model eye rings; S62 3/4 CU, rings 40 % of frame, no lamp post |
+| M9 | "one step from the door": dome decal, no crust / steam / glow | L33 | front_stop GLB, `frontDress` steam + FrontDoorGlow, S68 doormat ground lens |
+| M10 | "lava rolled down": ruled strip | L25 | S51 lobed V3 front with banks, meandering gully route |
+| M11 | bread = orange eggs; Dad headless legs | L40 | `warmCrust` scored loaves, peel in Daniel's claw, Dad's head 3/4 in frame |
+| M12 | burnt loaf: same brown, through hand, no smoke, out of frame | L42 | charcoal `breadMats[1]`, holdBread in the fist, boosted smoke against the window, crash keeps the loaf |
+| M13 | no flashlight model | L15 | t14_prop_flashlight off a hook, click-on beam on "flashlight" |
+| M14 | burn = blush; floating apron | L4, L7 | dad14_brows overlay (bald singed patches), the fitted apron; S17 3/4 CU |
+| M15 | melted swing = tubes; one cabin | L3 | t14_prop_swing CU + burned houses a/b/c dolly + plaque |
+| M16 | "it blew": pink cone + pillar, no blast | L23 | erupt14 billows, fountain, shockwave, crash 5, THE ONE SHAKE |
+| M17 | "was a volcano": no plume | L23 | plume builds on "volcano" with the tilt-up |
+| S1 | path = mauve ribbon / slab edge, sage plane | L0, L2, L14, L15 | Path14 vertex-colour fray, tapered top, lens never across a slab edge |
+| S2 | footprints: black decal ovals, one huge | L14 | the shoe-print decal (Footprints2), nearest print at 1.2 u or more, hair clip |
+| S3 | stretched moon; sky goes back to blue | L16, L17 | round sky14 moon; the `volcano` sky on L16-L22 (RED2 then the red underside) |
+| S4 | "rocks hotter": no glow; Daniel tiny | L16 | S31 low CU on the zoneP glowing cracks + vents, Daniel at 12 % head |
+| S5 | red dragon on orange lava: silhouette dissolves | L17-L22 | dark crimson B body + cool `uRim`, moon key; S34 rise against the steam |
+| S6 | interiors: blank ceiling 25-35 %, no sunrise light | L5-L9, L12-L13, L41 | ceiling at most 12 % of frame (lens height / tilt), home14 beams and boards, `kitchenSunK` shafts |
+| S7 | Mom: top-down doll on the bed, salmon room | L25 | S53 under the duvet, 3/4 pillow side, `momGlow` capped + cool fill |
+| S8 | "rings like glasses" on a static wide | L29 | S62 3/4 CU, head 40 %, dof |
+| S9 | sunrise flight: tiny dragons, no Mia | L36 | S73 tracking wide + S74 ride medium with Mia's face |
+| S10 | sphere-sprite clouds | L1, L2, L24, L35 | sky14 painted banks in every sky frame (check stills 5.9 / 8.5 / 77.5 / 112.5) |
+| S11 | clock insert: lamp poking in, 12:00 vs 11:59 | L5 | S12 lens +0.25 high, hands checked at 11:59 |
+| S12 | L38: 1 s empty bedroom corner | L38 | S79 clock in the foreground with the bed in the same frame |
+| C1 | L0 push-in through Daniel's head | L0 | S01 stops at 1.8 u from the face; clear14 head-box test |
+| C2 | L0 framed low, captions on the glasses | L0 | eyes at 38 % from the top in S01 (global framing rule) |
+| C3 | L5 kiss: back of Dad's hair, clipping | L5 | S13 3/4 side at pillow height, Dad on the far side, both faces |
+| C4 | L8 arm covers legs; bloom hides the gag | L8 | S19 palms insert (bloom capped) + S20 side medium feet on palms |
+| C5 | L13 legs a slab on the blanket | L13 | S25 `SET.sitUpIn`, legs under the duvet |
+| C6 | L13 empty bed from the floor | L13 | S26 lens at mattress + 0.6, pink duvet thrown back, curtain |
+| C7 | L14 Mia's head 90 deg off, teddy in legs | L14 | S28 head on the walk direction, `SET.holdProp` teddy under the arm |
+| C8 | L18 T-pose, ginger hair | L18 | `SET.edgePeek` / `slipOff` / `slipping`; cool key on Mia |
+| C9 | L18 crack = yellow strip; T-pose slide | L18 | S37 ledge_a/b split + tilt insert, S38 slipping fall toward the lens |
+| C10 | L19 Mia lies on the lava | L19 | the 1.5 u lava guard (clear14), continuous fall into the fist |
+| C11 | L19 catch tiny, claws through her | L19 | S40 palm-side medium, fist closes at k 0.9, contact check on a 0.1 s strip |
+| C12 | L20 Mia a few pixels; grin at camera; head cropped | L20 | S41 close two-shot, eye to eye, whole head in frame, crash k 0.75 |
+| C13 | L21 camera under the chin, flour unreadable | L21 | S43 flour CU from outside the belly (boxesOf check), warm key; tilt up |
+| C14 | L22 faint domes; never seen gulping; grins | L22 | S46 the pool rising behind, tender look at Mia; S47 eyes wide; gulping seen at L17 S35 |
+| C15 | L24 kid waves; double exposure; hair colour | L24 | hard cuts, the kid calls with a lantern (no wave), one grade |
+| C16 | L26 crouch by a lava log; Mia vanished | L26 | S54 two gulps on the "gulped" words + Mia on the bakery roof; S55 front pours round him |
+| C17 | L27 calm Daniel; puff from the top of his head | L27 | S56 frightened CU, puff at the nose socket |
+| C18 | L12 smoke billboard beside the head; red dot | L12 | S24 nose-socket puff, no dot, 3/4 front CU |
+| C19 | L27 fire = an orange blur, not from the mouth | L27 | S57 fire cone from the nose and mouth, lantern post catches |
+| C20 | L28 flat wing planes, bones through sleeves | L28 | `DR.transform` 0.42-0.72 wings tear out of the hoodie, S59 from behind |
+| C21 | L29 white flash ring, no morph | L29 | S60 fire column swap (no white ring), revealed head first |
+| C22 | L30 no breath; Daniel cropped by the edge | L30 | S63 breath vapour + head throw, both heads in frame |
+| C23 | L31 rigid hover; nothing swallowed | L31 | S64 flyAlong dive arc; S65 three gulps on the words, front shrinks per gulp |
+| C24 | L32 static tongue; push ends on a blue wall | L32 | S66 spicy 1 (tears, blush, steam, fanning claw), lens at 1.2 head lengths or more |
+| C25 | L34 lava river down Main Street under "never spills" | L34 | S69 cooled black flow, river off; S70 Dad on the rim, lava in the crater |
+| C26 | L35 4 s idle in an empty street | L35 | S71 sleeping villagers in windows + S72 wings over the town |
+| C27 | L36 ghosted crossfade | L36 | hard cut into mdawn (no dissolves anywhere) |
+| C28 | L36 Mia buried in the neck; glasses flipped; Dad's head cropped | L36 | `DR.rideMia` seat (clip-checked), B rings, Dad's head kept or out entirely |
+| C29 | L37 laugh = knee-raise crouch, clipping | L37 | S76 upper-body laugh, legs planted |
+| C30 | L37 porch wide: Mom stiff, Dad turned away, Mia missing | L37 | S78 three-shot with Mia, Dad 3/4 face |
+| C31 | L38 Daniel on top of the blanket; Dad's face cut | L38 | S80 `tuckIn14` under the duvet, Dad on the far side 3/4 |
+| C32 | L39 A-poses on the dice rim | L39 | S81 dip and drink on the words, lit 3/4, crater14 rim |
+| C33 | L4/L10: Dad at the house door; stock wave; no sign push-in | L4, L10 | S11 Dad at the bakery; S10 thumb-to-chest; S22 push to the OVEN BROKEN board |
+| C34 | L11 stiff walk, no question gesture | L11 | S23 'confused' palms-up, turn + OTS to the mountain |
+| C35 | pants colour continuity | all Daniel lines (checked at L4, L11, L27, L42) | black legs material forced in cast14; checked on every still |
+
+### Known leftovers from the redo (from the task) -> where they close
+| leftover | line / shot | fix |
+|---|---|---|
+| Mia seen from side / back | L18 S36, S38 | lens within 30 deg of her face axis, in front over the lava |
+| smoke at L42 is faint | L42 S84 | window behind the loaf, wisp x1.8 opacity, x1.5 scale |
+| tight framing | all | sec. 1.1 headroom + face-size rules; clear14 |
+| L21 camera inside Dad's belly | L21 S43 | chestPt + normal x (half-depth + 2.5), boxesOf assert |
+| L29 lamp post pops over the glasses | L29 S62 | west-side lens, clear14 lamp projection test |
+| L17 gulp does not show the mouth taking lava | L17 S35 | side 3/4 jaw-height lens with the pool in frame |
+| one visible gulp per "gulp" word | L17, L26, L31 (+L34) | per-word gulp drive, no `gulps.rate` there |
+| Dad straight-front face looks odd | L20, L21, L22, L30, L35, L37, L38 | 25-70 deg from his head forward axis |
+| Dad's flour low contrast in wides | L21 S43 | warm key close-up |
+| human Daniel glasses slide in head-down profile | L12, L13, L27, L42 | no profile lens with head pitch below -0.25 |
+| new dragon sizes break old framing | L17-L40 | every dragon lens re-derived from d.headPt / chestPt / palm / mouth |
+| "never spills" over a spilling river | L34 | river off, lavaCool 1, the rim gulp |
+| Mia never lies on lava | L18-L19 | 1.5 u guard |
+| Mom visible at L37 | L37 S75-S78 | in all four shots |
+| faces readable at L5, L21, L27 | S13, S42/S45, S56 | 15-35 % head size |
+| crowds in exterior shots | every exterior line | sec. 1.3 + "Extras" per line |
+
+---
+
+## 4. The 10 hardest lines (do them first, with 0.1 s strips)
+1. **L19** the spin and the catch. One continuous fall into a contact-clean fist, plus the lava guard.
+2. **L17** the gulp lens: the mouth taking lava, one bolus on "gulping", the dark crimson body reading on the orange.
+3. **L21** the reveal: the flour CU from outside the bigger belly, then the human-Dad match insert in about 0.4 s.
+4. **L31** the dive arc + three gulps on 100.36 / 100.74 / 101.14 (0.38 s apart) + the front shrinking.
+5. **L29** the fire-column swap, the 40 % ring close-up with no lamp post.
+6. **L36** the flight: Mia's face visible on Daniel-dragon's back from a tracking air-to-air lens.
+7. **L23** the eruption from the town: the plume, fountain, shockwave, crash and the one shake, with a panicking crowd.
+8. **L26** the two gulps on the "gulped" words, plus the "too much" flow wide, plus Mia set on the roof.
+9. **L34** the meaning shot with no spilling lava: the crowd and the backlit rim gulp.
+10. **L18** Mia's face on the ledge, the real ledge split, the slip toward the lens.
+
+Runners-up: L35 (the "tucking in the town" image + sleeping villagers in windows), L27-L28 (the fire sneeze from the mouth, the wings tearing out), L38 (under the duvet).
+
+## 5. New helpers / edits this list needs (announce them in REDO_LOG before editing shared files)
+- `web/test/clear14.js`: the lens clearance tests (heads, dragon boxes, lamp posts, the Mia lava guard).
+- `SET.sitUpIn(id, bed, k)` (L13); the `tuckIn14` under-duvet fix (L38); the `momLift` duvet fix (L25).
+- `SET.burnK(x)` for the L2 houses blackening as the old river passes (optional, with a framing fallback).
+- `SET.frontShrink(k)` on erupt14's front (L31). A flame fx on `SET.lantern` (L27).
+- MAP.MiaRoof (L26-L35). The town14v new spots (TURN BACK parent + kid, roof ladder neighbours, `SET.sleepWindow(k)` sleepers).
+- The `SET.laughing(.., { legs: false })` upper-body laugh (L37). The peel in the dragon claw (`claw { at }` + palm socket child, L40).
+- act3's `W()` throws on a missing word (as act1 / act2 do).

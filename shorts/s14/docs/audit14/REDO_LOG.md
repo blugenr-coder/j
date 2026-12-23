@@ -213,3 +213,110 @@ with `python3`). No shared file touched (act1-3, dragons14, erupt14, world14, pr
   first render of a shot drew hook-placed objects at the previous / origin position): the glow light, the Crater14 wisps group, and
   act2's line-16 red-dome clone (sky14 makes any redSky clone follow this render's camera). First vs second render of lines 15, 16,
   25, 26, 33, 34 now byte-identical.
+
+## Act 3 redo (adversarial review of web/story/act3.js, L29-L42)
+I checked my own 540x960 stills of every line at FRAC 0.15, 0.5 and 0.9, stills at single word times, and two 360x640 clips (91.9-104.2 and 104.2-119.2). Every run ended with 0 page errors. I edited only `web/story/act3.js`; the scratch test lenses (web/test/a3r_*.js) are deleted. Sheet: `docs/audit14/review/act3_sheet.jpg` (every line at 15 % and 50 %).
+
+Fixes (things the restager had marked closed that were not):
+- **L33 "One step from our front door"**: the v2 'stop' lens looked north, away from the house. The 'step' lens stood on the porch with the door behind it. So no frame showed the door, and Dad's head was cut on both. Now 'stop' is a high wide from in front of our house looking up the street: the river, Dad 3/4 with his head in frame, and Daniel 3/4. 'step' is a low lens from the street: the stopped crusted nose in the foreground, and the stoop and front door one step behind it, pushing in on "door".
+- **L38 clock / tuck**: both v2 lenses stood outside the bedroom's head wall (x < 294; the beds' heads point -X), and the 6:00 clock was never in frame. Now both lenses are inside the room. The clock reads 6:00 at the top left with the nightstand and Daniel's bed beyond. The tuck lens is between the beds, so Dad's face is 3/4 (not top-down) and Daniel's face shows on the pillow. The push on "first" is gentler (0.94).
+- **L31 glasses slide**: the dip played in the side 'dive' lens, and the glasses hung off his face (99.7-100.3). The 3/4 gulp lens now starts on "swallowed" and sits higher (yaw 40, pitch 24), and the dip is 0.12 (the lava stream does not need the dip). The hop now happens on "So I" and the body comes down on "dove".
+- **L30**: Daniel had his back to the lens (only his rear and tail read). His body is now turned 3/4 to the lens with his head up at Dad. The lens is pulled back so Dad's roaring head and all of Daniel stay in frame.
+- **L34**: the 'fear' frame never showed Dad. I added a 'dad' sub on "dad": over the crowd's heads up at Dad roaring 3/4. The roar now holds until "gulping".
+- **L35 'windows'**: was a plain house front with nobody in it and no Dad. Now the lens looks up the sleeping street with lit windows on both sides and Dad's shape far up it (3/4), dollying sideways.
+- **L36**: in the flight wide, Dad was cut off except for a wing. He now leads the pair in frame. In the ride lens the glasses read edge-on as a black "stick". The lens is now lower and more in front, so his face and the glasses are face-on and Mia laughs behind his head.
+- **L37**: in 'porch', Mom had her back to the lens; she now turns 3/4 to it with her arms open. In 'laugh', her arm block covered her face; her hand now goes to her chest.
+- **L39**: Dad was straight front. The lens yaw is now 62, so Dad is 3/4.
+- **L42**: the ceiling filled about 40 % of the frame, and the crash cut off the loaf. Now fov 50 from further back, and the crash is 0.86. The ceiling is about 20 %, and the loaf, the smoke and his face stay in frame.
+
+Still open:
+- L31: the near pavement/crust mound fills the bottom ~30 % of the gulp lens, and at some frames the left glasses rim sits slightly outside the face.
+- L37 porch: Mia's back is large in the left foreground (she runs up; there is no hug).
+- L29: the ring close-up is still ~30 % of the frame, and the 'small' lens has a blurry pavement foreground.
+- L40: the claw does not reach a loaf.
+- Everything else in the restager's open rows (frontShrink, sleepers in windows, the L42 smoke boost, the doormat, a clearance test) still needs shared-file helpers.
+
+## Director notes on act sheets (14:30 UTC) - MUST be fixed before the 1080 render
+- L5: camera on top of Dad's head; we never see the kiss or faces. Use a 3/4 two-shot of Dad bending over Mia, both faces readable.
+- L6/L7: extreme close-ups crop heads (L7 Dad face fills frame with caption across it). Pull back to #13 framing (head + shoulders, eyes in top 30-45%).
+- L8: Dad's hands "hot like a heater" have no glow/heat cue and Mia's feet are not shown. Show Mia warming her feet.
+- L12: sneeze smoke puff is faint and off to the side; make the puff read clearly from the nose.
+- L13: Mia's empty bed must be the subject (bed in focus, Daniel reacting).
+- Act 2 L17: Daniel cut off at frame edge; L18 shows only Mia's legs - must show Mia's FACE on the rock edge; L24 grey washed-out filter - normal colour; L27 Daniel half out of frame.
+- L35: Dad tiny in the street at 15%; L34 "gulping" shot is fine but must NOT show lava spilling past the town.
+- L42: the burnt loaf looks like it floats above Daniel's shoulder; put it clearly in his hand/on a plate with the smoke rising from it.
+- L41: Dad should be in the morning kitchen shot with the family (Mom optional), not only Mia.
+- USER REPORT (14:30 UTC): "the faces are reversed, like Daniel's face is reversed". Top priority in the final hunt: compare Daniel's head/face/hair in every line against #13 (../s13/out/s13_final.mp4): mirrored face or hair texture, face on the side of the head (head yaw vs torso, e.g. act2 L17 shows the face on the right side of the head with brown-looking hair and pants under the red key), head turned away from where the body faces, flipY mismatch between cast14's brow canvas texture (flipY=false) and the original face texture (flipY default true). Fix the root cause, not per shot.
+- FIXED 14:50 UTC (root cause): cast14 browTex made the brow canvas copy with flipY=false while the FACES png textures use flipY=true, so every face that got brows ADDED (laugh, spicy, sneeze, scared, proud, sad...) rendered UPSIDE DOWN (brows below, mouth above). Now tx.flipY = orig.flipY. Verified with web/test/flip14.js (all Daniel faces upright; Dad's GLB face still upright). Final hunt: re-check faces in all lines anyway.
+
+## Act 2 redo (review pass, web/story/act2.js only)
+
+An adversarial review of the restaged act 2. I rendered my own stills of L15-L28 at FRAC 0.15 / 0.5 / 0.9 plus about 80 probe frames,
+and 360x640 clips of L17-L20, L26-L28 and L27's fire. Every render had 0 page errors. Luma is 69-151 (it was 64 at L18 0.9).
+The sheet is docs/audit14/review/act2_sheet.jpg.
+
+Fixed (each one checked again in a re-render):
+- L15 climb: Daniel walked past the lens, so we saw the back of his head, cut off at the frame edge. The lens is now further up the path and he stops short of it. His face reads, with the TURN BACK sign beside him.
+- L16 sky: the pull-out ended inside a pine (a green frame). It now pulls out on the open side, toward the town lights under the red sky. The floating boulders at the top of the frame are gone.
+- L17: the old 'rim' shot never showed the hole. There is a new 'bowl' sub-shot at "giant": over Daniel's shoulder, down onto the pool, with Dad's dark shape in the steam. In 'rim', Daniel's hair and jeans were lit brown; they are back to black and dark with the cool key (coolDan). His face is now 'fright' (it was 'gasp', which rendered as a smile). In 'gulp', the snout used to sink under the surface. Now the dip is shallow and the lens is a side 3/4 at jaw height (MOG3). The lava stream visibly rises into the open mouth, then the throat bolus shows.
+- L18: the crack insert now looks along the break line, so the glowing split opens across the frame. The slip had a washed-out white face; the key is softer there and the exposure is up.
+- L19: the spin wide cut off Dad's head at the frame edge; the lens is now pulled back and up. In the catch, Mia's back was to the lens; the lens is now on her face side, and the belly key is softer (it was a white blow-out).
+- L20 "Got you, Peanut": Mia's head sat INSIDE Dad's snout (0.4 u from his mouth). LIFT is now look [-0.3, 0.3], nl -0.15, with AT2 [-1.6, 8.0, 7.2], which puts her 2.1 u from the mouth. The lens is on her face side, with his head 3/4 above her and crashIn at 0.88. Her face sits above the caption band.
+- L21 flour: the shot was mostly a blown-out belly. It is now chest-up, with a lower key.
+- L22 bubble: Dad was small behind foreground rocks. The lens is now on his right, over the pool.
+- L23: the townsfolk showed only the backs of two heads at the frame edges. Now three townsfolk (t3-t5) run AT the lens away from the mountain, so their faces read, and two pointers stand further up the street. The town's panic runners are behind them.
+- L25 Mom: the act's hand-made duvet ran off the FOOT of the bed (the ry sign was wrong), and her body was lifted 0.32 u, so her shirt and jeans showed. She now uses SET.sleepIn (no duvet) plus her own duvet up to her shoulders. The lens is 3/4 from the pillow side and her face reads.
+- L26 gulps: the lava front was 6 u ahead of his mouth, so he gulped from bare paving, and his head was cut at the frame edge. Dad now wades 12.5 u up the street into the front (DFWD), and the gulps run 0.6 s. There are two visible streams into the mouth, on "gulped" x2. The front pushes him back to DADST by "dragon". The lens is GCAM, and the sidewalk runners keep clear of it (townClear).
+- L27 scared: the head was cut at the frame edge; there is now a trk. In 'fire', the jet came AT the lens and Dad's tail swept through the frame. The lens is now in front of him with Dad behind it: his face shows until "fire", then the jet leaves diagonally out of the frame.
+- L28: SET.aim ran AFTER DR.transform, so it moved the arms away from the hand flames and paws; that aim is removed. The wings shot was from straight behind, with Dad filling the frame and a town lamp in it. It is now from back-left: the wings, his profile, and Mia on the bakery roof.
+- Scratch hooks (window.A2CAM / A2E / A2P, as act3's A3CAM) are null in every render.
+
+Still weak (not fixable in act2.js, or left as they are):
+- L25 flow / L26 toomuch: the lava river is still a narrow ruled ribbon (erupt14 / world14), not lobes splitting round Dad. "Too much lava" reads only from the push-back.
+- L22 bubble: the pool rise is mild (eruptPool), and Dad looks off to his left rather than down at Mia.
+- L20: Dad's gaze goes to the lens, not to Mia (gaze [0, 0.35] barely moves the eyes). Mia is small in the frame.
+- L27 fire: at the jet root, the white glow covers his face for about 0.4 s, and his hair reads brown in the fire light.
+- L28 wings: a street-lamp post sits at the right frame edge, and the blue paw is a ball in the foreground at k ~0.65.
+- L24 sepia: the kid's eyes are bulging and the backdrop is plain sky (unchanged).
+
+## Act 1 redo (review pass, web/story/act1.js only)
+
+An adversarial review of the restaged act 1 (L0-L14). I rendered my own 540x960 stills of every line at FRAC 0.15 / 0.5 / 0.9, plus two full 360x640 / 24 fps clips of 0-49.4 s (one before the fixes, one after) checked in 4 fps strips and 24 fps windows. These ran against the LIVE act2.js and act3.js. Every render had 0 page errors. Luma is now 66-163 (it was 61 at L1 0.9). The sheet is docs/audit14/review/act1_sheet.jpg.
+
+Fixed (each one checked again in a re-render):
+- L0 roar: the low lens cut both flinching extras at the frame edges, heads off. It is now over Daniel's right shoulder as he turns to the mountain, with the four townsfolk flinching beyond him and all heads in frame.
+- L3 walk: Daniel was in profile or seen from behind, and he walked out of the left edge. He now walks TOWARD the lens, 3/4 front, with the charred row and the 1976 plaque pillar over his shoulder.
+- L3 houses: Y64 and mostly fence. The lens is now higher, over the fence, onto the ruined foundations, and lifted (Y84).
+- L3 plaque: the whip on "set" landed on the BACK of the plaque pillar (blank bricks). There is a new 'plaque' sub-shot from its face side: "1976 NEVER CLIMB THE MOUNTAIN" reads.
+- L4: the "I'm Daniel" hand-to-chest pushed the arm OUT to the side (wrong SET.aim z sign). His hand is now on his chest. On "night", Dad turned to the mountain and showed the back of his head; he now glances up the street in profile.
+- L5 kiss: the frame was the top of Dad's head the whole time. The lens is now on the window side, low. Dad lifts his head to k 0.45 on "Night, peanut", so both faces read: he smiles down at her, and Mia is awake and happy. 'leaves': the old lens on Daniel's pillow cut his face at the bottom edge. It is now from the window corner: Dad walks past Daniel's bed and out of the door.
+- L6 "the roar": the window was never in frame. The line is now his worried face ('worried_open', no forehead dot), then a cut on "the" to an over-the-shoulder shot ON the window axis. The mountain copy in the panes flares on "roar" (drift 0.05, a soft push so his head stays in frame).
+- L7 laugh: Dad's head was cut by the right edge. The lens is re-centred on the two of them, so both faces are in frame.
+- L8 hands: the old lens showed the backs of two arm blocks from behind his shoulder. It is now a close 3/4 front on the two glowing hand ends with his face above (glowHands 0.42). His face is 3/4, not straight front.
+- L10: Daniel was half out of the left edge. The lens now aims between him and the board. On "says" it cuts to the OVEN BROKEN board, which fills about a third of the frame, with a push on "OVEN".
+- L11: "where?" now has palms forward (a small shrug) before the turn to the mountain.
+- L12: the puff came out beside his shoulder, and on "smoke" he turned his head away, so the frame was the back of his hair. The lens is now more profile, so the puff leaves the face forward. His hand comes up in front of him and his face stays readable.
+- L13 empty: the old reverse framed Daniel's bed, and the thrown-back duvet read as a second bed. The lens is now from the foot of Mia's bed: the M-I-A bunting over the headboard, the bare sheet, the pink duvet at the foot. The sit-up shot is a little tighter.
+- L14 prints: the lens is moved off most of the pale paving slab. The prints and the pink bow lead to the TURN BACK sign.
+- L1: exposure x1.45 (luma 66-74). It is still a dark silhouette, with no flour.
+
+Found but NOT fixable in act1.js (for the engine / sets owners):
+- FLICKER: on some single frames (1-2 frames at a time), the bedroom and kitchen wood floors render as the town's photo grass. With the current lenses this happens at about 23.4, 24.9, 28.8-29.1 and 40.9 s, and in the original clips too. The rugs and characters stay on top. It is deterministic for a given camera path. I ruled out Ground14 (I hid it per frame: no change) and the meadow Hills14 z-fight (I lowered it 0.5 per frame: no change); both experiments are reverted. It looks like a texture-binding problem: the floor material sampling grass_col.jpg. It probably affects act3's interiors too.
+- The L2 kid (t6, av_crowd_12) is a dark face at night, with arms swinging wide in the hike clip. The asset is cast-side.
+- S6: interior ceilings still take about 15-25% of the frame in L5 'leaves', L7, L8 and L12.
+- The L13 sit-up duvet is a flat slab (duvet14). M2 / M3 / S10 / R1 (dragon, mountain, burned-house assets) are as the restager reported.
+- web/test/a1x_top.js (the restager's scratch lens) is still in the tree; my own scratch tests are deleted.
+
+FIXED floor-grass flicker (engine/sets): cause = the town ground plate (world14.js, PlaneGeometry(900, 900) = 2 triangles, renamed Ground14 by town14v.js, y -0.02) runs under the interiors (x 300-360). When the camera stands over a 900 m triangle, SwiftShader clips it at the near plane with ~cm depth error, so on some frames the plate's depth beat the wood floors 2 cm above it and the whole floor showed grass (rugs/characters, a little higher, stayed on top). Not a texture swap: forcing Ground14 hidden in-page on the bad frame (24.833 s) removes the grass (the earlier per-frame hide was undone by the stage). Fix = one line in web/story/m14/world14.js: PlaneGeometry(900, 900, 90, 90) (10 m quads; same size, UVs, look). Verified: A/B in one page at 24 fps over 22.9-25.5, 28.0-29.4, 40.3-41.5 s: the 2-triangle plate shows grass floors at 23.917, 24.167, 24.292, 24.833, 24.958, 25.458, 41.042, 41.125 s; the subdivided plate shows wood in every frame. 30 fps sweep after the fix over 23.2-23.6, 24.7-25.1, 28.6-29.3, 40.7-41.1 s: wood floor in all frames. Page errors 0.
+
+## Final pass (glitch hunt, sound, verification, par plan) 2026-12-23
+Edited: `web/story/act1.js` (L7 lens), `act2.js` (L18 slip lens + key, L24 grade, L28 wings lens), `act3.js` (L30, L34 'fear', L38 tuck
+lenses, L41 human Dad with the basket, L42 loaf held at chest height), `cues.js` (L23 crowd gasp; L34 crowd gasp, roar on "dad",
+gulp on "gulping"; L25 rumble occ off), **shared `m14/town14v.js`**: Hills14 discards its fragments inside the interior footprints
+(bedrooms / hall x 293.8-306.2 z -27.2..11.2, kitchen x 321.7-338.3 z -6.8..6.8). Root cause of the "floor turns to grass" frames: the
+meadow mesh (10-50 u high there) runs under the interior sets and its photo grass came up through the wood floors (L6 sunrise was grass
+for most of the shot in the 360 clip). hillH is unchanged, so trees and the window views are as before.
+Checks: stills at 0.1 / 0.5 / 0.9 of every line, full 360x640 clips before / after, jump + single-frame flicker scans (none left besides
+the L23 shake), 0 page errors everywhere. Mix: build/events.json -> build/mix.wav, -14.3 LUFS integrated (ebur128), true peak -1.0 dBTP.
+Par plan re-measured (build/par_plan.json), boundary identity check passed. Sheet: docs/audit14/review/final_sheet.jpg.
+Scratch: /tmp/claude-0/s/949951425115/scratchpad/acts14/fin/ (clips finA/finB, stills, tools). web/test/a1x_top.js (restager's) still in the tree.
