@@ -203,7 +203,9 @@ export function buildWorld14(E, ST) {
 
   // ============================================================================================ THE TOWN (blockout)
   {
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), M(0x3c4630, { roughness: 1 })); ground.rotation.x = -PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; W.add(ground);
+    // (flicker fix) 90 x 90 segments, not 2 triangles: a 900 m triangle clipped at the near plane lost ~cm of depth precision
+    // (SwiftShader), so on single frames this plate (y -0.02) beat the interiors' floors (y 0) and they rendered as grass
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 90, 90), M(0x3c4630, { roughness: 1 })); ground.rotation.x = -PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; W.add(ground);
     // the burned half's scorched ground (west of the street)
     const sc = new THREE.Mesh(new THREE.PlaneGeometry(70, 90), M(0x2b2725, { roughness: 1 })); sc.rotation.x = -PI / 2; sc.position.set(-40, 0.0, -14); sc.receiveShadow = true; W.add(sc);
     // the main street (cobbles)
