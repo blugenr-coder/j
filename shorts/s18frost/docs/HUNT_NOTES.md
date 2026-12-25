@@ -88,3 +88,24 @@ Not fixed: S50 wheel roll weak; S51/S52 Mia's raised forearm block covers her to
 S62 Daniel's facepalm cut at the right edge (by design); S45 park: the truck covers its last ~0.9 m in the first 0.14 s of the shot.
 Verified: stills 0.2/0.5/0.8 of all 20 shots + 24 fps 360x640 frames 82.3-124.0 (before the last fixes) and 105.2-109.6 (after),
 scratch hunt3/{r0..r4, r4s, r4c, full, tiles}.
+
+## framing fixes (user voice) -- web/story/act1.js only (2026-12-25)
+
+On the user's timing (build/timing.json 142.58 s, 38 user lines). No word / cue / cut time moved; only lenses, a per-sub fov on
+L12 and two local poses. Shared files: NONE edited. Before / after stills (540x960, 10 / 50 / 90 % and in between):
+`/tmp/claude-0/s/949951425115/scratchpad/s18fix/{before,after}/` (sheets `sheet_b{5,6,11,12}.jpg` / `sheet_a{5,6,11,12}.jpg`),
+pre-fix copy `act1_before.js` there.
+
+| line | time (user) | glitch | fix |
+|---|---|---|---|
+| 5 | 21.8-23.4 | the jogger's near forearm crossed + hid her face the whole 'jog' sub (true profile lens) | lens 3/4 front tw(-18.6, 1.4, -2.0) (was tw(-17.0, 1.45, -2.0)); after SET.jogFreeze, L5 only: near arm (ArmL) pumps forward at chest height, far arm back, the free leg (LegR) kicked back AND out so it shows beside the standing leg: face + glasses read, still on one foot |
+| 6 | 24.6-26.3 | Dad's razor fist (it sits ~0.7 m in front of his face: R6 arm reach) hid the half beard | 'shave' lens Bath18Cam + (-0.65, 0.03, 0.55) (was (-0.38, 0.33, 0)), aim head + (-0.12, -0.30, 0): from his left, inside the room: the beard half + the bare foamy cheek with the razor head read, the fist at the left edge |
+| 11 | 42.0-43.2 | 'mia' sub: Daniel cut at the right edge, head out of frame (~90 %), seen from behind | lens tw(1.6, 1.5, -3.0) -> tw(4.95, 1.15, -5.0) (was tw(3.0, 1.35, -3.9) on Mia's head); in 'mia' only Daniel turns west (face(pd, tw(2.6, 0, -4.6))) so his face + glasses read; both whole through the 'one' push. 'hop' unchanged |
+| 12 | 43.2-48.2 | kids small; the truck not in frame (the lens stood on the road between the truck and the kids) | PASS 2 (pass 1's rear-corner long lens failed review: only a cropped horn + tail lights, 'tip' kids 0.8x, Mia's hand cut, the dome on Daniel's head). The kids face the truck and the cone + cherry sit ~8 m behind them on the roof, so only the truck's own POV holds both: 'stop' tw(7.5, 10.2, 6.4) -> tw(5.0, 0.95, -5.4) fov 27 (behind + above the cherry, east of it): cherry + whipped swirl + folded scoop in the foreground, the red light reaching the kids, both whole (Daniel ~26 % of frame h, was 23 %); the scoop lifting off wipes past Daniel ~0.2 s on "swung", then swings in beside Mia (east lens: not over her face). 'tip' tw(5.5, 1.75, 0.3) -> tw(5.15, 1.7, -5.4) fov 60 (frontal from the road, y 1.75 = above the speaker cable coil): both whole after the 'tipped' crash-in (Daniel ~35 %; pass 1 32 %; pre-fix ~40 % but with Mia cut at the left edge), the scoop dome looms in the top-left corner from ~47.4, clear of both heads. South side of the line, as L13 'over': the cut reads |
+
+Seen, not fixed: L12 'tip' kids ~35 % of frame h, not more: side by side, frontal, both whole (Mia's windmill arms), a vertical frame holds
+at most ~38 %; L12 'stop' is a high angle (the only lens with the cherry + the kids); L6 'table' beard still small (not asked).
+Pass 2 check: L12 stills every 0.15 s 43.05-48.70 (`s18fix/r4/`, sheet `r4/dense12_final.jpg`): luma 132-161, page errors 0.
+Verified: act1 stills 0-12 at 50 % (`s18fix/final05/`, sheet `final05_sheet.jpg`): page errors 0, luma 124.6-164.8; 360x640 24 fps
+clip 21.6-48.6 s (`s18fix/clip.mp4`, sheets `clip_all.jpg`, `clip_L11_13.jpg`): page errors 0, the L12 settle / wobble / crash and
+the cut into L13 read.

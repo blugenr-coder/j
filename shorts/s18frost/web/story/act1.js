@@ -156,8 +156,12 @@ export default function act1(E) {
   LN[5] = { look: 'fday', stage: (t, tag) => {
     truck(P0, { t, light: sweep(t, [[-1, G(-20.4, -5.3)]]) });
     if (tag === 'gma') { SET.sneezeFreeze('gma', G(-40, -10.2), PI + 0.15, t, { red: sm(W(5, 'grandma'), W(5, 'midsneeze') + 0.4, t) }); return {}; }
-    SET.jogFreeze('jog', G(-17.2, -5.5), PI / 2 + 0.15, t, { wob: 1 }); return {}; }, subs: [
-    sp('jog', 0, (A) => ({ P: tw(-17.0, 1.45, -2.0), L: tw(-17.4, 1.35, -5.5) }), { drift: D0, beats: [B.push('leg', 0.85, 0.6)] }),
+    SET.jogFreeze('jog', G(-17.2, -5.5), PI / 2 + 0.15, t, { wob: 1 });
+    // (user-voice fix) the near forearm crossed her face for the whole shot: the near arm pumps forward LOW (chest height), the far
+    // arm back, the free leg kicked back AND out so it reads beside the standing leg from the 3/4-front lens (local to L5)
+    SET.aim('jog', 'ArmL', -0.9, 0, -0.2); SET.aim('jog', 'ArmR', 0.45, 0, 0.35); SET.aim('jog', 'LegR', -0.95, 0, -0.45); CH.jog.g.updateMatrixWorld(true); return {}; }, subs: [
+    // (user-voice fix) 3/4 front (was a true profile, lens tw(-17.0, 1.45, -2.0)): her face + glasses read, still one foot down
+    sp('jog', 0, (A) => ({ P: tw(-18.6, 1.4, -2.0), L: tw(-17.3, 1.2, -5.5) }), { drift: D0, beats: [B.push('leg', 0.85, 0.6)] }),
     sp('gma', 'grandma', (A) => { const h = head('gma'); return { P: h.clone().add(v3(1.3, -0.25, 2.6)), L: h.clone().add(v3(0, -0.55, 0)) }; }, { drift: DD, beats: [B.push('midsneeze', 0.82, 0.9)] }),
   ] };
   // L6 the bathroom FROM the mirror: Dad frozen razor mid-cheek, half the beard + foam; "Half": the breakfast table, Dad seated
@@ -174,7 +178,9 @@ export default function act1(E) {
     const pm = onG(kTab(-2.2, -1.75)), pd = onG(kTab(-3.2, -1.2)), po = onG(kTab(-2.7, 1.0));
     for (const [id, p, f] of [['mia', pm, 'wow'], ['dan', pd, 'gasp'], ['mom', po, 'gasp']]) stand(id, p, face(p, head('dad').setY(p.y)), t, f);
     return {}; }, subs: [
-    sp('shave', 0, (A) => ({ P: MAP.Bath18Cam.clone().add(v3(-0.38, 0.33, 0)), L: head('dad').add(v3(-0.01, -0.31, 0)) }), { drift: DT, beats: [B.push('midshave', 0.9, 0.6)] }),
+    // (user-voice fix) the razor fist (0.7 m in front of his face) hid the half beard: the lens 0.55 m into the room and 0.65 m to
+    // his left (was Bath18Cam + (-0.38, 0.33, 0)): the beard half + the bare foamy cheek with the razor read, the fist at the edge
+    sp('shave', 0, (A) => ({ P: MAP.Bath18Cam.clone().add(v3(-0.65, 0.03, 0.55)), L: head('dad').add(v3(-0.12, -0.30, 0)) }), { drift: DT, beats: [B.push('midshave', 0.9, 0.6)] }),
     sp('table', 'half', (A) => { const h = head('dad'); return { P: h.clone().add(v3(2.4, 0.5, 0.6)), L: h.clone().add(v3(-0.8, -0.5, -0.4)) }; }, { drift: D0 }),
   ] };
   // L7 the school hallway: a lateral dolly along the trophy case, every cup a tiny frozen statue, "BEST STATUE" plates; "Our"
@@ -239,9 +245,13 @@ export default function act1(E) {
   // foot 3/4 to us (her face; before: her back / profile). Mia keeps the same facing (PI - 0.6) into L12 (PI): no flip on the cut.
   const MIA11RY = PI - 0.6;
   LN[11] = { look: 'fday', stage: (t, tag) => { const D = parkAt(P2, t, tPark11(), { d: 9, v: 6 }); D.eyes = 0; D.idle = 0; truck(P2, D);
-    const p7 = MAP.Hop['7'].clone(); SET.oneLeg('mia', p7, MIA11RY, t, { wob: 0.35, face: 'happy' }); const pd = p7.clone().add(v3(0.6, 0, 1.2)); pd.y = SET.gy(pd.x, pd.z); stand('dan', pd, face(pd, p7) - 0.5, t, 'happy'); return {}; }, subs: [
+    const p7 = MAP.Hop['7'].clone(); SET.oneLeg('mia', p7, MIA11RY, t, { wob: 0.35, face: 'happy' }); const pd = p7.clone().add(v3(0.6, 0, 1.2)); pd.y = SET.gy(pd.x, pd.z);
+    // (user-voice fix) 'mia': Daniel turned to the west (between Mia and the lens) so his face + glasses read; 'hop' unchanged
+    stand('dan', pd, tag === 'mia' ? face(pd, tw(2.6, 0, -4.6)) : face(pd, p7) - 0.5, t, 'happy'); return {}; }, subs: [
     sp('hop', 0, (A, t) => ({ P: tw(6.8, 2.0, -9.0), L: tw(4.2, 1.45, -2.3) }), { drift: DS }),
-    sp('mia', 'mia', (A, t) => { const h = head('mia'); return { P: tw(3.0, 1.35, -3.9), L: h.clone().add(v3(0.25, -0.45, 0.1)) }; }, { drift: DS, beats: [B.push('one', 0.9, 0.8)] }),
+    // (user-voice fix) from the west, further back (was tw(3.0, 1.35, -3.9) on Mia's head: Daniel cut at the right edge, head out
+    // of frame by ~90 %): Mia on one foot 3/4 + Daniel (glasses) beside her, both whole through the push
+    sp('mia', 'mia', (A, t) => ({ P: tw(1.6, 1.5, -3.0), L: tw(4.95, 1.15, -5.0) }), { drift: DS, beats: [B.push('one', 0.9, 0.8)] }),
   ] };
   // L12 THE CUT on "The": the settle beat (the lens stops dead 0.3 s, then the slow push) on the frozen 2-shot; Mia WOBBLES on
   // "wobbled" (arms windmill); the red circle swings across the north lane toward her on "swung", the arm unfolds and its shadow
@@ -249,9 +259,16 @@ export default function act1(E) {
   // circle reaches them (its edge ~0.3 m short of her foot on "stopped" #2)
   LN[12] = { look: 'fday', stage: (t, tag) => { const sc = hopArm(t); truck(P2, { t, eyes: F.eyes(t, tCut12()), light: hopLight(t), arm: sc.arm, shadow: { ...sc.shadow, at: G(4.2, -2.85) } });
     const k = sm(W(12, 'she', 1), W(12, 'shoulder'), t); hopSet(t, k, { wob: sm(W(12, 'wobbled') - 0.1, W(12, 'wobbled') + 0.2, t) * (1 - k), mface: 'huge' }); return {}; }, subs: [
-    sp('stop', 0, (A, t) => settle({ P: tw(2.6, 1.45, -1.2), L: tw(5.4, 1.3, -5.2) }, t, tCut12(), v3(0.5, 0, 0.1), 0.08, 1.6), { drift: 0 }),
-    sp('tip', 'she#1', (A, t) => ({ P: tw(4.5, 1.3, -2.5), L: tw(5.3, 1.15, -5.4) }),   // from the north lane, nearer + more frontal than S21
-      { drift: DD, beats: [B.crashIn('tipped', 0.9, { lead: 0, dur: 0.35 })] }),
+    // (user-voice fix, pass 2) kids small + the truck out of frame (pre-fix: the lens stood on the road between them, tw(2.6, 1.45,
+    // -1.2) / tw(4.5, 1.3, -2.5)). The kids face the truck, and the cone + cherry sit 8 m behind them on the truck roof, so the only
+    // lens that holds both is the truck's own: 'stop' looks from behind + above the cherry, east of it (fov 27): the cherry + the
+    // whipped swirl + the folded scoop in the foreground, the red light reaching the frozen kids, both whole (east, so the scoop's
+    // swing on "over" passes beside Mia, not over her face; it wipes past Daniel ~0.2 s on "swung"). 'tip' cuts in close + frontal from
+    // the road (fov 60, above the speaker cable): the kids larger, the scoop dome swinging in over the top-left corner (clear of
+    // their heads). Same side of the line as L13's 'over' (south): the cut reads.
+    sp('stop', 0, (A, t) => settle({ P: tw(7.5, 10.2, 6.4), L: tw(5.0, 0.95, -5.4) }, t, tCut12(), v3(0.5, 0, 0.1), 0.08, 1.6), { drift: 0, fov: 27 }),
+    sp('tip', 'she#1', (A, t) => ({ P: tw(5.5, 1.75, 0.3), L: tw(5.15, 1.7, -5.4) }),
+      { drift: DD, fov: 60, beats: [B.crashIn('tipped', 0.9, { lead: 0, dur: 0.35 })] }),
   ] };
   // ------------------------------------------------------------------------------------------------ install
   const LINES = [0, 12], shots = {}, sub = {};
