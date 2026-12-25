@@ -5,6 +5,10 @@
 //   env PAR_PLAN=build/par_plan.json: use its measured-cost ranges (K = their count)
 //   env PAR_TEST="a,b": render only global frames a..b-1 per worker split (for checks), OUTDIR=build/par
 const { spawn, execSync } = require('child_process');
+// s19 verify: the film's frame count follows the engine's TOTAL = max(timing total, last word end + CAM.tail) (web/story/sets.js
+// CAM.tail 1.7: the black + the 1 s SCRAPE over black), not the bare timing.json total (that cut the end scrape)
+const FILM_TAIL = 1.7;
+function filmTotal(tm) { const lw = tm.timing[tm.timing.length - 1], we = lw.words && lw.words.length ? lw.words[lw.words.length - 1].e : lw.end; return Math.max(tm.total, we + FILM_TAIL); }
 const fs = require('fs'), path = require('path');
 const { openPage, ROOT } = require('./page.js');
 process.chdir(ROOT);
@@ -33,7 +37,7 @@ if (process.env.PAR_WORKER) {   // ---- worker: frames [a, b)
   })().catch(e => { console.error(e); process.exit(1); });
 } else {                         // ---- coordinator
   fs.mkdirSync(OUTDIR, { recursive: true });
-  const total = JSON.parse(fs.readFileSync('build/timing.json')).total;
+  const total = filmTotal(JSON.parse(fs.readFileSync('build/timing.json')));
   let A = 0, Bn = Math.ceil(total * FPS);           // same frame count as render.js
   if (process.env.PAR_TEST) [A, Bn] = process.env.PAR_TEST.split(',').map(Number);
   const per = Math.ceil((Bn - A) / K), parts = [];

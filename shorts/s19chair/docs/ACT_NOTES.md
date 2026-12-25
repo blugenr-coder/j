@@ -49,3 +49,19 @@ overwrite it wholesale: re-read it right before you edit).
   ring: the same RK / `C.ringSlots(RK, { rIn: 1.75, gap: 0.22, a0: -0.35 })` / RING_KEYS as act3, so the ring is continuous across
   the 25/26 cut) with its own install loop. Chair instances `A2<kind><n>`. Its pre() resets the shared props as listed above
   (sign by line, night off, plank back). No shared file edited.
+- **act3 changes vs docs/shotlist.md S50-S79 (act3 review r1-r4: stills 15/50/85 % of all 30 shots + a 360x640 clip of 91.2-142.8):**
+  - S50 `lean`: high wide from behind the kids (G(TRAP,-4.2,2.4,3.1)): the Big Chair leaning over them, the ring round them (was: a
+    ring couch filling the lower third). S52 `eye`: head 16 % (was 20 %, the hair cut by the top edge), the button eyes in the glasses.
+  - S53 `saw`: starts on Daniel's face (faceL 15 %) then racks to the mint stool, 2 m from it (was: the back of his head).
+  - S54 `mem6`: from the other side of the kitchen stool: Mia's face + the limp upside-down stool (was: her back hid it).
+  - S58 `flipit`: from the SW gap of the inner ring (Mia's face, Daniel's profile; was: Daniel's back filling the frame).
+  - L30 flips now land ON their words: the hand-flip window is [tf - 0.1, tf + 0.45] (was [tf - 0.55, tf + 0.1]: each spin
+    happened in the previous shot). The hero stool and Daniel's couch (jammed against the Big Chair) are flipped from their SIDE
+    along the ring (`SIDE` map, `flipSpot`); THE BIG CHAIR REARS BACK to half its lean from L30's start to "Flip" + 0.15 (Mia's
+    head was inside its seat lip); L31's unlean starts from that half lean (continuous). New flip lenses (`flipLens`).
+  - S65 `town`: down Main Street at the runners (they start 8 m closer, 3.2 s run) instead of the far wide. S66 `point`: over
+    Daniel on the stage (whole body, pointing), the Big Chair tipping behind; drift DF (D0 drifted him out of frame).
+  - S67 `thoom`: from G(TRAP,-5,13,7) (the pajama head at the bottom edge is gone). S70 `mail`: pulled back (head was cut).
+  - S71 `dad`: from the NW, high (Mia's back blocked Dad); still busy (see the report). S73 `coins`: Daniel's face + palm (faceL).
+  - S77 `reach`: Mia turned (reachUp ry 1.0) and seen from the Daniel side: her face, the badge, the upside-down stool, the baker.
+  - L37 walk: Daniel now walks TOWARD the lens (he walked backwards before) on a path clear of the flipped couches.

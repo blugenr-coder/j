@@ -64,7 +64,12 @@ export const LIB14 = { buildWorld14, ASSETS14, townVillage, props14, burned14, m
 export const LIB15 = { world15: () => import('./m15/world15.js'), road15: () => import('./m15/road15.js'), rig15: () => import('./rig15.js') };   // lazy, not loaded
 export const LIB17 = { street17: () => import('./m17/street17.js'), room17: () => import('./m17/room17.js'), world17: () => import('./m17/world17.js'), hark17: () => import('./m17/hark17.js') };   // lazy, not built
 export const LIB18 = { street18: () => import('./m18/street18.js'), rooms18: () => import('./m18/rooms18.js'), world18: () => import('./m18/world18.js'), truck18: () => import('./m18/truck18.js'), frosty18: () => import('./m18/frosty18.js') };   // lazy, not built
-export const CAM = { fov: 85 };
+// s19 verify: tail 1.7 s of picture after the last word (engine TOTAL = last word end + 1.7): the black card from the last line's
+// end + 0.04, 0.5 s of black, then the 1 s SCRAPE over black (cues.js endScrape) must fit (with the default 1.1 the film ended
+// 0.5 s into the scrape). src/render_par.js / par_plan.py / par_measure.js count the same TOTAL (filmTotal there, TAIL 1.7).
+export const CAM = { fov: 85, tail: 1.7 };
+// s19 verify: the last word ("up?") no longer stays up 0.7 s over the black card: off right at the cut to black
+export const CAPCFG = { holdLast: 0.06 };
 export const ASSETS = [
   // the lake kit (houses, lanterns, small trees, nature, street props): a daytime suburb palette
   'house_a', 'house_b', 'house_c', 'house_d', 'bt_lantern_post', 'tree', 'nt_oak', 'nt_pine_tall', 'nt_bush_round', 'nt_grass_tuft',

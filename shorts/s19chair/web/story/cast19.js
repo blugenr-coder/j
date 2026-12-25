@@ -334,7 +334,11 @@ export function cast19(E) {
     const night = T >= lineAt(31) && T < lineAt(36);
     for (const id of PJ_IDS) { const ch = CH[id]; if (!ch) continue; const s = K.pj[id], on = s ? s.on : night, cap = on && (s ? s.cap : true);
       if (on) { const tx = pjMap(id); if (tx) setMap(ch, tx); } else if (K.orig[id]) setMap(ch, K.orig[id]);
-      if (K.ncap[id]) K.ncap[id].visible = cap; for (const n of K.hairs[id] || []) n.visible = !cap; } };
+      if (K.ncap[id]) K.ncap[id].visible = cap; for (const n of K.hairs[id] || []) n.visible = !cap; }
+    // s19 verify: under the SUNRISE look (fsun: low warm sun 0xffcf9a x3.1 on the faces, L33-L35, L37) the 0.34 tint still read
+    // dark BROWN on Daniel's hair (L37 the whisper close-up): a darker blue-black there; every other look keeps 0.34.
+    { const sun = /^fsun/.test(E.curLookName || ''), k = sun ? 0.07 : 0.34;
+      for (const n of K.danHair) if (n.material.userData.k19 !== k) { n.material.color.setRGB(k, k + (sun ? 0.006 : 0.01), k + (sun ? 0.035 : 0.08)); n.material.userData.k19 = k; } } };
   K.applyDress = applyDress;
   K.undress = () => { K.mia = {}; K.dad = {}; K.pj = {}; };
 

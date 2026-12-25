@@ -6,9 +6,13 @@ const fs = require('fs'), os = require('os');
 const { openPage, ROOT } = require('./page.js');
 process.chdir(ROOT);
 const STEP = +(process.argv[2] || 2);
+// s19 verify: the film's frame count follows the engine's TOTAL = max(timing total, last word end + CAM.tail) (web/story/sets.js
+// CAM.tail 1.7: the black + the 1 s SCRAPE over black), not the bare timing.json total (that cut the end scrape)
+const FILM_TAIL = 1.7;
+function filmTotal(tm) { const lw = tm.timing[tm.timing.length - 1], we = lw.words && lw.words.length ? lw.words[lw.words.length - 1].e : lw.end; return Math.max(tm.total, we + FILM_TAIL); }
 (async () => {
   const { browser, grab, stats } = await openPage(540, 960, '&fps=30');
-  const total = JSON.parse(fs.readFileSync('build/timing.json')).total;
+  const total = filmTotal(JSON.parse(fs.readFileSync('build/timing.json')));
   const warm = {}, first = {}, load0 = os.loadavg()[0];
   for (let t = 0; t < total; t += STEP) {
     let a = Date.now(); await grab(t); first[t] = Date.now() - a;

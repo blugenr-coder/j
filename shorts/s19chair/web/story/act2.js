@@ -68,7 +68,7 @@ export default function act2(E) {
   LN[13] = { look: 'froom', stage: (t) => { const p = MAP.ClassTeacher19; SET.foldArms('tchr', p, face(p, CL(0, 0, 3)), t, { sigh: sm(W(13, 'sighed') - 0.2, W(13, 'sighed') + 0.3, t), wave: t > W(13, 'chairs') ? 1 : 0 });
     creep('school', 1, G(p, 1.75, -0.55), G(p, 1.3, -0.35), TM[13].start - 0.3, TM[14].start, p, t);   // at her elbow, between her and Daniel in the lens (behind the desk it was hidden)
     const d = G(p, 4.5, 4.1); st('dan', d, face(d, p), t, 'worried'); return {}; }, subs: [   // just behind the lens: his POV (in frame he hid the creeping chair or was cut by the edge)
-    sp('tchr', 0, (A, t) => { const p = MAP.ClassTeacher19; return mv(G(p, 3.6, 3.2, 1.75), G(p, 0.45, -0.4, 1.3), G(p, 3.2, 2.8, 1.7), G(p, 0.45, -0.5, 1.28), TM[13].start, TM[14].start)(t); }, { drift: D0, beats: [B.push('chairs', 0.88, 0.9)] }),
+    sp('tchr', 0, (A, t) => { const p = MAP.ClassTeacher19; return mv(G(p, 2.75, 2.4, 1.95), G(p, 0.75, -0.4, 1.35), G(p, 2.6, 2.15, 1.9), G(p, 0.7, -0.45, 1.33), TM[13].start, TM[14].start)(t); }   /* hunt: closer + higher (her face was 8 % of the frame, half behind the folded arms) */, { drift: D0, beats: [B.push('chairs', 0.88, 0.9)] }),
   ] };
   // L14 THE BATHROOM: Daniel bursts in and leans on the sink, panting; "The": the toilet seat LIFTS by itself like a mouth; "Nope":
   // his flat stare at it
@@ -76,7 +76,7 @@ export default function act2(E) {
     if (tag === 'nope') { const p = BA(-0.4, 0, -0.55); st('dan', p, face(p, MAP.BathToilet19), t, 'flat'); /* a step toward it: his profile + the seat in one lens */ } else SET.leanSink('dan', MAP.BathSink19, 0, 0.92, t);
     return {}; }, subs: [
     sp('sink', 0, (A, t) => mv(BA(1.35, 2.15, 1.5), BA(-0.55, 1.0, -0.95), BA(1.2, 2.0, 1.3), BA(-0.7, 0.85, -1.05), TM[14].start, W(14, 'nope'))(t), { drift: DT }),
-    sp('nope', 'nope', (A, t) => ({ P: BA(-1.5, 1.55, 1.2), L: BA(-0.86, 1.1, -0.9) }), { drift: DT }),   // by the door: his flat 3/4 stare + the open toilet seat
+    sp('nope', 'nope', (A, t) => ({ P: BA(-1.85, 1.5, 0.55), L: BA(-0.8, 0.95, -0.8) }), { drift: DT }),   // hunt: from beside the toilet: his flat stare (glasses) + the open seat (was the back of his head)   // by the door: his flat 3/4 stare + the open toilet seat
   ] };
   // L15 OUR PORCH at golden hour (design still 0): Dad trudges up the path after a 12-hour shift: hard hat, work boots, two heavy
   // grocery bags, swaying, eyes half shut (front 3/4 from the lawn, a street bench creeping after him); Daniel + Mia wait by the
@@ -99,14 +99,14 @@ export default function act2(E) {
     return chair('swing', 0, cr.p, cr.yaw, { ...cr, y: DK(), hang: 0, unhookL: 1, unhookR: 1, hop: -0.56 + cr.hop, t }); };
   LN[16] = { look: 'fgold', stage: (t) => { SET.dad19({ hat: true }); swingFree(t); const p = DAD16(); const r = SET.carryBags('dad', p, -PI / 2 + 0.1 * Math.sin(t * 1.6), t, { face: 'tired', shake: 0.45, gy: () => DK() }); if (r && r.place) r.place();
     st('dan', tw(38.2, DK(), -12.7), face(tw(38.2, 0, -12.7), p), t, 'worried', { y: DK() }); return {}; }, subs: [
-    sp('swing', 0, (A, t) => ({ P: tw(37.0, DK() + 1.6, -9.3), L: tw(34.35, DK() + 1.0, -12.4) }), { drift: DD, beats: [B.crashIn([16, 'scrape'], 0.78, { lead: -0.02, dur: 0.22 })] }),   // over the rail: Dad + the swing on the boards behind his knees
+    sp('swing', 0, (A, t) => ({ P: tw(35.8, 2.6, -9.2), L: tw(34.7, 1.0, -12.3) }),   /* hunt: Dad's face + the swing on the boards behind him (his hat + bags were cut by the edge) */ { drift: DD, beats: [B.crashIn([16, 'scrape'], 0.88, { lead: -0.02, dur: 0.22 })] }),   // over the rail: Dad + the swing on the boards behind his knees
   ] };
   // L17 THE TUG OF WAR (side wide, the swing behind): Daniel grabs Dad's arm and pulls, Mia grabs Daniel's hoodie and pulls, all three
   // leaning; "His": Dad's knees give out
   const swingBehind = (t, o = {}) => chair('swing', 0, tw(34.2, DK(), -12.3), cface(tw(34.2, 0, -12.3), DAD16()), { y: DK(), hang: 0, unhookL: 1, unhookR: 1, hop: -0.56, rock: 0.04 * Math.sin(t * 3), t, ...o });
   LN[17] = { look: 'fgold', stage: (t) => { SET.dad19({ hat: true }); SET.miaLook({ hair: 'loose' }); swingBehind(t);
     const r = SET.tug('dad', 'dan', 'mia', DAD16(), -PI / 2, 0.55 * sm(W(17, 'his') - 0.1, W(17, 'out') + 0.3, t), t, { gy: () => DK() }); return {}; }, subs: [
-    sp('tug', 0, (A, t) => mv(tw(36.0, 2.0, -8.8), tw(35.9, 1.3, -12.2), tw(35.9, 1.95, -9.1), tw(35.8, 1.28, -12.2), TM[17].start, TM[18].start)(t), { drift: D0, beats: [B.push('his', 0.86, 0.9)] }),
+    sp('tug', 0, (A, t) => mv(tw(37.0, 2.7, -7.4), tw(36.5, 1.2, -12.2), tw(36.9, 2.6, -7.8), tw(36.45, 1.2, -12.2), TM[17].start, TM[18].start)(t)   /* hunt: wider (Mia was cut by the edge, Daniel's head at the top) */, { drift: D0, beats: [B.push('his', 0.86, 0.9)] }),
   ] };
   // L18 the swing slides in under Dad's buckling knees; the frame his butt meets the cushion he is GONE, the mouth gapes, SNAPS on
   // "GULP" (crash-in); "Just": low on the boards: his hard hat rolls to a stop; "And": ONE WORK BOOT pops out of the seam
@@ -115,12 +115,12 @@ export default function act2(E) {
     const g = C.gulp(t, tG18(), { touch: tT18(), tease: 0.1 }); return chair('swing', 0, sl.p, cface(sl.p, DAD16()), { y: DK(), hang: 0, unhookL: 1, unhookR: 1, hop: -0.56 + g.hop, lid: g.lid, squash: g.squash, t }); };
   const boot18 = C.shoe('boot');
   LN[18] = { look: 'fgold', stage: (t, tag) => { SET.miaLook({ hair: 'loose' }); const o = swing18(t);
-    if (t < tT18()) { SET.dad19({ hat: true }); SET.midSit('dad', o.seat, -PI / 2, sm(W(18, 'the'), tT18(), t), t, { gy: () => DK(), face: 'tired2' }); }
-    else { SET.dad19({ hat: false }); const hp = tw(35.7, DK(), -11.75); const u = sm(tT18(), tT18() + 0.5, t); SET.hatProp(hp.clone().add(v3(-0.5 * (1 - u), 0.35 * Math.sin(PI * u), 0)), 0.6 + 2 * u, { tip: 1.3 }); }
+    if (t < tT18()) { SET.dad19({ hat: true }); SET.midSit('dad', o.seat, -PI / 2, sm(W(18, 'slid'), tT18(), t), t, { gy: () => DK(), face: 'tired2' }); }
+    else { SET.dad19({ hat: false }); const h0 = tw(35.0, DK() + 1.55, -12.2), h1 = tw(35.65, DK(), -12.95), u = sm(tT18(), tT18() + 0.5, t), hp = h0.clone().lerp(h1, u); hp.y += 0.45 * Math.sin(PI * u); SET.hatProp(hp, 0.6 + 2 * u, { tip: 1.3 * u }); }   // hunt: pops off where his head was, lands beside the swing (it hid the gulp)
     const from = o.seat.clone().add(v3(0.25, -0.1, 0.4)); boot18.pose(C.drop(t, W(18, 'and') - 0.12, { from, to: tw(36.2, DK(), -11.55), yaw: -0.5, h: 0.45 }));
-    st('dan', tw(37.0, DK(), -12.3), face(tw(37.0, 0, -12.3), o.seat), t, t > tT18() ? 'huge' : 'brave', { y: DK() }); st('mia', tw(37.8, DK(), -12.0), face(tw(37.8, 0, -12.0), o.seat), t + 0.4, t > tT18() ? 'fright' : 'worried', { y: DK() });
+    st('dan', tw(36.35, DK(), -12.85), face(tw(36.35, 0, -12.85), o.seat), t, t > tT18() ? 'huge' : 'brave', { y: DK() }); st('mia', tw(37.45, DK(), -12.3), face(tw(37.45, 0, -12.3), o.seat), t + 0.4,   /* hunt: a step in (a blue sliver of Daniel at the edge of the gulp; Mia behind the post) */ t > tT18() ? 'fright' : 'worried', { y: DK() });
     return { o }; }, subs: [
-    sp('slide', 0, (A, t) => ({ P: tw(36.7, 1.85, -8.0), L: tw(35.2, 1.05, -12.1) }), { drift: D0, beats: [B.crashIn('gulp', 0.62, { lead: -0.02, dur: 0.2 })] }),
+    sp('slide', 0, (A, t) => mv(tw(37.2, 2.35, -10.1), tw(35.0, 1.1, -12.2), tw(37.4, 2.6, -10.6), tw(34.8, 0.9, -12.2), TM[18].start, tG18())(t),   /* hunt: from the front of the swing, high: the open mouth reads (the post hid it) */ { drift: D0, beats: [B.crashIn('gulp', 0.62, { lead: -0.02, dur: 0.2 })] }),
     sp('hat', 'just', (A, t) => mv(tw(35.4, DK() + 1.3, -8.9), tw(36.4, DK() + 0.55, -12.0), tw(35.5, DK() + 1.2, -9.2), tw(36.4, DK() + 0.5, -12.0), W(18, 'just'), TM[19].start)(t), { drift: DD }),   // hat + boot + both kids whole (Daniel was cut by the edge)
   ] };
   // L19 the swing waddles off the porch, down the path and EAST along the north walk (chains clinking), the Big Chair on the skyline
@@ -131,7 +131,7 @@ export default function act2(E) {
     if (tag === 'burp') { const c = bigClimb(t, 'swing', 1, climb19(), { side: -1 }); const bu = BIG.burp(t, W(19, 'burped')); BIG.pose({ lid: Math.max(c.bigLid, bu.lid), lump: bu.lump, toot: sm(W(19, 'burped'), W(19, 'burped') + 0.2, t) * (1 - sm(TM[19].end + 0.3, TM[19].end + 0.6, t)), t }); return {}; }
     const t0 = W(18, 'and') + 0.9, path = [tw(34.75, DK(), -12.2), T3(36, -10.2), T3(36, -7.0), T3(70, -6.6)];
     const cr = C.waddle(t, { path, t0, t1: t0 + 14 }); chair('swing', 0, cr.p, cr.yaw, { ...cr, hang: 0, unhookL: 1, unhookR: 1, hop: -0.56 + cr.hop * 3, t }); return {}; }, subs: [
-    sp('roll', 0, (A, t) => ({ P: T3(33.4, -7.9, 2.2), L: T3(104, 0, 3.2) }), { drift: DS }),
+    sp('roll', 0, (A, t) => ({ P: T3(37.8, -6.2, 1.8), L: T3(36.0, -9.8, 0.7) }), { drift: DS }),   // hunt: the swing waddling down the steps (it was cut by the bottom edge)
     sp('burp', 'the#1', (A, t) => ({ P: T3(98.8, -8.6, 2.5), L: T3(106.0, -1.6, 3.4) }), { drift: DF, beats: [B.push('burped', 0.86, 0.7)] }),
   ] };
   // L20 NIGHT, the living room: Mia on the floor holding Dad's hard hat to her chest; all round her the chairs creep, upright; she
@@ -140,7 +140,7 @@ export default function act2(E) {
     const t0 = TM[20].start - 0.5, t1 = TM[21].start;
     creep('armchair', 0, LV(-3.0, 0, 1.0), LV(-2.3, 0, 1.6), t0, t1, p, t); creep('stool', 1, LV(1.8, 0, 1.0), LV(1.2, 0, 1.5), t0 + 0.3, t1, p, t); creep('kitchen', 1, LV(-1.9, 0, 4.2), LV(-1.4, 0, 3.7), t0 + 0.15, t1, p, t);
     return { p }; }, subs: [
-    sp('hat', 0, (A, t) => { const p = MAP.LivMia19; return mv(p.clone().add(v3(1.7, 1.05, 2.4)), p.clone().add(v3(0, 0.5, 0)), p.clone().add(v3(1.45, 1.0, 2.05)), p.clone().add(v3(0, 0.48, 0)), TM[20].start, TM[21].start)(t); }, { drift: DT }),   // low: her face over the hat
+    sp('hat', 0, (A, t) => { const p = MAP.LivMia19; return mv(p.clone().add(v3(1.45, 1.6, 2.15)), p.clone().add(v3(0, 0.75, 0)), p.clone().add(v3(1.25, 1.5, 1.85)), p.clone().add(v3(0, 0.72, 0)), TM[20].start, TM[21].start)(t); }, { drift: DT }),   // low: her face over the hat
   ] };
   // L21 MIDNIGHT, the moonlit square (design still 2): Daniel + Mia tiptoe in from Main Street; a bench at the edge of the square
   // twitches toward them; "The" (2nd): the Big Chair SNORES, its cushion rising and falling (the kids small in front)
@@ -148,7 +148,7 @@ export default function act2(E) {
   LN[21] = { look: 'fnight', stage: (t, tag) => { SET.night19(1); SET.miaLook({ hair: 'loose' }); kids21(t); BIG.pose({ breathe: 1, t });
     chair('bench', 2, T3(86.5, 9.8), cface(T3(86.5, 9.8), T3(92, 4)) + 0.12 * Math.sin(PI * sm(W(21, 'square') - 0.1, W(21, 'square') + 0.25, t)), { rock: 0.05 * Math.sin(PI * 2 * sm(W(21, 'square') - 0.1, W(21, 'square') + 0.35, t)), t });
     return {}; }, subs: [
-    sp('sneak', 0, (A, t) => mv(T3(86.6, 10.8, 3.1), T3(100, -0.5, 2.0), T3(87.4, 10.2, 3.0), T3(100, -0.5, 2.1), TM[21].start, W(21, 'the', 1))(t), { drift: DF }),
+    sp('sneak', 0, (A, t) => mv(T3(95.3, 6.3, 1.65), T3(92.0, 3.9, 1.0), T3(95.0, 6.0, 1.6), T3(92.5, 3.9, 1.0), TM[21].start, W(21, 'the', 1))(t), { drift: DF }),   // hunt: from in front (was their backs, 5 % of the frame)
     sp('snore', 'the#1', (A, t) => ({ P: T3(96.5, 6.8, 1.55), L: T3(106.0, 0, 3.0) }), { drift: DF, beats: [B.push('snored', 0.88, 0.8)] }),
   ] };
   // L22 the stage (design still 7): Daniel steps onto the odd-coloured plank, it SQUEAKS (dips); "Two": crash-in on the Big Chair's
@@ -158,7 +158,7 @@ export default function act2(E) {
     const p = MAP.Squeak.clone(); SET.tiptoe('dan', p, -PI / 2 + 0.6, 0.3, t, { face: t > W(22, 'board') ? 'huge' : 'whisper' }); SET.groundFeet('dan');
     st('mia', tw(90.6, 0.82, -15.4), -PI / 2 + 0.7, t + 0.3, 'fright', { y: MAP.Squeak.y });
     const e = BIG.eyes(t, W(22, 'opened') - 0.08); BIG.pose({ ...e, breathe: t < W(22, 'opened') ? 1 : 0, t }); return {}; }, subs: [
-    sp('step', 0, (A, t) => ({ P: tw(88.6, 2.9, -17.4), L: tw(98, 2.0, -6.5) }), { drift: D0 }),
+    sp('step', 0, (A, t) => ({ P: tw(95.5, 2.3, -13.5), L: tw(92.0, 1.6, -15.0) }), { drift: D0 }),   // hunt: in front of them (was their backs)
     sp('eyes', 'two', (A, t) => ({ P: tw(98.6, 3.6, 3.4), L: tw(107.2, 4.4, 0) }), { drift: DD, beats: [B.crashIn([22, 'two'], 0.55, { lead: 0.25, dur: 0.22 })] }),
   ] };
   // THE RING (23-31): every chair in town rolls in from its street and stops on a ring round the trap; ringSlots in angle order
@@ -213,7 +213,7 @@ export default function act2(E) {
   // open) beyond; then one low side-on insert per named kind as it waddles across the cobbles: "Couches" (east), "Benches" (Main
   // Street), "The dentist chair" (east, beside the Big Chair), "High chairs" (south)
   LN[23] = { look: 'fnight', stage: (t) => { SET.night19(1); ringIn(t); BIG.pose({ eyes: 1, t }); return {}; }, subs: [
-    sp('every', 0, (A, t) => mv(T3(70, 4.2, 4.0), T3(94, 0, 0), T3(71, 4.0, 3.6), T3(94, 0, 0.2), TM[23].start, W(23, 'couches'))(t), { drift: DF }),   // behind the Main Street column, high: the square filling, the Big Chair
+    sp('every', 0, (A, t) => mv(T3(71, 5.0, 6.0), T3(90, 0.5, -0.6), T3(72, 4.6, 5.6), T3(91, 0.3, -0.4), TM[23].start, W(23, 'couches'))(t), { drift: DF }),   // hunt: higher (the lower half was asphalt + a bare sidewalk)   // behind the Main Street column, high: the square filling, the Big Chair
     sp('couch', 'couches', (A, t) => ins23('east', 'couch', W(23, 'couches'), W(23, 'benches'))(t), { drift: DS }),
     sp('bench', 'benches', (A, t) => ins23('main', 'bench', W(23, 'benches'), W(23, 'the'))(t), { drift: DS }),
     sp('dentist', 'the', (A, t) => ins23('east', 'dentist', W(23, 'the'), W(23, 'high'))(t), { drift: DS }),

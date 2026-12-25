@@ -57,6 +57,8 @@ export default function act3(E) {
   // chairs: cached rig instances (hidden every frame unless posed: chairs19 home()s them)
   const MK = {}; const R = (kind, n = 0) => (MK[kind + n] ||= C.make(kind, { name: `A3${kind}${n}` }));
   const chair = (kind, n, p, yaw, o = {}) => { const r = R(kind, n); if (!r) return null; const q = p.clone(); q.y = o.y ?? gy(q.x, q.z); return r.pose({ p: q, yaw, t: o.t || 0, ...o, p: q }); };
+  // hunt3: the limp lid of a FLIPPED kitchen / school chair opens downward = into the floor (-0.14 / -0.10 m): flipped = lid shut
+  const limpF = () => ({});
   const topOf = (kind, n) => { const r = R(kind, n); r.G.updateMatrixWorld(true); return new THREE.Box3().setFromObject(r.G).max.y; };
   // a chair CREEPING (the SCRAPE: shove - pause - shove, front turning toward `at`) from a to b over [t0, t1]
   const creep = (kind, n, a, b, t0, t1, at, t, o = {}) => { const cr = C.creep(t, { path: [a, b], t0, t1, at, ...o }); return chair(kind, n, cr.p, cr.yaw, { ...cr, ...o.pose, t, y: o.y }); };
@@ -100,12 +102,12 @@ export default function act3(E) {
   const SPK = () => MAP.KStoolB19, SYK = () => cface(MAP.KStoolB19, MAP.KDan19) + 0.4;
   const flip6 = () => ({ a: W(6, 'flips') - 0.35, b: W(6, 'down') + 0.05 });
   const kStool = (t, o = {}) => { const sp_ = G(SPK()), sy = SYK(), f6 = flip6();
-    if (o.back !== undefined) { const fl = C.flip(t, -10, { back: o.back }); return chair('kitchen', 1, sp_, sy, { flip: fl.flip, shiver: fl.shiver, lift: fl.lift, ...(t < o.back ? C.limp(t, f6.b, 'kitchen') : {}), t }); }
+    if (o.back !== undefined) { const fl = C.flip(t, -10, { back: o.back }); return chair('kitchen', 1, sp_, sy, { flip: fl.flip, shiver: fl.shiver, lift: fl.lift, ...(t < o.back ? limpF() : {}), t }); }
     if (t < f6.a) return chair('kitchen', 1, sp_, sy, { t });
     if (t < f6.b) { const seat = R('kitchen', 1).seatW({ p: sp_, yaw: sy }); const mp = G(sp_, 0, 0.8), f = SET.flipSpin('mia', seat, face(mp, sp_), sm(f6.a, f6.b, t), t); chair('kitchen', 1, sp_, sy, { about: { pivot: f.pivot, axis: f.axis, angle: f.angle }, t }); return null; }
-    return chair('kitchen', 1, sp_, sy, { flip: 1, ...C.limp(t, f6.b, 'kitchen'), squash: t < f6.b + 0.35 ? 0.12 * Math.sin(PI * (t - f6.b) / 0.35) : 0, t }); };
+    return chair('kitchen', 1, sp_, sy, { flip: 1, ...limpF(), squash: t < f6.b + 0.35 ? 0.12 * Math.sin(PI * (t - f6.b) / 0.35) : 0, t }); };
   // the hallway of L12 (PLANT 3), for the L27 memory insert (sl19 L12)
-  const hallFlipped = t => { MAP.HallFlip19.forEach((p, k) => chair('school', 10 + k, p, PI / 2 + 0.3 * (k - 1), { flip: 1, ...C.limp(t, -5, 'school'), t })); };
+  const hallFlipped = t => { MAP.HallFlip19.forEach((p, k) => chair('school', 10 + k, p, PI / 2 + 0.3 * (k - 1), { flip: 1, ...limpF(), t })); };
   const hall6 = t => { const t0 = TM[12].start - 0.4; for (const [k, x, z] of [[0, -0.8, 0.9], [1, 0.9, 0.2], [2, 0.05, -0.8], [3, -1.6, -2.4], [4, 1.5, -2.9], [5, -0.4, -4.2]]) {
       const a = k < 3 ? H(x, 0, -2.2 + z) : H(x, 0, -4.0 + z), b = a.clone().add(v3(0, 0, 1.6)); creep('school', 4 + k, a, b, t0 + 0.1 * k, TM[13].start + 0.3, H(0, 0, 4), t, { step: 0.45 }); } };
   // THE RING (23-31): every chair in town rolls in from its street and stops on a ring round the trap; ringSlots in angle order
@@ -113,6 +115,9 @@ export default function act3(E) {
   const RK = ['highchair', 'kitchen', 'highchair', 'kitchen', 'dentist', 'bus', 'bus', 'bench', 'school', 'bench', 'stool', 'couch', 'hero', 'couch', 'armchair', 'stool',
     'school', 'kitchen', 'highchair', 'bench', 'couch', 'school', 'stool', 'kitchen'];
   const SLOTS = C.ringSlots(RK, { rIn: 1.75, gap: 0.22, a0: -0.35 });
+  // hunt3: slot 12 (outer ring, boxed in) was the hero: Mia could only reach it from inside a couch. Same slot positions (act2's RK),
+  // only the kinds of slots 3 and 12 swap: the hero sits in the inner ring, in front of the Big Chair
+  SLOTS.find(q => q.i === 3).kind = 'hero'; SLOTS.find(q => q.i === 12).kind = 'stool';
   const HERO = SLOTS.find(s => s.kind === 'hero');
   const streetOf = s => { const sx = Math.sin(s.a), cz = Math.cos(s.a); if (sx < -0.6) return 'main'; if (sx > 0.6) return 'east'; return cz < 0 ? 'north' : 'south'; };
   const ringP = (t, s, keys) => { const r = C.ringPose(t, s, { center: TRAP, keys }); const xmax = 104.6 - 1.0; if (r.p.x > tw(xmax, 0, 0).x) { const dx = r.p.x - tw(xmax, 0, 0).x; r.p.x -= dx; r.p.z += Math.sign(Math.cos(s.a) || 1) * dx * 0.6; r.p.y = gy(r.p.x, r.p.z); } return r; };
@@ -120,7 +125,7 @@ export default function act3(E) {
   const D23 = 6.5;   // the ring's first stop (line 24 start)
   const RING_KEYS = () => [{ t: -1, d: D23 }, { t: W(24, 'scrape'), d: 3.4 }, { t: W(24, 'scrape', 1), d: 2.0 }, { t: W(24, 'closer'), d: 0.9 }, { t: W(24, 'touched') - 0.1, d: 0 }];
   // flips in 30: the hero stool on "Flip", a bench on "Flip" (2), a high chair on "Flip" (3), then everything else staggered to "limp"
-  const BENCH30 = SLOTS.find(s => s.kind === 'bench' && s.street === 'north') || SLOTS.find(s => s.kind === 'bench'), HIGH30 = SLOTS.find(s => s.kind === 'highchair'), COUCH30 = SLOTS.find(s => s.kind === 'couch');
+  const BENCH30 = SLOTS.find(s => s.kind === 'bench' && s.street === 'north') || SLOTS.find(s => s.kind === 'bench'), HIGH30 = SLOTS.find(s => s.kind === 'highchair'), COUCH30 = SLOTS.find(s => s.kind === 'couch' && s.street === 'main');
   const HANDF = [HERO, BENCH30, HIGH30, COUCH30];
   const flipTime = s => { if (s === HERO) return W(30, 'flip'); if (s === BENCH30) return W(30, 'flip', 1); if (s === HIGH30) return W(30, 'flip', 2); if (s === COUCH30) return W(30, 'every') + 0.1;
     const rest = SLOTS.filter(x => ![HERO, BENCH30, HIGH30, COUCH30].includes(x)), j = rest.indexOf(s); return lerp(W(30, 'stool') - 0.1, W(30, 'limp') - 0.2, j / Math.max(1, rest.length - 1)); };
@@ -128,8 +133,9 @@ export default function act3(E) {
     for (const s of SLOTS) { if (o.skip && o.skip(s)) continue; const r = ringP(t, s, keys); const tf = flipTime(s); let f = { flip: 0 };
       const hand = HANDF.includes(s);
       if (hand && s === o.held && t > tf - 0.1 && t < tf + 0.45) continue;   // in someone's hands right now: posed by the shot
-      if (hand) { if (t >= tf + 0.45) f = { flip: 1, ...C.limp(t, tf + 0.45, s.kind) }; else if (t > tf - 0.1) f = C.flip(t, tf - 0.1, { dur: 0.55 }); }
-      else if (t > tf) f = { ...C.flip(t, tf, { dur: 0.45 }), ...C.limp(t, tf + 0.45, s.kind) };
+      if (hand) { if (t >= tf + 0.45) f = { flip: 1, ...limpF() }; else if (t > tf - 0.1) f = C.flip(t, tf - 0.1, { dur: 0.55 }); }
+      else if (t > tf) f = { ...C.flip(t, tf, { dur: 0.45 }), ...limpF() };
+      if (f.flip > 0) r.p = r.p.clone().add(outw(r.p).multiplyScalar(dOf(s) * f.flip));   // hunt3: keep the flipped footprint where it stood
       R(s.kind, 30 + s.i).pose({ ...r, ...f, t }); } };
 
   // ================================================================================================ ACT 3 (lines 26-37)
@@ -143,21 +149,22 @@ export default function act3(E) {
     if (t > W(26, 'inside') - 0.3) dadHand(t, o.mouth); ring(t); return { o }; }, subs: [
     sp('lean', 0, (A, t) => ({ P: G(TRAP, -4.2, 2.4, 3.1), L: T3(102.6, 0, 2.0) }), { drift: DF, beats: [B.push('open', 0.86, 0.8)] }),
     sp('inside', 'inside', (A, t) => { const m = A.o.mouth; return { P: G(TRAP, 0.2, 2.4, 1.6), L: m.clone().add(v3(0, -0.6, 0)) }; }, { drift: DD, beats: [B.push('hand', 0.85, 0.6)] }),
-    sp('eye', 'waving', (A, t) => faceL('dan', 0.16, -20, 0.04, { drop: 0.1 }), { drift: DD }),
+    sp('eye', 'waving', (A, t) => faceL('dan', 0.13, -20, 0.04, { drop: 0.0 }), { drift: DD }),   // hunt3: was 0.16 / drop 0.1 (his hair cut by the top)
   ] };
   // L27 "Then I saw...": Daniel's eyes dart, the lens racks off him to the MINT bakery stool in the ring, UPRIGHT again; "And":
   // MEMORY (fmem): the kitchen stool limp upside down (PLANT 1); "Every": MEMORY: the hallway, the three flipped chairs dead still
   // while the others creep (PLANT 3)
   LN[27] = { look: 'fnight', lookOf: tag => tag === 'mem6' || tag === 'mem12' ? 'fmem' : 'fnight', stage: (t, tag) => {
-    if (tag === 'mem6') { SET.miaLook({ hair: 'ribbon' }); const tt = W(6, 'down') + 1.2; kStool(tt); const mp = G(SPK(), 0, 0.85); st('mia', mp, face(mp, SPK()) + 0.5, tt, 'happy'); return {}; }
+    if (tag === 'mem6') { SET.miaLook({ hair: 'ribbon' }); const tt = W(6, 'down') + 1.2; kStool(tt); const mp = G(SPK(), 0, 1.3); st('mia', mp, face(mp, SPK()) + 0.5, tt, 'happy'); return {}; }
     if (tag === 'mem12') { const tt = W(12, 'except') + 0.6; hallFlipped(tt); hall6(lerp(W(12, 'except'), W(12, 'the', 1), clamp((t - W(27, 'every')) / 1.5))); return {}; }
     SET.night19(1); SET.miaLook({ hair: 'loose' }); bigLean(t); const ry = face(TRAP, T3(106, 0)); st('dan', G(TRAP, 0.3, 0.45), ry + (t > W(27, 'saw') ? 0.9 : 0), t, t > W(27, 'saw') ? 'narrow' : 'huge'); st('mia', G(TRAP, 0.2, -0.5), ry, t + 0.3, 'huge');
     ring(t); return {}; }, subs: [
     sp('saw', 0, (A, t) => { const hp = ringP(t, HERO, RING_KEYS()).p, h = head('dan'), d = hp.clone().sub(h).setY(0).normalize(), pr = v3(d.z, 0, -d.x);
-      const a = faceL('dan', 0.15, 25, 0.05), b = { P: hp.clone().addScaledVector(d, -2.0).addScaledVector(pr, 0.8).add(v3(0, 1.6, 0)), L: hp.clone().add(v3(0, 0.4, 0)) };
+      const a = faceL('dan', 0.15, 25, 0.05), b = { P: hp.clone().addScaledVector(d, -1.6).addScaledVector(pr, 0.9).add(v3(0, 1.0, 0)), L: hp.clone().add(v3(0, 0.35, 0)) };
       const k = eio((t - W(27, 'bakery') + 0.2) / 0.6); return { P: a.P.lerp(b.P, k), L: a.L.lerp(b.L, k) }; }, { drift: DD }),
-    sp('mem6', 'and', (A, t) => { const s = SPK(); return { P: s.clone().add(v3(-1.7, 1.3, -1.5)), L: s.clone().add(v3(0.1, 0.55, 0.3)) }; }, { drift: DT, beats: [B.push('remembered', 0.88, 0.8)] }),
-    sp('mem12', 'every', (A, t) => ({ P: H(0.2, 1.9, 4.6), L: H(2.4, 0.45, -4.9) }), { drift: DT, beats: [B.push('still', 0.86, 0.7)] }),
+    sp('mem6', 'and', (A, t) => { const s = SPK(); return { P: s.clone().add(v3(-2.0, 1.35, -1.6)), L: s.clone().add(v3(0.05, 0.6, 0.65)) }; }, { drift: DT, beats: [B.push('remembered', 0.88, 0.8)] }),
+    sp('mem12', 'every', (A, t) => ({ P: H(0.3, 1.8, 1.8), L: H(2.6, 0.4, -5.0) }),   // hunt3: closer (the three flipped chairs were specks)
+    { drift: DT, beats: [B.push('still', 0.86, 0.7)] }),
   ] };
   // L28 the clean insert (the stars behind, low): a stool's cushion lid opens and shuts = its mouth, on "mouth"; "Upside": it flips
   // over on its own (the same spin), its mouth now faces the SKY and bites at nothing (lidFixed: the frame opens about the hinge)
@@ -172,43 +179,56 @@ export default function act3(E) {
   // L29 "Mia... flip it." QUIET: Daniel turns to Mia and whispers; her grin comes back (first since Dad), she cracks her knuckles.
   // The lens drifts in, then STOPS for 0.6 s of stillness after "it" (drift 0, no beat) before the montage hits
   const STILL29 = () => WE(29, 'it') + 0.6;
-  LN[29] = { look: 'fnight', stage: (t) => { SET.night19(1); SET.miaLook({ hair: 'loose' }); const p = G(TRAP, 0, -0.4);
-    if (t > WE(29, 'it') + 0.1) SET.knuckles('mia', p, face(p, T3(96, 1.5)), t); else st('mia', p, face(p, T3(96, 1.5)), t, 'tears');
-    st('dan', G(TRAP, 0.1, 0.55), face(G(TRAP, 0.1, 0.55), G(TRAP, 0, -0.4)), t, 'whisper'); ring(t); bigLean(t); return {}; }, subs: [
-    sp('flipit', 0, (A, t) => { const a = { P: G(TRAP, -1.6, 1.1, 1.75), L: G(TRAP, 0.1, 0.05, 1.3) }; const k = 0.06 * eio((Math.min(t, WE(29, 'it')) - TM[29].start) / (WE(29, 'it') - TM[29].start)); a.P.lerp(a.L, k); return a; }, { drift: 0 }),
+  LN[29] = { look: 'fnight', stage: (t) => { SET.night19(1); SET.miaLook({ hair: 'loose' }); const p = G(TRAP, 0, -0.4), my = face(p, G(TRAP, -1.3, 0.6));
+    if (t > WE(29, 'it') + 0.1) SET.knuckles('mia', p, my, t); else st('mia', p, my, t, 'tears');
+    const dp = G(TRAP, 0.1, 0.55); st('dan', dp, face(dp, G(TRAP, -0.7, -0.3)), t, 'whisper'); ring(t); bigLean(t); return {}; }, subs: [
+    sp('flipit', 0, (A, t) => { const a = { P: G(TRAP, -2.6, 0.4, 1.95), L: G(TRAP, 0.05, 0.05, 1.0) };   /* hunt3: both heads were cut by the top */ const k = 0.06 * eio((Math.min(t, WE(29, 'it')) - TM[29].start) / (WE(29, 'it') - TM[29].start)); a.P.lerp(a.L, k); return a; }, { drift: 0 }),
   ] };
   // L30 THE FLIP MONTAGE: "Flip": Mia's two-handed spin on the MINT bakery stool (the first), it goes limp; "Flip" (2): a bench;
   // "Flip" (3): a high chair; "Stool": wide, the ring flipping one after another all round her, the circle breaking; "Every":
   // Daniel heaves a couch over; every one limp
   // where the flipper stands: in front of the chair (its trap side), or for the two chairs jammed against the Big Chair (the hero
   // stool, Daniel's couch) BESIDE it along the ring (SIDE: +1 / -1), so the lens can see the flipper's face and the spin side-on
-  const SIDE = new Map([[HERO, 1], [COUCH30, -1]]);
+  const SIDE = new Map();   // hunt3: no side flips any more (both side spots were inside a neighbour chair)
   const outw = p => p.clone().sub(TRAP).setY(0).normalize();
   const flipSpot = (s, r, dist) => { const sd = SIDE.get(s), o = outw(r.p), dir = sd ? v3(o.z, 0, -o.x).multiplyScalar(sd) : v3(Math.sin(r.yaw), 0, Math.cos(r.yaw)); const mp = r.p.clone().addScaledVector(dir, sd ? dist + (s.kind === 'couch' ? 0.55 : 0.15) : dist); mp.y = gy(mp.x, mp.z); return mp; };
-  const miaFlip = (t, s, tf, o = {}) => { const r = ringP(t, s, RING_KEYS()); const sp_ = r.p, sy = r.yaw, a = tf - 0.1, b = tf + 0.45;
-    if (t < a || t > b) return false; const seat = R(s.kind, 30 + s.i).seatW({ p: sp_, yaw: sy }), mp = flipSpot(s, r, 0.8);
+  // hunt3: a ring chair flips about its seat, so its BACKREST lands on the trap side (the flipped bench reached 1.4 m in: the kids
+  // stood inside the flipped chairs from L30 to L32). Every flipped ring chair slides OUT by dOf(s) = how much further in its flipped
+  // footprint reaches than the upright one (measured once on the closed ring, vertex-exact), so the flipped chair covers the ground
+  // it stood on. A hand flip slides out during the spin (Daniel's couch: he heaves it over away from him).
+  const DOF = new Map(), vtmp = v3();
+  const reachIn = (G0, c, o) => { let m = -1e9; G0.updateMatrixWorld(true); G0.traverseVisible(ms => { if (!ms.isMesh) return; const pa = ms.geometry.attributes.position; for (let j = 0; j < pa.count; j++) { vtmp.fromBufferAttribute(pa, j).applyMatrix4(ms.matrixWorld); const d = -((vtmp.x - c.x) * o.x + (vtmp.z - c.z) * o.z); if (d > m) m = d; } }); return m; };
+  const dOf = s => { if (DOF.has(s)) return DOF.get(s); const tq = W(24, 'touched') + 2, r = ringP(tq, s, RING_KEYS()), o = outw(r.p), rig = R(s.kind, 30 + s.i);
+    rig.pose({ ...r, flip: 0, t: tq }); const a = reachIn(rig.G, r.p, o); rig.pose({ ...r, flip: 1, t: tq }); const b = reachIn(rig.G, r.p, o);
+    const d = Math.max(0, b - a); DOF.set(s, d); return d; };
+  const push = (t, s, r) => outw(r.p).multiplyScalar(dOf(s) * sm(flipTime(s) - 0.1, flipTime(s) + 0.45, t));
+  const miaFlip = (t, s, tf, o = {}) => { const r = ringP(t, s, RING_KEYS()); const sy = r.yaw, a = tf - 0.1, b = tf + 0.45;
+    if (t < a || t > b) return false; const sh = push(t, s, r), sp_ = r.p.clone().add(sh), seat = R(s.kind, 30 + s.i).seatW({ p: sp_, yaw: sy }), mp = flipSpot(s, r, 0.8);
     const endOn = SIDE.get(s) && s.kind === 'couch';   // the couch from its end: stand clear of it, grips across its depth
-    const f = SET.flipSpin(o.who || 'mia', seat, face(mp, sp_), sm(a, b, t), t, endOn ? { w: 0.35, dist: 1.3 } : { w: o.w }); R(s.kind, 30 + s.i).pose({ ...r, about: { pivot: f.pivot, axis: f.axis, angle: f.angle }, t }); return true; };
-  const flipper30 = (t, s, tf, who = 'mia', o = {}) => { if (miaFlip(t, s, tf, { who, ...o })) return; const r = ringP(t, s, RING_KEYS()), mp = flipSpot(s, r, 0.95);
-    st(who, mp, face(mp, r.p) + (t > tf + 0.45 ? 0.4 : 0), t, who === 'mia' ? 'grin' : 'brave'); };
+    const f = SET.flipSpin(o.who || 'mia', seat, face(mp, r.p), sm(a, b, t), t, endOn ? { w: 0.35, dist: 1.3 } : { w: o.w, dist: (o.dist ?? (0.62 + (o.w ?? 0.36) * 0.2) * (CH[o.who || 'mia'].sc / 0.407)) + sh.length(), dir: o.dir }); R(s.kind, 30 + s.i).pose({ ...r, p: sp_, about: { pivot: f.pivot, axis: f.axis, angle: f.angle }, t }); return true; };
+  const flipper30 = (t, s, tf, who = 'mia', o = {}) => { if (miaFlip(t, s, tf, { who, ...o })) return; const r = ringP(t, s, RING_KEYS());
+    let mp = flipSpot(s, r, 0.95);
+    if (s === COUCH30) { const seat0 = R(s.kind, 30 + s.i).seatW({ p: r.p, yaw: r.yaw }); mp = seat0.addScaledVector(outw(r.p), -CDIST); mp.y = gy(mp.x, mp.z); }   // where he stood for the heave
+    st(who, mp, face(mp, r.p) + (t > tf + 0.45 && s !== COUCH30 ? 0.4 : 0), t, who === 'mia' ? 'grin' : 'brave'); };
   // the flip lens: beside the chair just outside the ring (tg along the ring, out = outward), on the flipper (who stands on its trap side)
   const flipLens = (s, tg, out, up = 1.6) => (A, t) => { const r = ringP(t, s, RING_KEYS()), o = outw(r.p), tn = v3(o.z, 0, -o.x), mp = flipSpot(s, r, 0.8);
     return { P: r.p.clone().addScaledVector(o, out).addScaledVector(tn, tg).add(v3(0, up, 0)), L: r.p.clone().lerp(mp, 0.5).add(v3(0, 0.6, 0)) }; };
   // the Big Chair REARS BACK as the flipping starts (half its lean): the hero stool + the couch are right under its seat lip
+  let CDIST = 1.15, CDIR = 1;   // hunt3: Daniel's couch flip (from its front, in the gap between the two rings)
   const REAR = 0.5, rear = t => 1 - (1 - REAR) * sm(TM[30].start - 0.25, W(30, 'flip') + 0.15, t);
   LN[30] = { look: 'fnight', stage: (t, tag) => { SET.night19(1); SET.miaLook({ hair: 'loose' }); bigLean(t, rear(t));
     const cur = t < W(30, 'flip', 1) - 0.1 ? HERO : t < W(30, 'flip', 2) - 0.1 ? BENCH30 : t < W(30, 'stool') - 0.1 ? HIGH30 : null;
     ring(t, { held: tag === 'every' ? COUCH30 : cur });
     if (cur) flipper30(t, cur, flipTime(cur), 'mia', { w: cur.kind === 'bench' ? 0.55 : undefined });
     else { const rest = SLOTS.filter(x => ![HERO, BENCH30, HIGH30, COUCH30].includes(x)); const s = rest.find(x => flipTime(x) > t - 0.05) || rest[rest.length - 1]; st('mia', G(TRAP, -0.6, 0.6), face(G(TRAP, -0.6, 0.6), ringP(t, s, RING_KEYS()).p), t, 'grin'); }
-    if (tag === 'every') { if (!miaFlip(t, COUCH30, flipTime(COUCH30), { who: 'dan', w: 0.7 })) flipper30(t, COUCH30, flipTime(COUCH30), 'dan'); }
+    if (tag === 'every') { if (!miaFlip(t, COUCH30, flipTime(COUCH30), { who: 'dan', w: 0.7, dist: CDIST, dir: CDIR })) flipper30(t, COUCH30, flipTime(COUCH30), 'dan'); }
     else st('dan', G(TRAP, 0.7, -0.4), face(G(TRAP, 0.7, -0.4), G(TRAP, -1, 0.5)), t, 'wow');
     return {}; }, subs: [
-    sp('stool', 0, flipLens(HERO, -0.9, -1.8, 2.4), { drift: D0 }),
-    sp('bench', 'flip#1', flipLens(BENCH30, 0.2, 2.0, 1.7), { drift: D0 }),
-    sp('highc', 'flip#2', flipLens(HIGH30, 0.7, 2.1, 1.8), { drift: D0 }),
+    sp('stool', 0, flipLens(HERO, -0.9, 1.6, 2.1), { drift: D0 }),
+    sp('bench', 'flip#1', flipLens(BENCH30, 1.9, 1.2, 2.3), { drift: D0 }),   // hunt3: from the side (Mia was hidden behind the bench)
+    sp('highc', 'flip#2', flipLens(HIGH30, 0.7, 2.1, 2.4), { drift: D0 }),
     sp('wide', 'stool', (A, t) => mv(G(TRAP, -6.5, 6.5, 5.0), G(TRAP, 0, 0, 0.4), G(TRAP, -6.0, 6.0, 4.6), G(TRAP, 0, 0, 0.4), W(30, 'stool'), W(30, 'every'))(t), { drift: DF }),
-    sp('every', 'every', (A, t) => ({ P: G(TRAP, -0.3, 3.4, 3.1), L: G(TRAP, 4.0, 1.5, 0.8) }), { drift: D0, beats: [B.push('limp', 0.88, 0.6)] }),
+    sp('every', 'every', (A, t) => { const r = ringP(t, COUCH30, RING_KEYS()), o = outw(r.p), tn = v3(o.z, 0, -o.x); return { P: r.p.clone().addScaledVector(o, 3.0).addScaledVector(tn, 0.6).add(v3(0, 2.7, 0)), L: r.p.clone().addScaledVector(o, -0.55).add(v3(0, 0.75, 0)) }; }, { drift: D0, beats: [B.push('limp', 0.88, 0.6)] }),
   ] };
   // L31 "The Big Chair?": it rises back up from its lean, too big to flip (low wide, the limp ring at its feet); "The town" (the#1):
   // windows light up, the whole town runs in from the four streets in pajamas, nightcaps and slippers; "Everyone!": Daniel on the
@@ -228,11 +248,12 @@ export default function act3(E) {
     if (SET.windows19) SET.windows19(sm(W(31, 'the', 1) - 0.3, W(31, 'everyone'), t));
     ring(t); runIn(t, W(31, 'the', 1) - 0.4);
     if (tag === 'point') { SET.point19('dan', MAP.Squeak.clone(), face(MAP.Squeak, T3(106, 0)), T3(106, 0, 1.2), t); SET.groundFeet('dan', () => MAP.Squeak.y); heaveTeams(t, o, sm(W(31, 'grab') - 0.2, W(31, 'leg'), t)); }
-    else { st('dan', G(TRAP, -0.9, 0.9), face(G(TRAP, -0.9, 0.9), T3(106, 0)), t, 'huge'); st('mia', G(TRAP, -1.5, 0.2), face(G(TRAP, -1.5, 0.2), T3(106, 0)), t, 'wow'); }
+    else { st('dan', G(TRAP, -0.9, 0.9), face(G(TRAP, -0.9, 0.9), T3(106, 0)), t, 'huge'); st('mia', G(TRAP, -1.1, 0.25), face(G(TRAP, -1.1, 0.25), T3(106, 0)), t, 'wow'); }   // hunt3: was (-1.5, 0.2), inside the flipped bench
     return { o }; }, subs: [
     sp('looms', 0, (A, t) => ({ P: G(TRAP, -7.5, 4.5, 2.6), L: T3(106, 0, 4.5) }), { drift: DF, beats: [B.push('big', 0.88, 0.8)] }),
-    sp('town', 'the#1', (A, t) => mv(T3(86.0, 3.5, 1.9), T3(76, -0.5, 1.2), T3(85.6, 3.1, 1.85), T3(77, -0.5, 1.2), W(31, 'the', 1), W(31, 'everyone'))(t), { drift: DF }),
-    sp('point', 'everyone', (A, t) => { const s = MAP.Squeak.clone(); return { P: s.clone().add(v3(-2.5, 3.6, -4.0)), L: s.clone().lerp(T3(106, 0), 0.3).add(v3(0, 0.6, 0)) }; }, { drift: DF }),
+    sp('town', 'the#1', (A, t) => mv(T3(72.5, 4.2, 1.7), T3(62, -1.2, 1.2), T3(72.0, 4.0, 1.65), T3(63.5, -1.0, 1.2), W(31, 'the', 1), W(31, 'everyone'))(t), { drift: DF }),
+    // hunt3: framed on Daniel + the TIPPING chair (its feet centre): he was cut by the right edge, the chair by the left
+    sp('point', 'everyone', (A, t) => { const s = MAP.Squeak.clone(), fc = Object.values(A.o.feet).reduce((a, b) => a.add(b), v3()).multiplyScalar(0.25), f = fc.clone().sub(s).setY(0).normalize(), r = v3(f.z, 0, -f.x); const L = head('dan').lerp(fc, 0.45); L.y = s.y + 1.3; return { P: s.clone().addScaledVector(f, -4.2).addScaledVector(r, 1.2).add(v3(0, 2.6, 0)), L }; }, { drift: DF }),
   ] };
   // L32 THOOM (crash-in + the film's ONE shake): the Big Chair lands upside down, dust; "Upside": wide, it COUGHS (the cushion flaps
   // open downward) and things fly out on arcs like a pinata: the trumpet, the seam shoe + boot, the mailbag, a rain of coins
@@ -247,9 +268,9 @@ export default function act3(E) {
     if (SET.dust19 && t > W(32, 'thoom') - 0.05) SET.dust19(T3(106, 0), W(32, 'thoom') - 0.05, t, { r: 6 }); return o; };
   const crowdBack = t => { TOWN.forEach((id, k) => { SET.pajamas(id, true); const a = (k / TOWN.length) * PI * 1.1 + PI * 0.45, p = G(TRAP, -3.5 + Math.cos(a) * 4.6 - 2, Math.sin(a) * 5.4); st(id, p, face(p, T3(106, 0)), t + k, k % 3 ? 'wow' : 'scream'); }); };
   LN[32] = { look: 'fnight', stage: (t, tag) => { SET.night19(1); SET.miaLook({ hair: 'loose' }); if (SET.windows19) SET.windows19(1); const o = big32(t); ring(t);
-    crowdBack(t); st('dan', G(TRAP, -1.6, 1.4), face(G(TRAP, -1.6, 1.4), T3(106, 0)), t, 'huge'); st('mia', G(TRAP, -2.3, 0.6), face(G(TRAP, -2.3, 0.6), T3(106, 0)), t, 'wow'); return { o }; }, subs: [
+    crowdBack(t); st('dan', G(TRAP, -0.9, 0.9), face(G(TRAP, -0.9, 0.9), T3(106, 0)), t, 'huge'); st('mia', G(TRAP, -1.1, 0.25), face(G(TRAP, -1.1, 0.25), T3(106, 0)), t, 'wow'); return { o }; }, subs: [   // hunt3: dan/mia were inside the ring chairs
     sp('thoom', 0, (A, t) => ({ P: G(TRAP, -5, 13, 7), L: T3(105, 0, 2.4) }), { drift: DF, beats: [B.crashIn([32, 'thoom'], 0.72, { lead: -0.02, dur: 0.25 }), B.shake([32, 'thoom'], 1.3)] }),
-    sp('cough', 'upside', (A, t) => ({ P: G(TRAP, -10.5, 10.0, 3.6), L: T3(103, 1.5, 2.2) }), { drift: DF }),
+    sp('cough', 'upside', (A, t) => { const m = A.o.mouth, P = m.clone().add(v3(-6.0, 0, 5.0)), L = m.clone().add(v3(-2.2, 0, 1.2)); P.y = gy(P.x, P.z) + 2.3; L.y = gy(L.x, L.z) + 1.6; return { P, L }; }, { drift: DF }),
   ] };
   // L33 SUNRISE (fsun): out of the upside-down Big Chair: "A marching band" staggers out still playing (1925 uniforms); "The
   // mailman": the mailman from 1987 holding up his letters; "And Dad": Dad tumbles out last, crumbs + lint, still holding a grocery
@@ -268,7 +289,7 @@ export default function act3(E) {
     return { dB }; }, subs: [
     sp('band', 0, (A, t) => mv(T3(92.5, 6.2, 1.95), T3(98.2, 1.6, 1.25), T3(93.0, 5.7, 1.9), T3(98.0, 1.6, 1.25), TM[33].start, W(33, 'the'))(t), { drift: D0 }),
     sp('mail', 'the', (A, t) => ({ P: G(TRAP, -6.2, 8.4, 1.9), L: G(TRAP, -2.4, 4.2, 1.2) }), { drift: D0, beats: [B.push('1987', 0.86, 0.7)] }),
-    sp('dad', 'and', (A, t) => { const d = A.dB; return mv(d.clone().add(v3(-2.0, 2.7, -3.3)), d.clone().add(v3(0.2, 1.1, 0)), d.clone().add(v3(-1.6, 2.6, -2.8)), d.clone().add(v3(0, 1.0, 0)), W(33, 'and'), W(33, 'ribbon'))(t); }, { drift: D0, beats: [B.push('ribbon', 0.88, 0.6)] }),
+    sp('dad', 'and', (A, t) => { const d = A.dB, f = T3(92, 2).sub(d).setY(0).normalize(), r = v3(f.z, 0, -f.x); return mv(d.clone().addScaledVector(f, 4.2).addScaledVector(r, 2.3).add(v3(0, 2.75, 0)), d.clone().add(v3(0, 1.35, 0)), d.clone().addScaledVector(f, 3.8).addScaledVector(r, 2.0).add(v3(0, 2.6, 0)), d.clone().add(v3(0, 1.4, 0)), W(33, 'and'), W(33, 'ribbon'))(t); } /* s19 verify: was 2.5-2.9 out / 0.7-0.9 side / 3.1-3.3 up -> the hug read top-down (Dad's face up, Daniel's head cut by the edge, the kids' backs filling the frame): now a 3/4 view from further out */, { drift: D0, beats: [B.push('ribbon', 0.88, 0.6)] }),
   ] };
   // L34 "It wasn't eating people.": dazed townspeople + the band sitting up in the pile of coins by the upside-down Big Chair; "Like a
   // couch keeps coins": Daniel holds out a palm of loose coins, looking at the Big Chair (a rack onto him)
@@ -279,8 +300,9 @@ export default function act3(E) {
     const pd = G(TRAP, -1.8, 1.8); SET.showCoins('dan', pd, face(pd, T3(105, 0)) + 0.5, t);
     const pD = G(TRAP, -3.2, 0.2); st('dad', pD, face(pD, pd), t, 'dazed'); st('mia', G(TRAP, -3.6, 1.1), face(G(TRAP, -3.6, 1.1), pd), t, 'happy');
     return { pd }; }, subs: [
-    sp('pile', 0, (A, t) => mv(G(TRAP, -3.5, 6.4, 1.4), G(TRAP, 2.0, 0.4, 0.6), G(TRAP, -3.1, 6.0, 1.35), G(TRAP, 2.0, 0.4, 0.7), TM[34].start, W(34, 'like'))(t), { drift: D0 }),
-    sp('coins', 'like', (A, t) => faceL('dan', 0.11, 15, 0.12, { drop: 0.4 }), { drift: DD, beats: [B.push('coins', 0.88, 0.6)] }),
+    sp('pile', 0, (A, t) => mv(G(TRAP, -1.2, 4.8, 3.3), G(TRAP, 1.8, 0.3, 0.4), G(TRAP, -1.0, 4.4, 3.1), G(TRAP, 1.8, 0.3, 0.45), TM[34].start, W(34, 'like'))(t), { drift: D0 }),
+    sp('coins', 'like', (A, t) => faceL('dan', 0.11, 15, 0.12, { drop: 0.22 }),   // hunt3: drop 0.4 cut his hair at the push
+    { drift: DD, beats: [B.push('coins', 0.88, 0.6)] }),
   ] };
   // L35 SUNRISE, every chair upside down, the whole town SITS on the flat bottoms (big wide, a slow crane up): Dad with Mia on his lap
   // on a flipped couch, Daniel on a flipped armchair, Grandma lying on a flipped couch; "First": the sign, now RESTING SINCE TODAY,
@@ -288,14 +310,14 @@ export default function act3(E) {
   const SIT35 = [['v0', 'stool', 0], ['v1', 'school', 1], ['v2', 'kitchen', 2], ['v3', 'bench', 3], ['v6', 'stool', 4], ['v9', 'school', 5], ['t1', 'kitchen', 6], ['t2', 'bench', 7]];
   const town35 = t => { BIG.pose({ tip: 1, t, hide: ['Trumpet', 'SeamShoe', 'SeamBoot', 'Mailbag'] }); coinsAt(t, -10, TRAP, G(TRAP, 2.5, 0.5), 3.2, { pile: true });
     SET.dad19({ ribbon: true, lint: true, hat: true }); SET.miaLook({ hair: 'loose', badge: false }); const cam = T3(90.5, 8.5);
-    const pc = G(TRAP, -3.2, 2.0), yc = cface(pc, cam) + PI; chair('couch', 1, pc, yc, { flip: 1, t }); SET.sitFlat('dad', pc.clone().setY(topOf('couch', 1)), yc + PI, t, { lap: { on: 'mia' } });
-    const ps = G(TRAP, -1.2, 3.2), ya = cface(ps, cam) + PI; chair('armchair', 3, ps, ya, { flip: 1, t }); SET.sitFlat('dan', ps.clone().setY(topOf('armchair', 3)), ya + PI, t);
+    const pc = G(TRAP, -3.2, 2.0), yc = cface(pc, cam) + PI; chair('couch', 1, pc, yc, { flip: 1, t }); SET.sitFlat('dad', pc.clone().setY(topOf('couch', 1)), face(pc, cam), t, { lap: { on: 'mia' } });
+    const ps = G(TRAP, -1.2, 3.2), ya = cface(ps, cam) + PI; chair('armchair', 3, ps, ya, { flip: 1, t }); SET.sitFlat('dan', ps.clone().setY(topOf('armchair', 3)), face(ps, cam), t);
     const pg = G(TRAP, -5.0, 4.6), yg = 0.9; chair('couch', 2, pg, yg, { flip: 1, t }); const tg = topOf('couch', 2); SET.lieFlat('gma', pg.clone().setY(tg + 0.3), v3(Math.cos(yg), 0, -Math.sin(yg)), tg, t);
-    SIT35.forEach(([id, kind, k]) => { if (!CH[id]) return; const a = 0.4 + k * 0.62, p = G(TRAP, -1.0 + Math.cos(a) * 6.0, Math.sin(a) * 6.0 - 1.0), y = cface(p, TRAP) + 0.3; chair(kind, 50 + k, p, y, { flip: 1, t }); SET.sitFlat(id, p.clone().setY(topOf(kind, 50 + k)), y + PI, t + k); });
+    SIT35.forEach(([id, kind, k]) => { if (!CH[id]) return; const a = 0.4 + k * 0.62, p = G(TRAP, -1.0 + Math.cos(a) * 6.0, Math.sin(a) * 6.0 - 1.0), y = cface(p, TRAP) + 0.3; chair(kind, 50 + k, p, y, { flip: 1, t }); SET.sitFlat(id, p.clone().setY(topOf(kind, 50 + k)), face(p, cam) + 0.25 * (k % 3 - 1), t + k); });
     ring(t, { skip: s => { const p = ringP(t, s, RING_KEYS()).p; return p.distanceTo(pc) < 2.2 || p.distanceTo(ps) < 1.6 || p.distanceTo(pg) < 2.2; } }); };
   LN[35] = { look: 'fsun', stage: (t) => { town35(t); return {}; }, subs: [
     sp('sit', 0, (A, t) => mv(G(TRAP, -9.5, 9.0, 2.2), G(TRAP, -1.5, 1.5, 1.0), G(TRAP, -10.5, 10.0, 4.4), G(TRAP, -1.0, 1.0, 0.8), TM[35].start, W(35, 'first'))(t), { drift: DF }),
-    sp('sign', 'first', (A, t) => ({ P: T3(97.7, 5.9, 2.0), L: T3(100.5, 7.6, 2.05) }), { drift: D0 }),
+    sp('sign', 'first', (A, t) => ({ P: T3(98.3, 6.45, 2.1), L: T3(100.5, 7.6, 1.95) }), { drift: D0 }),   // hunt3: the lens drifted INTO the sitter v2 (striped pajamas filled the frame)
   ] };
   // L36 THE BAKERY: Mia, the official CHAIR FLIPPER (badge on her bib), proud; "She": too short for the top shelf, she stands on an
   // UPSIDE-DOWN stool and reaches; on "twitched" the stool TWITCHES (a leg jerk + a tiny hop) and her face goes 'huge': hold
@@ -319,7 +341,7 @@ export default function act3(E) {
     else { st('dan', pd, face(pd, cam), t, t > W(37, 'which') - 0.1 ? 'whisper' : 'normal'); if (t > W(37, 'sitting') - 0.2 && t < W(37, 'now', 1) + 0.2) CH.dan.P.Head && CH.dan.P.Head.rotateX(-0.18); }
     return { pd }; }, subs: [
     sp('walk', 0, (A, t) => { const p = A.pd; return { P: p.clone().add(v3(-1.9, 1.7, 1.9)), L: p.clone().add(v3(0.2, 1.3, -0.2)) }; }, { drift: D0 }),
-    sp('lens', 'so', (A, t) => { const L = faceL('dan', lerp(0.12, 0.16, sm(W(37, 'so'), W(37, 'which'), t)), 0, 0.06); return L; }, { drift: DT }),
+    sp('lens', 'so', (A, t) => { const L = faceL('dan', lerp(0.12, 0.16, sm(W(37, 'so'), W(37, 'which'), t)), 0, 0.06, { drop: 0.15 }); return L; }, { drift: DT }),
   ] };
 
   // ------------------------------------------------------------------------------------------------ install (the act contract)
@@ -346,6 +368,5 @@ export default function act3(E) {
       chk(i + spec.tag, 't', t.toFixed(2), 'P', P.toArray().map(x => x.toFixed(1)).join(','), 'L', L.toArray().map(x => x.toFixed(1)).join(','));
     };
   }
-  globalThis.A3DEV = { LN, sub, ev: src => eval(src) };   // DEV hook (scratchpad lens probes only; REMOVE before finishing)
   return { lines: [26, 37], shots, sub };
 }

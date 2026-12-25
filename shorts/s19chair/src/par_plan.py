@@ -7,7 +7,9 @@ K = int(sys.argv[1]) if len(sys.argv) > 1 else 3
 FPS = int(sys.argv[2]) if len(sys.argv) > 2 else 30
 IN = sys.argv[3] if len(sys.argv) > 3 else 'build/par_measure.json'
 OUT = sys.argv[4] if len(sys.argv) > 4 else 'build/par_plan.json'
-M = json.load(open(IN)); total = json.load(open('build/timing.json'))['total']
+M = json.load(open(IN)); TM = json.load(open('build/timing.json'))
+# s19 verify: the engine's TOTAL = max(timing total, last word end + CAM.tail 1.7) (web/story/sets.js: the black + the 1 s end SCRAPE)
+_lw = TM['timing'][-1]; total = max(TM['total'], (_lw['words'][-1]['e'] if _lw.get('words') else _lw['end']) + 1.7)
 ts = sorted(float(k) for k in M['warm']); ws = [M['warm'][k] for k in sorted(M['warm'], key=float)]
 cl = []; wc = []
 for i, w in enumerate(ws):
