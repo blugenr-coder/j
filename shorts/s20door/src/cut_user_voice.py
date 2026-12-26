@@ -1,0 +1,107 @@
+# Cut the user's narration recording to the script in lines.json (one entry per line).
+# Usage (from build/user): python3 ../../src/cut_user_voice.py tr.json ../../lines.json
+# Each line = list of phrases; each phrase is located in the Whisper word stream (in order)
+# and the source range [first word start, last word end] is kept.
+import json, re, sys
+TR = sys.argv[1] if len(sys.argv) > 1 else 'tr.json'
+ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+def say(n):  # 212 -> two hundred twelve (how the script spells numbers)
+    if n < 20: return ONES[n]
+    if n < 100: return TENS[n // 10] + ('' if n % 10 == 0 else ' ' + ONES[n % 10])
+    return ONES[n // 100] + ' hundred' + ('' if n % 100 == 0 else ' ' + say(n % 100))
+def words_of(tok):  # one transcript/script token -> list of normalized words ("11:30" -> eleven thirty, "212" -> two hundred twelve)
+    t = tok.lower().replace('$', '')
+    m = re.fullmatch(r"\W*(\d{1,2})[:.](\d{2})\W*", t)
+    if m: return [*say(int(m[1])).split(), *([] if m[2] == '00' else say(int(m[2])).split())]
+    m = re.fullmatch(r"\W*(\d{1,3})\W*", t)
+    if m: return say(int(m[1])).split()
+    t = re.sub(r"[^a-z0-9']", '', t.replace('-', ' '))
+    if t.endswith("'ve"): return [t[:-3], 'have']  # would've == would have
+    t = {"it's": 'its', 'smoothy': 'smoothie', 'sprinkels': 'sprinkles', 'grandmother': 'grandma', 'granma': 'grandma', 'hubscotch': 'hopscotch', 'hopscotsch': 'hopscotch', 'paperboys': 'paperboy',
+         'gulp': 'gulp', 'glup': 'gulp', 'gulps': 'gulp', 'gulped': 'gulp', 'scrapes': 'scrape', 'scraped': 'scrape', 'scrap': 'scrape', 'scrape': 'scrape',
+         'thoom': 'thoom', 'thooom': 'thoom', 'thum': 'thoom', 'thoomp': 'thoom', 'whoom': 'thoom', 'thume': 'thoom', 'thoum': 'thoom', 'tume': 'thoom', 'thewm': 'thoom', 'boom': 'thoom', 'voom': 'thoom', 'doom': 'thoom',
+         'maya': 'mia', 'mya': 'mia', 'mea': 'mia', 'flipers': 'flippers',
+         # s20 ("I Was Too Big For The Door"): the "12" digit is handled above (say(12) = twelve); "three quarter" / "three-quarter"
+         # are split alike; the rest are Whisper spellings of the script's words
+         'roll': 'role', 'rule': 'role', 'threequarter': 'three quarter', 'doorboy': 'door boy', 'doorboys': 'door boy',
+         'bonk': 'bonked', 'bunked': 'bonked', 'banked': 'bonked', 'bonged': 'bonked', 'bonkt': 'bonked', 'bonkd': 'bonked',
+         'pinged': 'ping', 'pling': 'ping', 'pings': 'ping', 'pin': 'ping', 'peng': 'ping',
+         'stomper': 'stomper', 'stamper': 'stomper', 'stompa': 'stomper', 'stompers': 'stompers', 'stampers': 'stompers', 'stompas': 'stompers', 'stompors': 'stompers',
+         'kile': 'kyle', 'kyles': 'kyle', 'kail': 'kyle', 'kial': 'kyle', 'kylie': 'kyle', 'kai': 'kyle',
+         'puffs': 'puffs', 'puf': 'puff', 'stilts': 'stilts', 'stilt': 'stilt'}.get(t, t)  # s18 + s19 + s20: Whisper spellings
+    return t.split() if ' ' in t else ([t] if t else [])
+# s18: a hyphenated Whisper word is split like the script's ("mid-sprint" -> mid, sprint), and the two-word spellings of the
+# script's one-word compounds are merged back ("hop scotch" -> hopscotch, "seat belt" -> seatbelt, "eye brows" -> eyebrows)
+W = [(s, e, x) for seg in json.load(open(TR)) for (s, e, w) in seg['w'] for tok in w.replace('-', ' ').split() for x in words_of(tok)]
+JOIN = {('hop', 'scotch'): 'hopscotch', ('seat', 'belt'): 'seatbelt', ('eye', 'brows'): 'eyebrows', ('grand', 'ma'): 'grandma', ('sea', 'belt'): 'seatbelt',
+        ('paper', 'boy'): 'paperboy',
+        # s19: "upside-down" is split by words_of like any hyphen; "PUT IT BACK" / "put it back" needs nothing (case and
+        # punctuation are ignored); Whisper may split the sound word ("tho om") or expand the contraction ("whoever is")
+        ('tho', 'om'): 'thoom', ('th', 'oom'): 'thoom', ('whoever', 'is'): "whoever's", ('dent', 'ist'): 'dentist',
+        # s20: "Stompers" heard as two words
+        ('stomp', 'ers'): 'stompers', ('stomp', 'er'): 'stomper', ('stomp', 'pers'): 'stompers'}
+_w = []
+for x in W:
+    if _w and JOIN.get((_w[-1][2], x[2])): _w[-1] = (_w[-1][0], x[1], JOIN[(_w[-1][2], x[2])])
+    else: _w.append(x)
+W = _w
+# s19: "1987" spelled out by Whisper ("nineteen eighty-seven") -> the script's one token; "100 years" -> say() gives
+# "one hundred" but the script reads "a hundred" (the script has no "one hundred")
+_w = []
+for x in W:
+    if len(_w) >= 2 and [y[2] for y in _w[-2:]] + [x[2]] == ['nineteen', 'eighty', 'seven']: _w[-2:] = [(_w[-2][0], x[1], '1987')]
+    elif _w and _w[-1][2] == 'one' and x[2] == 'hundred': _w[-1] = (_w[-1][0], _w[-1][1], 'a'); _w.append(x)
+    else: _w.append(x)
+W = _w
+# s19: one Whisper word for two script words, split by the word after it (the Piper rehearsal: line 30 "Every one went limp."
+# -> "Everyone went limp." (line 31's "Everyone!" stays one word), line 5 "Face in the mashed potatoes." -> "facing the")
+SPLIT = {('everyone', 'went'): ['every', 'one'], ('facing', 'the'): ['face', 'in']}
+_w = []
+for k, x in enumerate(W):
+    nx = W[k + 1][2] if k + 1 < len(W) else ''
+    sp = SPLIT.get((x[2], nx))
+    if sp: m = (x[0] + x[1]) / 2; _w += [(x[0], m, sp[0]), (m, x[1], sp[1])]
+    else: _w.append(x)
+W = _w
+norm = lambda t: [x for tok in t.replace('-', ' ').split() for x in words_of(tok)]
+# the script, one entry per line, each line kept as ONE range: the voice's own pauses inside a line stay
+# untouched (splitting into sentences cut into words the voice runs together, e.g. "Go, run" -> chopped "Go")
+LINES = [[l] for l in json.load(open(sys.argv[2] if len(sys.argv) > 2 else '../../lines.json'))]
+pos = 0; out = []; PARTIAL = {}
+for li, phrases in enumerate(LINES):
+    rngs = []
+    for ph in phrases:
+        q = norm(ph); n = len(q); best = None
+        for i in range(pos, len(W) - n + 1):
+            sc = sum(1 for k in range(n) if W[i + k][2] == q[k])
+            if sc >= n * 0.8 and (best is None or sc > best[1]): best = (i, sc)
+            if best and sc == n: break
+        if not best:
+            # s15: the recording may stop inside a line (line 41: the last sentence "But only toward each other." was not
+            # recorded). Try the line's longest run of leading sentences; the rest is written to partial.json and
+            # voice_user.py puts the Piper placeholder of ONLY those words after the user's part (TO BE REPLACED).
+            ss = [x for x in re.split(r'(?:(?<=[.!?])|(?<=[.!?]["\u201d]))\s+', ph) if x]
+            for m in range(len(ss) - 1, 0, -1):
+                q = norm(' '.join(ss[:m])); n = len(q)
+                for i in range(pos, len(W) - n + 1):
+                    sc = sum(1 for k in range(n) if W[i + k][2] == q[k])
+                    if sc >= n * 0.8 and (best is None or sc > best[1]): best = (i, sc)
+                    if best and sc == n: break
+                if best:
+                    PARTIAL[li] = {'user': ' '.join(ss[:m]), 'missing': ' '.join(ss[m:])}
+                    print('PARTIAL', li, 'recorded:', repr(' '.join(ss[:m])), ' MISSING (Piper placeholder):', repr(' '.join(ss[m:])))
+                    break
+        if not best: print('NOT FOUND', li, ph); continue
+        i = best[0]
+        # s19: a line with a dropped / merged word ("Grab a leg!" heard as "rabbit light") is matched over n transcript words,
+        # so its window runs one word into the next line and swallowed line 32's "THOOM." (the Piper rehearsal). Give back
+        # trailing words that do not match this line's own last words but DO start the next line's script.
+        nq = norm(LINES[li + 1][0]) if li + 1 < len(LINES) else []
+        while n > 1 and nq and W[i + n - 1][2] != q[n - 1] and W[i + n - 1][2] in nq[:2]: n -= 1
+        rngs.append([W[i][0], W[i + n - 1][1], ' '.join(w[2] for w in W[i:i + n])]); pos = i + n
+    out.append(rngs)
+json.dump(out, open('cuts.json', 'w'), indent=0)
+json.dump(PARTIAL, open('partial.json', 'w'), indent=1)  # {line: {user, missing}}; {} when every line was recorded whole
+tot = sum(e - s for r in out for s, e, _ in r)
+print('lines', len(out), 'speech kept %.1fs' % tot, ' + pauses ~%.1fs' % (0.12 * sum(len(r) for r in out) + 0.25 * len(out)))
