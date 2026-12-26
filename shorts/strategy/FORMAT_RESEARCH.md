@@ -127,3 +127,12 @@ All three judges chose it. It is merged here with the best parts of the other tw
 - **Compare the first 5 seconds** of the retention curves for 'Stay Off The Floor' and 'Never Stop Running' against The Claw. [Probable]
 - **Fix #17-#21 before posting.** Only #19 Never Sit Down nearly passes the checklist. The others need a shorter first line, Daniel as the rescuer and a shot 1 where a stranger is taken. #20 is the riskiest, and it uses generated music instead of your track. [Seguro]
 - **Judge the format after 8-10 evenly spaced uploads.** Aim for stayed-to-watch of 76-82% and a rising returning-viewer count. If stayed-to-watch is below 75% three times in a row, shorten the opening. [Suposición on the thresholds]
+
+## 7. Twist rotation (the user's decision, Dec 26)
+
+Our videos rotate three twist types, in order, so the channel never gets predictable:
+1. **The feared thing was protecting us.**
+2. **The "safe" thing was the trap.**
+3. **The rule was missing a word** (it only applies in one case, or it never meant what everyone thought).
+
+#22 starts the rotation with type 3. #23 is type 1, #24 type 2, #25 type 3, and so on.
