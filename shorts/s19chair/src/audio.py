@@ -3261,7 +3261,7 @@ def band19(dur=4.0):
             for k in range(4):
                 s = s0 + k * q
                 if s < d: add(x, _kick19(0.7) if k % 2 == 0 else _snare19(0.45), s); add(x, _snare19(0.2), s + q / 2) if k == 3 else None
-    x = x[:int((d + 0.5) * SR)]; t = t_(len(x) / SR)
+    x = x[:int((d + 0.5) * SR)]; t = t_(len(x) / SR); t = fit(t, len(x))
     muff = np.clip(t / 0.5, 0, 1); x = lp(x, 700) * (1 - muff) + x * muff                            # coming out of the cushion: muffled, then open
     lvl = np.where(t < 1.5, 1.0, 1.0 - 0.55 * np.minimum(1, (t - 1.5) / 0.8))                         # the burst, then under the voice
     x = x * lvl * np.minimum(1, np.maximum(0, d - t + 0.5) / 0.8)
