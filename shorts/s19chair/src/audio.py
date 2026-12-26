@@ -3312,7 +3312,7 @@ def s19_finish(n, music, bed, fx, hits, voice, v_rms, vk):
     for a, b, k in secs: act[int(a * SR):int(b * SR)] = True
     talk = act & (vk > 0.1)
     ref = np.sqrt(np.mean(m[talk if talk.any() else act] ** 2)) + 1e-9
-    music = m / ref * v_rms * 10 ** (MDB / 20)                       # the user's track is not used in #19 (original music only)
+    if not os.environ.get('USER_MUSIC'): music = m / ref * v_rms * 10 ** (MDB / 20)   # USER_MUSIC=1 keeps the user's track (music/user_bg.wav)
     rate = T.get('rate', 30); tt = np.arange(n) / SR
     e = lp(np.interp(tt, np.arange(len(T['SC'])) / rate, T['SC']), 14, 2) if len(T['SC']) else np.zeros(n)
     r = lp(np.interp(tt, np.arange(len(T['RL'])) / rate, T['RL']), 10, 2) if len(T['RL']) else np.zeros(n)

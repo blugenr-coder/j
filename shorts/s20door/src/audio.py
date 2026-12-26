@@ -3965,7 +3965,7 @@ def s20_finish(n, music, bed, fx, hits, voice, v_rms, vk):
     for a, b, k in secs: act[int(a * SR):int(b * SR)] = True
     talk = act & (vk > 0.1)
     ref = np.sqrt(np.mean(m[talk if talk.any() else act] ** 2)) + 1e-9
-    music = m / ref * v_rms * 10 ** (MDB / 20)                       # the user's track is not used in #20 (original music only)
+    if os.environ.get('ORIG_MUSIC'): music = m / ref * v_rms * 10 ** (MDB / 20)   # default: the user's track (music/user_bg.wav); ORIG_MUSIC=1 = procedural
     sw = T.get('sw', []); pure = [w for w in sw if w[2] == 'pure']; bw = [w for w in sw if w[2] in ('bed', 'pure')]
     bed = bed * _gate18(n, bw, 0.004); music = music * _gate18(n, bw, 0.004)
     pg = _gate18(n, pure, 0.003); fx = fx * pg; hits = hits * pg
