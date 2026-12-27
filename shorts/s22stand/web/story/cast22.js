@@ -243,7 +243,8 @@ export function fix22(E) {
 //   groom  THE FRIEND'S DAD (SET.FRIENDDAD22 = 'groom'): the black suit, the cast21 BOW TIE + boutonniere REMOVED, a red LOOSENED
 //          TIE (three.js: knot pulled down + askew, tapered blade with stripes); face 'grin'; SET.thumbsUp22 / SET.leanOut22.
 //   mayor  the Mayor (cast20: top hat, red sash, moustache, belly); SET.nightcap22(true) this frame = the red / white striped
-//          NIGHTCAP (pompom, bent tip) replacing the top hat (lines 32-33).
+//          NIGHTCAP (pompom, bent tip) replacing the top hat (lines 32-33). FIX LIST: no longer shown (it read as a party hat):
+//          the Mayor keeps his top hat in L32-L33; SET.nightcap22.force(on) for tests.
 //   v0..v35, t1..t6, k1..k8 ... townsfolk (cast14-21 extras: any of them can be strapped with SET.sleepOn22).
 //   dog    LIB assets/dog.glb (not an R6): SET.dog22(key, p, ry, t, o) a trotting dog (legs / tail / bob), SET.dogRun22 (circles round
 //          the bonfire, 34), SET.dogGrump22(dogObj, k) grumpy brows on any dog instance (the board dog of line 3).
@@ -732,7 +733,11 @@ export function cast22(E) {
     { const hw = new THREE.Box3().setFromObject(ch.P.HeadMesh), bc = band.getWorldPosition(v3()), ws = ch.P.Head.getWorldScale(v3()).y || 1;
       cap.position.y += (hw.max.y - 0.12 * (hw.max.y - hw.min.y) - bc.y) / ws; ch.g.updateMatrixWorld(true); K.capFit = +(hw.max.y - band.getWorldPosition(v3()).y).toFixed(3); }
     cap.visible = false; K.capObj = cap; }
-  SET.nightcap22 = on => { K.cap = !!on; if (K.capObj) K.capObj.visible = K.cap; if (K.mayorHat) K.mayorHat.forEach(m => m.visible = !K.cap); };
+  // fix list (sets, user-approved): the red / white striped nightcap with its pompom read as a PARTY HAT at dawn (L32-L33). The Mayor
+  // keeps his normal TOP HAT there (recognition): SET.nightcap22(on) is kept as a call (acts call it) but never shows the cap now.
+  // (SET.nightcap22.force(true) still shows it, for a test only.)
+  const capShow = on => { K.cap = !!on; if (K.capObj) K.capObj.visible = K.cap; if (K.mayorHat) K.mayorHat.forEach(m => m.visible = !K.cap); };
+  SET.nightcap22 = () => capShow(false); SET.nightcap22.force = capShow;
 
   // ================================================================================================ 8. THE FRIEND'S DAD (groom)
   if (CH.groom) { const ch = CH.groom; ch.P.Torso.traverse(n => { if (/bowtie|bouton/i.test(n.name)) n.visible = false; });

@@ -150,3 +150,34 @@ Re-checks after the fixes: qa22 every frame over the whole film FLAGGED 0, page 
   splits when the user's recording replaces build/timing.json.
 - Restaged by design (docs/shotlist.md section 4): L27 Daniel's face instead of the stone reflected in his glasses; L35 two singles;
   L36 a high foot-end two-shot instead of a true overhead.
+
+## Fix list: SETS + PROPS (world22.js, cast22.js Mayor hat, one act3 lens line)
+Originals: `/tmp/claude-0/s/949951425115/scratchpad/s22fix/sets/{world22,cast22,act3}_orig.js`. Before / after stills: same folder, `ba_*.jpg`.
+- Bedrooms dressed (`DR.kids` / `DR.dad` in world22.js, static, room-local): fam = SPACE poster + clock + nightstand with lamp and book
+  (back-left), DREAM poster (right wall), kids' drawing under the shelf, toys on the shelf and the toy box, laundry basket (front-left),
+  patterned rug + a round play rug with blocks (front, z > 1.1), bunting on the right wall top. Nothing on the back wall between x -1.1 and
+  1.1 or in the under-window strip. fr (L15) = the friend's dad's EMPTY BOARD (his size) with a pillow and tan buckled loops on its hooks
+  (`buildEmptyLoops(..., { onBoard })`), a chest of drawers with lamp / photo / tie, framed photo, clock, EMPLOYEE OF THE YEAR certificate, rug.
+- The deskbox note: the GLB note quad is reshaped in JS (0.45 x 0.25 m, top 3 cm under the rim, clear of the front flap) with a canvas
+  "CLEAR YOUR DESK" (Cap 900, fitted lines). The GLB is unchanged.
+- Mayor L32-L33: `SET.nightcap22()` no longer shows the cap (top hat kept; `.force(on)` for tests). Finger vs top hat probe over
+  121.22-130.06 every frame: closest 4 mm (box-conservative), never inside.
+- L26 DOWN: paint emissive 1.9, a cool additive halo (the letters cut out so they stay crisp), the moon spot dims to 50 % with the glow;
+  act3 L26 'down' lens 15.5 -> 12.2 m (aimed at the carving), the push landing ON 'white'.
+- qa22: LINES=2-20 FLAGGED 0 (info: float dan.lie 2 fr at 40.43, the L11 fall, below threshold; not from the sets), LINES=26-36 FLAGGED 0,
+  page errors 0. Luma (540 stills): night min 86, L26 89-124.
+
+## QA gate round 1 after the fix list (independent)
+Tools / evidence: `/tmp/claude-0/s/949951425115/scratchpad/s22fix/qa1r/` (originals of the 3 edited files in `orig/`).
+- qa22 whole film every frame (4273 probes) before the fixes: FLAGGED 0, page errors 0; after: whole film STEP 0.25 FLAGGED 0,
+  L14-L15 and L31-L34 every frame FLAGGED 0, page errors 0.
+- 111 stills (all 37 lines at 0.1 / 0.5 / 0.9, 540x960) looked at: luma night min 66, day min 94. Clips 360x640 24 fps of L0-L1,
+  L17-L25, L30-L33 looked at frame by frame (contact sheets), no flash frame (python port of the qa22 flash check).
+- Fix-list items verified: Long Man reads as a thin creature (segmented fingers, egg head in L18); bedrooms dressed; CLEAR YOUR DESK
+  spelled right; Mayor keeps his top hat; DOWN glows readable in L26.
+
+| # | line / time (s) | what | fix (file) |
+|---|---|---|---|
+| 1 | L15 52.8-56.3 'room' | the new friend's-room chest (0.86 m at x -3.25) stood 0.55 m inside the empty board; the lower-left tan loop swung into it, and the loop's bottom sank into the board's foot plank | world22.js DR.dad: 0.38 m nightstand-chest at x -3.585 (1.6 cm clear of the board), lamp / photo re-spaced, tie dropped, wall photo + clock moved into the free strip; buildEmptyLoops onBoard: lower hook row h*0.28 -> h*0.37 |
+| 2 | L32 123.3-126.0 'tap' | the finger came straight down: in the tap lens it stood out of the top hat like a pole and the touch hid by his jaw | act3.js tapMayor: the finger from behind-above on the lens' right (fixed world axes of the tap lens), the tip on the outer ARM block top (the R6 shoulder); finger vs Mayor every frame: never inside (head 3.5 cm, arm 2.4 cm) |
+| 3 | L33 126.1-130.1 | the three tight hooked fingers read as a garden rake; "slid away" barely moved | longman22.js tapArm: options `others` / `spread` (defaults unchanged); act3 passes a half-curled fanned claw [0.8, 1.0, 0.9] / 0.25 in L32-L33 and away 2.4 m / 1.1 s after 'the' |

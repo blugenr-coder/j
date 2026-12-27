@@ -29,7 +29,7 @@
 //                                   the loop (squeeze: 1-2 cm), never touched by a finger.
 //   LM.bodyRy(n)                    the held body's rotY (faces +n)
 //   LM.fallY(t, t1, g)              the drop after a release (0 before t1)
-//   LM.tapArm(side, target, nrm, t, tTouch, o)   ONE finger (the index) straight, the others curled: the tip reaches target at
+//   LM.tapArm(side, target, nrm, t, tTouch, o)   ONE finger (the index; a slight joint curl, o.idx) out, the others curled: the tip reaches target at
 //                                   tTouch with zero speed (smoothstep in |t - tTouch|), nrm = the surface normal (tip comes from +nrm)
 //   --- measures (QA / tests) ---
 //   LM.tips(side), LM.hand(side), LM.box(), LM.fingerSegs(side) -> [{ name, a: v3, b: v3, r }] (finger + thumb capsules),
@@ -44,15 +44,37 @@ export function longMan22GLB(E, opt = {}) {
   if (!GLB) throw new Error('longman22: assets/t22_longman.glb missing (python3 src/models/t22_longman.py)');
   // ---- material: matte black + a faint, thin, view-dependent cold rim (the block-out's injection, tightened: a cut-out with an edge)
   const rim = new THREE.Color(opt.rim ?? 0x6a86d8);
-  const mat = new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 0.94, metalness: 0.0, envMapIntensity: opt.env ?? 0.12 });   // review22_0: the look's env map (fnight env 0.7) gave every grazing limb a slate-blue sheen: he read navy-grey, not a black cut-out
-  mat.onBeforeCompile = sh => { sh.uniforms.uRim = { value: rim }; sh.uniforms.uRimK = { value: opt.rimK ?? 0.55 };
-    sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  // fix list (redesign): the organic GLB (round tapered limbs, sinew ridges, a real hand, an egg head) + a material that lets light RAKE
+  // across that shape: a touch less rough (a faint specular glint on ridges / knuckles / the skull), a fine fibrous grain (a bump from
+  // a value noise in the mesh's own coordinates, stretched along the limb, faded out where it would alias: no shimmer), the thin cold
+  // rim as before. The head gets a faint sheen (roughness 0.5). Both materials share ONE uRim / uRimK uniform object, so the acts'
+  // rimK() (they write mat.userData.sh.uniforms.uRimK.value on whichever Long Man material they find) drives the whole figure.
+  const U = { uRim: { value: rim }, uRimK: { value: opt.rimK ?? 0.55 }, uGrain: { value: opt.grain ?? 0.55 } };
+  const mkMat = (rough, key) => { const m = new THREE.MeshStandardMaterial({ color: 0x08080b, roughness: rough, metalness: 0.0, envMapIntensity: opt.env ?? 0.12 });   // review22_0: env 0.12 (the look's env map gave grazing limbs a navy sheen)
+    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
+      sh.vertexShader = 'varying vec3 vLp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLp = position;');
+      sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK; uniform float uGrain; varying vec3 vLp;\n' +
+        'float lmH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n' +
+        'float lmN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);\n' +
+        '  return mix(mix(mix(lmH(i), lmH(i + vec3(1,0,0)), f.x), mix(lmH(i + vec3(0,1,0)), lmH(i + vec3(1,1,0)), f.x), f.y),\n' +
+        '             mix(mix(lmH(i + vec3(0,0,1)), lmH(i + vec3(1,0,1)), f.x), mix(lmH(i + vec3(0,1,1)), lmH(i + vec3(1,1,1)), f.x), f.y), f.z); }\n' +
+        sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec3 q = vLp * vec3(9.0, 1.6, 9.0);                                    // fibres run along the limb (mesh y = the limb axis)
+        float h = lmN(q) * 0.65 + lmN(q * 2.3 + 7.1) * 0.35;
+        float fw = length(fwidth(q));                                           // texel footprint: fade the grain before it aliases
+        float k = uGrain * 0.02 * (1.0 - smoothstep(0.35, 0.9, fw));
+        vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float dhx = dFdx(h) * k, dhy = dFdy(h) * k;
+        vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
+        if (abs(det) > 1e-9 && k > 1e-5) { vec3 g = sign(det) * (dhx * r1 + dhy * r2); normal = normalize(abs(det) * normal - g); } }`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { float rf = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 6.0); totalEmissiveRadiance += uRim * rf * uRimK; }`);
-    mat.userData.sh = sh; };
-  mat.customProgramCacheKey = () => 'lm22rimglb6';   // review22_0: rim exponent 3.4 -> 6 (k 0.42 -> 0.55): a THIN cold edge; the wide rim lit his big head / limbs slate-blue at close range mat.name = 'LongManBlack';
+      m.userData.sh = sh; };
+    m.customProgramCacheKey = () => key; return m; };
+  const mat = mkMat(0.72, 'lm22rimglb7'); mat.name = 'LongManBlack';      // review22_0: rim exponent 6 (k 0.55): a THIN cold edge
+  const matHead = mkMat(0.5, 'lm22rimglb7h'); matHead.name = 'LongManHead';
   const root = GLB.scene.clone(true); root.name = opt.name || 'LongMan22'; world.add(root);
   const N = {}; const byName = {};
-  root.traverse(n => { byName[n.name] = n; if (n.isMesh) { n.material = mat; n.castShadow = true; n.receiveShadow = false; n.userData.lm22 = true; } });
+  root.traverse(n => { byName[n.name] = n; if (n.isMesh) { n.material = n.name === 'Head_m' ? matHead : mat; n.castShadow = true; n.receiveShadow = false; n.userData.lm22 = true; } });
   // the GLB's own Root node is the rig root's child; keep it at the origin
   const J = nm => { const j = byName[nm]; if (!j) throw new Error('longman22: node ' + nm + ' missing'); j.userData.len = j.userData.len ?? 0; return j; };
   for (const nm of ['Hips', 'Spine', 'Chest', 'Neck', 'Head']) N[nm] = J(nm);
@@ -227,7 +249,10 @@ export function longMan22GLB(E, opt = {}) {
   LM.tapArm = (side, target, nrm, t, tTouch, o = {}) => { const away = o.away ?? 0.7, d = away * sm(0, o.dur ?? 0.35, Math.abs(t - tTouch));
     const nn = nrm.clone().normalize(), tip = target.clone().addScaledVector(nn, d);
     const f = (o.f || nn.clone().negate()).clone().normalize(), palm = (o.palm || (Math.abs(f.y) > 0.8 ? v3(1, 0, 0) : v3(0, -1, 0))).clone();
-    const arm = wr => ({ at: wr, pole: o.pole, hand: { f, n: palm }, fingers: [[0.04, 0.05, 0.05], [1.5, 1.6, 1.4], [1.5, 1.6, 1.4], [1.5, 1.6, 1.4]], thumb: 1.2 });
+    // QA gate r1 (fix list): o.others / o.spread: the three tight hooks [1.5, 1.6, 1.4] side by side read as a garden RAKE in a wide
+    // lens (L33); act3 passes a half-curled, fanned claw there. Defaults unchanged (L12, L32 near the glass / the hat).
+    const oc = o.others || [1.5, 1.6, 1.4];
+    const arm = wr => ({ at: wr, pole: o.pole, hand: { f, n: palm }, fingers: [o.idx || [0.1, 0.16, 0.14], oc, oc, oc], spread: o.spread || 0, thumb: 1.2 });
     const wrist = tip.clone().addScaledVector(f, -5.4);
     for (let it = 0; it < 5; it++) { LM.pose({ ...o.base, arms: { ...(o.base.arms || {}), [side]: arm(wrist.clone()) } }); const tp = LM.tips(side)[0]; wrist.add(tip.clone().sub(tp)); clampReach(side, wrist); }
     return arm(wrist); };

@@ -202,7 +202,9 @@ function build(E) {
   LN[26] = { ...FLY, stage: (t, tag) => { hideCast(tag === 'below' ? ['dan', 'mia'] : []); if (tag === 'below') { CUR = highHold(t); people(CUR, t, { danFace: 'realise' }); }
     SET.stone22({ paint: 1, glow: tag === 'down' ? sm(W(26, 'glowed'), W(26, 'glowed') + 0.5, t) : 0.15, spot: 1 }); return {}; }, subs: [
     sp('below', 0, (A, t) => { const D = head('dan'); const S0 = SET.MAP.Stone22.clone(); const dir = S0.clone().sub(D).normalize(); return mv(D.clone().addScaledVector(dir, -2.6).add(v3(0.6, 1.4, 0)), D.clone().lerp(S0, 0.2), D.clone().addScaledVector(dir, -2.2).add(v3(0.5, 1.2, 0)), D.clone().lerp(S0, 0.35), ST(26), W(26, 'one'))(t); }, { drift: DF, wide: 60, exp: 0.7, fov: 88 }),   // verify: fov 88 (at 85 Mia's head grazed the right edge 93.9-94.1 s)
-    sp('down', 'one', (A, t) => mv(tn(0.4, 21, 2.5), tn(0, 0, -5.5), tn(0.3, 15.5, 0.5), tn(0, 0.5, -5.6), W(26, 'one'), ST(27))(t), { drift: DF, wide: 60, fov: 50, exp: 0.38, beats: [crash([26, 'down'], 0.72)] }),
+    // fix list (sets): the stone read tiny while DOWN glowed: the same look-down angle (~22 deg off vertical) from 15.5 -> 12.2 m up, aimed at the
+    // carving, the push landing ON 'white' (the stone face ~55 % of the frame width while it glows), then the crash on 'down' (DOWN fills the width)
+    sp('down', 'one', (A, t) => mv(tn(0.4, 15.5, 0.5), tn(0, 1.0, -5.5), tn(0.3, 12.2, -0.6), tn(0, 1.6, -5.5), W(26, 'one'), W(26, 'white'))(t), { drift: DF, wide: 60, fov: 50, exp: 0.38, beats: [crash([26, 'down'], 0.72)] }),
   ] };
   // L27 THE REVEAL: hard flash cuts on each phrase: the green bread (the L7 lens), the CLEAR YOUR DESK box (L14), Mia shaking on her
   // board (L10), Mia's "I'm... fine" face (L23); "They weren't lying down.": Daniel's face in the air, snap zoom on the second 'lying'.
@@ -297,10 +299,19 @@ function build(E) {
     const out = Rq.clone().multiplyScalar(sg), Bk = v3(0, 0, 1).applyQuaternion(CH.mayor.P.Torso.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
     // back: the finger from behind-above-outside (nrm up 0.5 / back 1 / out 0.7), the tip 8 cm under the torso top on its back face, 0.72
     // of the half width out: measured over L33 (every 0.1 s) tip ON the torso (-0.2 cm), 3.1 cm clear of the head, 2.6 cm of the raised arm
-    const nrm = o.back ? v3(0, 0.5, 0).addScaledVector(Bk, 1).addScaledVector(out, 0.7).normalize() : v3(0, 1, 0).addScaledVector(out, 0.55).normalize();
-    const target = (o.back ? top.clone().addScaledVector(up, -0.08).addScaledVector(out, ext(TB, Rq) * 0.72).addScaledVector(Bk, ext(TB, Bk)) : top.clone().addScaledVector(out, ext(TB, Rq) * 0.8)).addScaledVector(nrm, TIPR);
+    // QA gate r1: L32 the finger came straight DOWN onto the shoulder: in the 'tap' lens it stood up out of the top hat like a pole for
+    // 2.7 s and the touch hid behind the brim. Now it comes from behind-above on the lens' RIGHT (the tap lens' right / away axes,
+    // fixed in the world: R = (0.87, 0, -0.49), A = (-0.49, 0, -0.87)), the tip on the outer shoulder top, clear of the hat in frame.
+    const nrm = o.back ? v3(0, 0.5, 0).addScaledVector(Bk, 1).addScaledVector(out, 0.7).normalize() : v3(0, 1, 0).add(v3(0.87, 0, -0.49).multiplyScalar(1.1)).add(v3(-0.49, 0, -0.87).multiplyScalar(0.4)).normalize();
+    // (L32: the tip on the top of the outer ARM block (the R6 shoulder), 25 % of its half width in from its centre: on the torso top it
+    // touched by his jaw in the tap lens)
+    const AB = ['ArmL', 'ArmR'].map(k => SET.partBox('mayor', k)).sort((a, b) => a.c.distanceTo(top.clone().addScaledVector(out, side)) - b.c.distanceTo(top.clone().addScaledVector(out, side)))[0];
+    const target = (o.back ? top.clone().addScaledVector(up, -0.08).addScaledVector(out, ext(TB, Rq) * 0.72).addScaledVector(Bk, ext(TB, Bk))
+      : AB.c.clone().addScaledVector(up, ext(AB, up) + 0.012).addScaledVector(out, -0.25 * ext(AB, Rq))).addScaledVector(nrm, TIPR);
     const base = { p: tn(9, 0.02, -15), ry: PI + 0.5, drop: -2.4, hip: 0.5, spine: 0.35, head: [0.5, 0], legs: { L: tn(8, 0.02, -14), R: tn(10.5, 0.02, -16.5) }, arms: { L: { atRel: v3(-1.6, -14.6, 1.6), curl: 0.45 } } };
-    LM.root.visible = true; LM.pose({ ...base, arms: { ...base.arms, R: LM.tapArm('R', target, nrm, t, tT, { base }) } }); LM.root.userData.qaHeldBy = 'mayor'; chk('tapM' + Math.round(t * 4), 'tip-target', +LM.tips('R')[0].distanceTo(target).toFixed(3)); };
+    // QA gate r1: L33 the three tight hooks read as a garden rake: a half-curled, fanned claw; "slid away" now visibly withdraws (2.4 m over 1.1 s)
+    const tapO = o.back ? { base, others: [0.8, 1.0, 0.9], spread: 0.25, away: 2.4, dur: 1.1 } : { base, others: [0.8, 1.0, 0.9], spread: 0.25 };
+    LM.root.visible = true; LM.pose({ ...base, arms: { ...base.arms, R: LM.tapArm('R', target, nrm, t, tT, tapO) } }); LM.root.userData.qaHeldBy = 'mayor'; chk('tapM' + Math.round(t * 4), 'tip-target', +LM.tips('R')[0].distanceTo(target).toFixed(3)); };
   LN[32] = { ...DAWN, stage: (t, tag) => { hideCast(['mayor', 'dan']); SET.stone22({ paint: 0.2 }); SET.nightcap22(true); const tT = W(32, 'tap') + 0.05;
     st('dan', DP(), ryTo(DP(), MP()), t, 'brave');
     if (tag === 'yawn') SET.yawnWave22('mayor', MP(), PI - 0.3, t, {}); else { SET.tapFreeze22('mayor', MP(), PI - 0.3, t, tT, {}); tapMayor(t, Math.max(t, tT)); }
