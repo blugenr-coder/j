@@ -195,7 +195,7 @@ function build(E) {
   LN[8] = { ...NIGHT, stage: (t, tag) => { hideCast(['baker']);
     if (tag === 'reach') { SET.winState22('BAK', 'L', { lit: 1, open: 1, board: 1 }); const aw = ramp(t, W(8, 'pulled'), 0.25);
       SET.sleepOn22('baker', SET.roomBoard22('BAK', 'L'), t, { face: aw > 0.5 ? 'fright' : 'closed', awake: aw }); reachHouse('BAK', 'L', lerp(0.35, 1.0, sm(ST(8), W(8, 'pulled'), t)), { dist: 10, depth: 2.2, dy: -0.4 }); rimK(RIM_CLOSE); }
-    else { SET.winState22('BAK', 'L', { lit: 0.25, open: 1 }); const r = carryBoard('BAK', t, eio((t - W(8, 'board') + 0.25) / (ST(9) - W(8, 'board') + 0.25)));
+    else { SET.winState22('BAK', 'L', { lit: 0.25, open: 1 }); const r = carryBoard('BAK', t, eio((t - W(8, 'board') + 0.25) / (ST(9) - W(8, 'board') + 1.1)));
       SET.sleepOn22('baker', r.B, t, { face: 'fright', awake: 1, tremble: 1 }); SET.qaState22('baker', 'back', r.B); }
     return {}; }, subs: [
     sp('reach', 0, (A, t) => { const Wn = SET.win22('BAK', 'L'), c = Wn.win.clone(), o = Wn.out, r = Wn.right, hb = head('baker').add(v3(0, -0.3, 0)).addScaledVector(o, 0.15);
