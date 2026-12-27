@@ -1,0 +1,214 @@
+{
+ "_doc": "FIT CHECK justifications (docs/MODELS_12.md 11.4). node src/fit12.js prints only the items no 're' here matches; FIT_RAW=1 prints all. Each entry was looked at (scene query + a close still) before it went in.",
+ "floating": [
+  {
+   "re": "^tree1[38]\\.crown .*gap 0\\.0[5-9]",
+   "why": "far background crowns (tree13 / tree18, 130+ u away, above y 137): one leaf clump each 0.06-0.08 off its limb; never closer than 120 u to a camera"
+  }
+ ],
+ "penetration": [
+  {
+   "re": "^tree\\d+\\.crown .*INTO  tree\\d+\\.crown|^tree\\d+\\.crown .*INTO  tree\\d+\\.Trunk|^tree\\d+\\.Trunk .*INTO  tree\\d+\\.crown",
+   "why": "neighbouring trees' crowns (y 135+) grow into each other / round the next trunk: soft leaf clumps, tree positions are staging coordinates"
+  },
+  {
+   "re": "^(walkBranch|crackBranch2?|stormBranch|stormFork) .*INTO  tree\\d+\\.Trunk",
+   "why": "a branch's root grows out of the trunk: its first 1.1 u are inside the bark by design (no gap where it leaves the trunk)"
+  },
+  {
+   "re": "^(deck:\\S+|home\\.HomeDeck) .*INTO  tree\\d+\\.(Trunk|part\\d)|^tree\\d+\\.(Trunk|part\\d) .*INTO  (deck:\\S+|home\\.HomeDeck)",
+   "why": "the deck's bracket plates, knee braces and girder ends are let 0.06-0.28 into the bark (bolted in, no gap over the bark ridges)"
+  },
+  {
+   "re": "^home\\.home:house .*INTO  tree0\\.Trunk|^tree0\\.Trunk .*INTO  home\\.home:house",
+   "why": "the home cabin's two back knee braces are bolted into T0 (the house rig tears them out)"
+  },
+  {
+   "re": "^bridge:\\S+ .*INTO  (deck:|home\\.HomeDeck)|^(deck:\\S+|home\\.HomeDeck) .*INTO  bridge:|^bridge:homeStorm .*INTO  home\\.bt_lantern_post",
+   "why": "bridge end tie-ins: the last planks lie on the deck boards / fascia and the foot and hand ropes are wrapped round the anchor posts (0.1-0.3)"
+  },
+  {
+   "re": "^(ladderStorm .*INTO  deck:StormDeck|deck:StormDeck@1 .*INTO  ladderStorm)",
+   "why": "the ladder's side ropes are tied round the hatch header board (wraps)"
+  },
+  {
+   "re": "^stormFork .*INTO  deck:StormDeck@1",
+   "why": "the StormDeck rests on the fork branch that carries it (its girders bed 0.19 into the branch top); both are staging coordinates"
+  },
+  {
+   "re": "^walkBranch .*INTO  bridge:homeShop .*depth 0\\.0[5-6]",
+   "why": "a walk-branch leaf tip touches the homeShop foot rope (0.058); branch and bridge are staging coordinates"
+  },
+  {
+   "re": "^LanternString .*INTO  bt_lantern_post|^bt_lantern_post .*INTO  LanternString|^PaperLanterns#\\d+  INTO  bt_lantern_post .*depth 0\\.0[5-6]",
+   "why": "the paper-lantern strings are tied round the post's arm (0.12 wrap); two paper lanterns hang against the post lantern (0.05-0.06 touch)"
+  },
+  {
+   "re": "^Bunting .*INTO  (Group|Mesh)|^Mesh .*INTO  SignFrame",
+   "why": "bunting / sign cords tied round the pole tops (0.05 wraps)"
+  },
+  {
+   "re": "^home\\.HomeSupportRope",
+   "why": "the house rig's support rope in its t=0 pose (in the rest scene so the rig does not pop): tied to the deck back (0.1) and a loop snug on the bark ridges (0.054)"
+  },
+  {
+   "re": "^villageHouse[34] .*INTO  villageHouse[34] .*depth 0\\.09",
+   "why": "the eave tips of village houses 3 and 4 (lake GLB, house positions are village staging) cross by 0.097 at y 4.5 between the two houses, not visible from the square"
+  },
+  {
+   "re": "^cabin:t12_cabin_a .*INTO  deck:Deck@[68] .*depth 0\\.09",
+   "why": "(gone after the cabin_a bucket fix; kept for the record)"
+  },
+  {
+   "re": "^t12_(school|shop) .*INTO  tree[23]\\.Trunk|^tree[23]\\.Trunk .*INTO  t12_(school|shop)",
+   "why": "(r2-fit) the school / shop knee braces are bolted 0.37-0.39 into the T2 / T3 bark (like the home's braces); the 0.065 one is a T2 bark ridge over a brace end (r2-fit lenses 10 / 11)"
+  },
+  {
+   "re": "^Balloons .*INTO  deck:PartyDeck@4 .*depth 0\\.1[0-3]",
+   "why": "(r2-fit) the balloon strings are tied round the PartyDeck rail post tops (0.13 wrap; r2-fit lens 5)"
+  },
+  {
+   "re": "^LanternString .*INTO  Group .*depth 0\\.0[5-6]",
+   "why": "(r2-fit) the party lantern strings are tied round the bunting pole tops (0.055 wrap; r2-fit lens 6)"
+  },
+  {
+   "re": "^RopeBridgeStays .*INTO  (tree0\\.(Trunk|part\\d)|bridge:homeStorm)|^(tree0\\.(Trunk|part\\d)|bridge:homeStorm) .*INTO  RopeBridgeStays",
+   "why": "(r2-fit) homeStorm stay lashing (KIT.lashing): the turns are pressed onto T0's bark ridges (0.07-0.125 either way), and the stays' seizing rings / hitch are wrapped round the homeStorm hand ropes (0.07-0.09). The stay that ran 0.1 through the HomeDeck rail end post was fixed in bridges.js (r2-fit lens 7-9)"
+  },
+  {
+   "re": "^tree0\\.(Trunk|part\\d) .*INTO  home\\.HomeSupportRope",
+   "why": "(r2-fit) the r2 support-rope lashing turns lie on T0's bark ridges, so the ridges poke 0.06-0.085 into the turns (the other direction is justified above; r2-fit lens 12)"
+  }
+ ],
+ "barkNearMiss": [
+  {
+   "re": "^(deck:\\S+|home\\.HomeDeck|bridge:homeShop) .*stops 0\\.([0-2]\\d|30)\\d* short",
+   "why": "deck / bridge boards square-cut 0.03 clear of the bark around a round, ridged trunk (and 0.16 clear of a vine): the end gap is 0.05-0.3 across the board's width; the decks are carried by the brackets / girders, which the penetration list shows are in the bark"
+  },
+  {
+   "re": "^t12_trunk_lantern .*stops 0\\.[0-2]\\d* short",
+   "why": "the trunk lantern's glass / frame hang from the bracket arm 0.2-0.3 out from the bark (the bracket plate is on the bark)"
+  },
+  {
+   "re": "^VillageKerbs#\\d+ .*stops",
+   "why": "kerb stones near the tree flares (ground edging, not meant to touch the roots)"
+  },
+  {
+   "re": "^ladderStorm .*stormBranch",
+   "why": "the ladder's loose knotted rope ends hang over the storm branch (the knots rest on it; the frayed strands stop 0.07-0.27 above)"
+  },
+  {
+   "re": "^home\\.HomeSupportRope",
+   "why": "the rig rope's loop round T0 (a torus, the rig's own geometry): loose over the bark hollows"
+  },
+  {
+   "re": "^home\\.home:house .*tree0",
+   "why": "the home cabin's back wall 0.1-0.3 in front of T0's bark relief (the knee braces carry it)"
+  },
+  {
+   "re": "^RopeBridgeStays .*short of  tree0\\.(Trunk|part\\d)",
+   "why": "(r2-fit) the stay lashing's turns bridge T0's bark furrows (0.07-0.27 over the hollows), and its bracket bolts, eyes and frayed tails stand off the bark, as on HomeSupportRope (r2-fit lens 8)"
+  }
+ ],
+ "support": [
+  {
+   "re": "^VillageKerbs#\\d+ ",
+   "why": "kerb stones are set into the ground by design (y -0.075..-0.045: a low stone edging)"
+  },
+  {
+   "re": "^t12_washline .*gap median -0\\.0[7-9]",
+   "why": "the washing-line post footing stones are bedded 0.07-0.1 into the ground"
+  },
+  {
+   "re": "^(fs_stall|bt_lantern_post|home\\.bt_lantern_post|fs_picnic_table|ho_party|Group|Mesh) .*ymin (5[08]|6[26]|65\\.9|70)",
+   "why": "deck props: the few 'nothing below' / up to 0.2 samples are feet over the 0.02 board gaps or a corner over the deck edge (median gap 0-0.02)"
+  },
+  {
+   "re": "^cabin:t12_cabin_[ac] .*gap median 0 ",
+   "why": "cabin floors flush on the deck (median 0); the 'nothing below' samples are the roof eaves / stoop overhanging the deck edge"
+  },
+  {
+   "re": "^home\\.home:house .*gap median 0 ",
+   "why": "flush on the deck (median 0): the 'nothing below' samples are the porch eaves over the deck edge"
+  },
+  {
+   "re": "^home\\.HomeSupportRope",
+   "why": "rope end tied 0.1 into the deck back"
+  },
+  {
+   "re": "^cabin:t12_cabin_a .*nothing below (1[0-2])/",
+   "why": "(before the bucket fix: the pulley bucket hung 1.4 under the deck)"
+  },
+  {
+   "re": "^st_picket_fence .*gap median 0\\.0[0-2]",
+   "why": "fence flush on the ground (median 0-0.02); one end post foot stands on a kerb stone"
+  },
+  {
+   "re": "^nt_grass_tuft ",
+   "why": "grass blades bedded into the ground"
+  },
+  {
+   "re": "^t12_(school|shop|party) \\([^)]*\\)  ymin (69\\.98\\d*|58|66)  gap median 0(\\.0[01]\\d*)? ",
+   "why": "(r2-fit) the r2 school / shop / gazebo stand flush on their decks (median 0-0.012). The 'nothing below' samples are corners on board-gap lines (z 4.57 / 2.72 school, -11.08 shop, -36.49 gazebo steps), where the ray falls through the 0.02 gap with no joist under it. The school's 0.54 samples are the swing A-frame feet on the z -5.26 gap line above a girder (r2-fit lenses 0-4)"
+  },
+  {
+   "re": "^st_crates \\([^)]*\\)  ymin 58  gap median 0\\.0[01]\\d* min -0\\.00\\d max 0\\.5\\d* ",
+   "why": "(r2-fit) unchanged crate stack (shop deck). Its sample feet moved because the object ids shifted with the r2 objects: one corner over a board gap hits the girder 0.56 under it"
+  },
+  {
+   "re": "^cabin:t12_cabin_c \\([^)]*\\)  ymin 53\\.994  gap median 0\\.024 min -0\\.004 max 0\\.024 ",
+   "why": "(r2-fit) unchanged cabin, same min / max as before r2 (-0.004 / 0.024). The sample set moved with the object ids (median 0 -> 0.024, under tol); the 'nothing below' sample is a corner on a board-gap line"
+  },
+  {
+   "re": "^RopeBridgeStays ",
+   "why": "(r2-fit) hanging stay ropes, not a prop: their lowest 'feet' are the seizing rings round the homeStorm hand ropes (inside them by design)"
+  }
+ ],
+ "zfight": [
+  {
+   "re": "^(\\S+(?: \\([^)]*\\))?) / \\1  \\[(\\S*) / \\2\\]",
+   "why": "coplanar faces inside ONE mesh / material of an asset (plank strips on a crate face, flower petals, a merged rail, crown clumps): same colour and texture on both, nothing to see"
+  },
+  {
+   "re": "faces \\(all facing down\\)",
+   "why": "undersides only (sill / frame / stone bottoms on another part's bottom face): not seen from any camera in the film"
+  },
+  {
+   "re": "^(nt_bush_flower|nt_oak2|fs_picnic_table|fs_banner_pole|ho_shop|ho_party|cw_school|fs_stall|fs_bell_post|st_crates|villageHouse\\d) ",
+   "why": "inside other projects' GLBs (symlinked lake / boat / town assets, not rebuilt here): small trim-on-wall / petal-on-leaf overlaps of 2-40 faces; the visible one (window trim over the curtains of the lake houses) is fixed on our copy"
+  },
+  {
+   "re": "^bridge:\\S+ \\([^)]*\\) / (deck:\\S+ \\([^)]*\\)|walkBranch \\([^)]*\\))  \\[BridgePlanks / (\\S*Deck\\S*|)\\]  [12] faces",
+   "why": "the last bridge plank lies flat on the deck boards / rail sill, or a plank's underside on a walk-branch leaf (1-2 faces at the joint, under the plank's bevel)"
+  },
+  {
+   "re": "^tree\\d+\\.(Trunk|crown|part\\d) ",
+   "why": "1-2 faces where a limb root meets the trunk / crown (inside the bark relief)"
+  },
+  {
+   "re": "^home\\.HomeSupportRope",
+   "why": "the rig rope's two loops round T0 (the rig's own geometry, kept identical for no pop)"
+  },
+  {
+   "re": "^(cabin:t12_cabin_[abc]|home\\.home:house|villageWell) .*  [1-4] faces",
+   "why": "1-4 faces where a trim edge meets a wall / a beam end meets a post (t12 assets): sub-pixel at any camera"
+  },
+  {
+   "re": "^Balloons ",
+   "why": "balloon string ends at the tie point"
+  },
+  {
+   "re": "^cabin:t12_cabin_b \\([^)]*\\) / cabin:t12_cabin_b \\([^)]*\\)  \\[Cube_3 / Cube_4\\]  16 faces",
+   "why": "cabin_b's upper door / window: the glass pane's top and bottom edge strips (0.02 wide) flush with the frame's sill and lintel: horizontal, seen edge-on from any camera"
+  },
+  {
+   "re": "^t12_(shop|school) \\([^)]*\\) / t12_(shop|school) \\([^)]*\\)  \\[Cube\\d*(_\\d)? / Cube\\d*(_\\d)?\\]  [48] faces",
+   "why": "(r2-fit) inside the r2 school / shop GLBs: the shop's glass-door panes / a sill against corner trim (8 / 4 faces), and the school's cupola base inside the roof (4 faces). No flicker in the r2-fit crops (lenses 13 / 14)"
+  },
+  {
+   "re": "^bridge:schoolParty \\([^)]*\\) / bridge:schoolParty \\([^)]*\\)  \\[BridgePlanks / BridgeRopes\\]  1 faces",
+   "why": "(r2-fit) one face of an r2 netting knot lies on a plank edge (sub-pixel; r2-fit lens 15)"
+  }
+ ],
+ "ends": []
+}

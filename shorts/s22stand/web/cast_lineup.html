@@ -1,0 +1,66 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000;font:bold 22px sans-serif">
+<div style="position:relative"><canvas id="c"></canvas><div id="lab" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></div></div>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// Main-cast line-up: old (assets/rbx/av_<n>.glb + meta.json) vs new (assets/rbx/av2_<n>.glb + meta_cast_v2.json).
+// Faces painted like scene.js: CanvasTexture (skin colour + face PNG, flipY=false) on the *_Head mesh.
+// Panels (2x2): old front | new front | new 3/4 back view | new close-up with the "scared"/"evil" faces of the face plan.
+// ?w=2400&h=1600&names=daniel,dad,mayor,sophie,mom,friend
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const Q = new URLSearchParams(location.search), W = +(Q.get('w') || 2400), H = +(Q.get('h') || 1600), PW = W / 2, PH = H / 2;
+const NAMES = (Q.get('names') || 'daniel,dad,mayor,sophie,mom,friend').split(',');
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H);
+r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.setScissorTest(true);
+const s = new THREE.Scene(); s.background = new THREE.Color(0xcdb89a);
+s.add(new THREE.HemisphereLight(0xfff2e0, 0x6a5a40, 1.4)); const sun = new THREE.DirectionalLight(0xffe0c0, 2.6); sun.position.set(-6, 14, -12); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 }); s.add(sun);
+const back = new THREE.DirectionalLight(0xc0d0ff, 1.2); back.position.set(6, 8, 12); s.add(back);
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), new THREE.MeshStandardMaterial({ color: 0x8a9a6a })); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; s.add(gnd);
+// height reference lines (scene units = 0.407 * meta height * avatar studs)
+for (const [hh, col] of [[0.85, 0xff6060], [1.0, 0xffffff], [1.15, 0x6080ff]]) {
+  const y = 0.407 * 5 * hh; const m = new THREE.Mesh(new THREE.BoxGeometry(14, 0.01, 0.01), new THREE.MeshBasicMaterial({ color: col })); m.position.set(0, y, 0.6); s.add(m);
+}
+const j = async u => { try { const x = await fetch(u); return x.ok ? await x.json() : null; } catch (e) { return null; } };
+const oldMeta = await j('../assets/rbx/meta.json'), newMeta = await j('../assets/rbx/meta_cast_v2.json');
+const L = new THREE.TextureLoader(), imgs = {};
+const img = async p => { if (!(p in imgs)) { try { imgs[p] = (await L.loadAsync('../' + p)).image; } catch (e) { imgs[p] = null; } } return imgs[p]; };
+function headTex(skin, im) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = skin; g.fillRect(0, 0, 256, 256); if (im) g.drawImage(im, 0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t;
+}
+const loader = new GLTFLoader(), SC = 0.407, DX = 1.7;
+async function place(file, m, x, facePath, group) {
+  const g = (await loader.loadAsync('../assets/rbx/' + file)).scene;
+  g.scale.setScalar(SC * (m.height || 1)); g.position.set(x, 0, 0);
+  const skin = '#' + new THREE.Color().setRGB(...m.skin, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace);
+  const heads = [];
+  g.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; if (o.name.endsWith('_Head')) heads.push(o); });
+  const mk = async p => new THREE.MeshStandardMaterial({ map: headTex(skin, await img(p)), roughness: 0.6 });
+  for (const h of heads) h.material = await mk(facePath);
+  g.userData.setFace = async p => { const mt = await mk(p); heads.forEach(h => h.material = mt); };
+  group.add(g); return g;
+}
+const gOld = new THREE.Group(), gNew = new THREE.Group(); s.add(gOld, gNew);
+const xs = NAMES.map((n, i) => (i - (NAMES.length - 1) / 2) * DX), news = [];
+await Promise.all(NAMES.map(async (n, i) => {
+  if (oldMeta && oldMeta[n]) await place(`av_${n}.glb`, oldMeta[n], -xs[i], 'faces/neutral.png', gOld);
+  if (newMeta && newMeta[n]) news[i] = await place(`av2_${n}.glb`, newMeta[n], -xs[i], newMeta[n].faces?.neutral || 'faces/neutral.png', gNew);
+}));
+const cam = new THREE.PerspectiveCamera(28, PW / PH, 0.1, 200), lab = document.getElementById('lab');
+const label = (t, x, y, c = '#fff') => { const d = document.createElement('div'); d.textContent = t; Object.assign(d.style, { position: 'absolute', left: x + 'px', top: y + 'px', color: c, textShadow: '0 0 4px #000' }); lab.appendChild(d); };
+function panel(ix, iy, show, pos, look, title) {
+  gOld.visible = show === 'old'; gNew.visible = show !== 'old';
+  cam.position.set(...pos); cam.lookAt(...look); cam.updateMatrixWorld();
+  const vx = ix * PW, vy = (1 - iy) * PH; r.setViewport(vx, vy, PW, PH); r.setScissor(vx, vy, PW, PH); r.render(s, cam);
+  label(title, ix * PW + 14, iy * PH + 10, '#ffe');
+  if (iy === 0 || ix === 0) NAMES.forEach((n, i) => { const p = new THREE.Vector3(-xs[i], 0.1, 0).project(cam);
+    label(n, ix * PW + (p.x + 1) / 2 * PW - 30, iy * PH + (1 - p.y) / 2 * PH + 4, '#222'); });
+}
+panel(0, 0, 'old', [0, 1.8, -14.5], [0, 1.15, 0], 'OLD av_*  (meta.json heights)');
+panel(1, 0, 'new', [0, 1.8, -14.5], [0, 1.15, 0], 'NEW av2_*  (meta_cast_v2.json)');
+panel(0, 1, 'new', [7, 3.5, 11], [0, 1.0, 0], 'NEW  3/4 back');
+if (newMeta) await Promise.all(NAMES.map(async (n, i) => news[i] && news[i].userData.setFace(newMeta[n].faces?.[n === 'mayor' ? 'evil' : 'scared'] || 'faces/shock.png')));
+panel(1, 1, 'new', [0, 2.3, -9.5], [0, 1.95, 0], 'NEW  close: scared (mayor: evil)');
+window.READY = true;
+</script></body></html>

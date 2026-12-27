@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><body style="margin:0"><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const r = new THREE.WebGLRenderer({canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true}); r.setSize(540, 960);
+r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+const s = new THREE.Scene(); s.background = new THREE.Color(0xf0b070);
+s.add(new THREE.HemisphereLight(0xffe0c0, 0x604030, 1.2)); const sun = new THREE.DirectionalLight(0xffd0a0, 3); sun.position.set(20, 30, 20); sun.castShadow = true; s.add(sun);
+const L = new GLTFLoader(); const names = [];
+const add = async (f, x, z, sc, ry=0) => { const g = (await L.loadAsync('../assets/rbx/' + f)).scene; g.position.set(x, 0, z); g.scale.setScalar(sc); g.rotation.y = ry; s.add(g); g.traverse(n => { names.push(n.name); if (n.isMesh) { n.castShadow = n.receiveShadow = true; } }); return g; };
+await add('m_house_small.glb', 0, 14, 0.35); await add('m_lamp.glb', 5, 4, 0.3); await add('m_pine.glb', -8, 12, 0.25); await add('m_bush.glb', 4, 8, 0.4); await add('m_fence.glb', -4, 6, 0.35);
+const d = await add('av_daniel.glb', -1.5, 0, 0.5, Math.PI); const m = await add('av_mayor.glb', 1.5, 0, 0.5, Math.PI); await add('av_sophie.glb', 0, 1.5, 0.5, Math.PI);
+const fimg = await new THREE.ImageLoader().loadAsync('../faces/terror.png');
+const faceTex = (skin) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = skin; g.fillRect(0,0,256,256); g.drawImage(fimg, 0, 0, 256, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t; };
+s.traverse(n => { if (n.isMesh && /_Head$/.test(n.name)) n.material = new THREE.MeshStandardMaterial({ map: faceTex('#f5cdb0'), roughness: 0.6 }); });
+const gr = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({color: 0x6a8a4a})); gr.rotation.x = -Math.PI/2; gr.receiveShadow = true; s.add(gr);
+d.traverse(n => { if (n.name.includes('Right_Arm_joint')) n.rotation.x = -1.5; if (n.name.includes('Left_Arm_joint')) n.rotation.z = 1.2; if (n.name.includes('Left_Leg_joint')) n.rotation.x = 0.6; });
+const cam = new THREE.PerspectiveCamera(50, 540/960, 0.1, 500); cam.position.set(-1.5, 2.6, 5); cam.lookAt(-1.5, 2.2, 0);
+r.render(s, cam); window.NAMES = [...new Set(names)]; window.READY = true;
+</script></body></html>
