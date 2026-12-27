@@ -11,3 +11,12 @@
   PAR_TEST identity check on the project's new rigs.
 ## Speed
 - Ask for model quality up front, avoid two builds at once on the 4-core machine, reuse the model library between videos.
+## Story format rotation (user, 2026-12-27, from #25 on)
+- Alternate two formats, one per video:
+  A) "WE DO X BECAUSE OF Y": the whole town does a strange everyday thing because of a threat (#21 pushing, #22 We Sleep
+     Standing Up). The user wants these REALLY CREATIVE: an unusual, visual, funny habit nobody has done before.
+  B) "THE RULE IN A TOWN" with a creature/danger (#23 Never Look Back, #24 Get To The Bank).
+- #24 = B, so #25 = A, #26 = B, #27 = A ...
+- The twist rotation keeps going inside it: type 1 the feared thing protects, type 2 the safe thing is the trap,
+  type 3 the rule was missing a word. #23 = 1, #24 = 2, so #25 = 3, #26 = 1, #27 = 2 ...
+- Keep the blind twist tests (concepts + script); split clues across innocent-looking moments.
