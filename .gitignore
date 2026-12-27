@@ -12,3 +12,4 @@ node_modules/
 # development harness, not a page of the site, so it never ships.
 /pk-preview.html
 shorts/refs/
+shorts/voice_in/
