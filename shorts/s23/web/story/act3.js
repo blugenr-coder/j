@@ -477,6 +477,7 @@ function build(E) {
       const dry = !window.READY;
       satRestore(); SET.worldReset23 && SET.worldReset23(); hideAll(); PAR.reset(); if (WORM) WORM.reset(); PAR.root.userData.qaHeldBy = null;
       if (i >= 33) { SET.net23({ visible: false }); SET.netAnchors23(0); }
+      if (i >= 35 && SET.banner23) SET.banner23(1);
       SET.wallnet23({ visible: false });
       let A = {};
       if (!dry) A = ln.stage(t, spec.tag) || {};

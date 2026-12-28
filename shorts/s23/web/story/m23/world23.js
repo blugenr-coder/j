@@ -363,6 +363,10 @@ export function world23(E, opt = {}) {
       g.fillStyle = '#fff8e8'; g.font = 'bold 118px "DejaVu Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('NEVER LOOK BACK', w / 2, h / 2 + 4, w - 60); });
     const bg = new THREE.PlaneGeometry(13.6, 2.4, 24, 1); const Bp = bg.attributes.position; for (let i = 0; i < Bp.count; i++) { const u = Bp.getX(i) / 6.8; Bp.setY(i, Bp.getY(i) - 0.35 * (1 - u * u)); } bg.computeVertexNormals();
     const bmat = M(0xffffff, { map: bt, roughness: 0.85 }); bmat.name = 'Banner23'; if (SET.desat) SET.desat.Banner23 = 1;
+    // (user, ending L35-36: the town changed its rule, so the banner now reads TURN AROUND AND WAVE; SET.banner23(1); reset every frame)
+    const bt2 = ctex(1024, 192, (g, w, h) => { g.fillStyle = '#1f7a3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4d24a'; g.fillRect(0, 10, w, 8); g.fillRect(0, h - 18, w, 8);
+      g.fillStyle = '#fff8e8'; g.font = 'bold 96px "DejaVu Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TURN AROUND AND WAVE', w / 2, h / 2 + 4, w - 60); });
+    SET.banner23 = (on = 1) => { const m = on ? bt2 : bt; if (bmat.map !== m) { bmat.map = m; bmat.needsUpdate = true; } };
     const bm = new THREE.Group(); bm.position.copy(tn(0, y, z)); bm.name = 'banner23'; world.add(bm); T23.banner = bm;
     for (const r of [0, PI]) { const f = new THREE.Mesh(bg, bmat); f.rotation.y = r; f.position.z = r ? -0.01 : 0.01; f.castShadow = true; bm.add(f); }
     for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 9.2, 10), poleM); p.position.copy(tn(sx * 7.3, 4.6, z)); p.castShadow = true; world.add(p);
@@ -608,7 +612,7 @@ export function world23(E, opt = {}) {
   applyGlow('fdusk');
 
   // ================================================================================================ PER-FRAME DEFAULTS
-  SET.worldReset23 = () => { for (const h of HOME) { const o = h.o; if (o.parent !== h.parent) h.parent.add(o); o.position.copy(h.p); o.quaternion.copy(h.q); o.scale.copy(h.s); o.visible = h.v; }
+  SET.worldReset23 = () => { SET.banner23 && SET.banner23(0); for (const h of HOME) { const o = h.o; if (o.parent !== h.parent) h.parent.add(o); o.position.copy(h.p); o.quaternion.copy(h.q); o.scale.copy(h.s); o.visible = h.v; }
     for (const z of L.covers) SET.cover23(z, 0); for (const f of RESET) f(); };
   { const prev = SET.qaReset22; SET.qaReset22 = (...a) => { if (prev) prev(...a); SET.worldReset23(); }; }
   if (SET.groundSafe22) SET.groundSafe22(T23.floors.filter(f => /grass|cobble|walk|lane|circle/.test(f.name)), []);
