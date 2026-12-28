@@ -11,7 +11,15 @@
   PAR_TEST identity check on the project's new rigs.
 ## Speed
 - Ask for model quality up front, avoid two builds at once on the 4-core machine, reuse the model library between videos.
-## Story format rotation (user, 2026-12-27, from #25 on)
+## FORMAT FROM #26 ON: "WE NEVER STOP ___" (user, 2026-12-28; replaces the A/B rotation below)
+- Every new video is "In this town, we never stop [verb]-ing" (the #15 running format, the channel's best performer).
+- Each video picks a NEW, creative, visual verb (never repeat running). The whole town keeps doing it non-stop
+  because of a creature/danger; show the funny everyday consequences of never stopping.
+- Title pattern: "We Never Stop [Verb]ing" + emoji. Keep Daniel/Mia, house music, the #12/#13/#15 editing style.
+- Twist rotation still applies inside it: #26 = type 1 (feared thing protects), #27 = 2, #28 = 3, ...
+- #23, #24, #25 are finished in their existing formats first.
+
+## Story format rotation (SUPERSEDED from #26) (user, 2026-12-27, from #25 on)
 - Alternate two formats, one per video:
   A) "WE DO X BECAUSE OF Y": the whole town does a strange everyday thing because of a threat (#21 pushing, #22 We Sleep
      Standing Up). The user wants these REALLY CREATIVE: an unusual, visual, funny habit nobody has done before.
