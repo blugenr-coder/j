@@ -566,6 +566,15 @@ export function world23(E, opt = {}) {
         const s = (0.4 + 1.4 * age) * (age < 0.9 ? 1 : Math.max(0, 1 - (age - 0.9) / 0.4)) * (0.6 + 0.5 * hash(j + 3, k));
         _m.compose(_s.set(p.x + Math.cos(a) * r, p.y + 0.12 + 0.35 * age * hash(j + 11, k), p.z + Math.sin(a) * r), _q.identity(), v3(s, s * 0.75, s)); dustIM.setMatrixAt(k * NDu + j, _m); }
       dustIM.instanceMatrix.needsUpdate = true; };
+    // (fix23) DIRT: 2 slots x 26 dark wet clods flung up and out from a hole's rim (the worm breaking out: 27, 32), ballistic, they
+    // land on the street (p.y) and shrink away; pure in age
+    const NDi = 26, dirtIM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.065, 0), new THREE.MeshStandardMaterial({ color: 0x3a2a1f, roughness: 0.85 }), NDi * 2); dirtIM.frustumCulled = false; dirtIM.castShadow = true; dirtIM.name = 'fx23_dirt'; fxG.add(dirtIM);
+    FX.dirt = (p, age, k = 0, o = {}) => { if (age < 0 || age > 1.6) return; const R0 = o.r ?? 0.95;
+      for (let j = 0; j < NDi; j++) { const a = (j / NDi) * 2 * PI + hash(j, k + 20) * 0.5, vo = (o.out ?? 1.6) * (0.8 + 0.8 * hash(j + 31, k)), vu = (o.up ?? 3.6) * (0.55 + 0.6 * hash(j + 47, k)), t = age;
+        const r = R0 + vo * t, yb = p.y + 0.05 + vu * t - 4.9 * t * t, inHole = r < (o.hole ?? 1.15), y = inHole ? yb : Math.max(p.y + 0.04, yb), tl = (vu + Math.sqrt(vu * vu + 0.4)) / 9.8, f = inHole ? (yb > p.y - 1.5 ? 1 : 0) : (t < tl ? 1 : Math.max(0, 1 - (t - tl) / 0.5));   // (a clod still over the hole when it comes down falls back in)
+        const sc = (0.6 + 0.9 * hash(j + 61, k)) * f;
+        _m.compose(_s.set(p.x + Math.cos(a) * r, y, p.z + Math.sin(a) * r), _q.setFromEuler(new THREE.Euler(t * 9 + j, j * 1.3, t * 5)), v3(sc, sc * 0.8, sc)); dirtIM.setMatrixAt(k * NDi + j, _m); }
+      dirtIM.instanceMatrix.needsUpdate = true; };
     // PEBBLES: the cobble TREMBLE (20): grit chips hopping on the cobbles round c (pure in t)
     const NP = 40, pebIM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.045, 0), M(0x8a7e70), NP); pebIM.frustumCulled = false; pebIM.castShadow = true; pebIM.name = 'fx23_pebbles'; fxG.add(pebIM);
     FX.pebbles = (c, t, amp = 1) => { for (let j = 0; j < NP; j++) { const a = hash(j, 3) * 2 * PI, r = 0.25 + 1.6 * Math.sqrt(hash(j, 4)), f = 7 + 6 * hash(j, 5), ph = hash(j, 6) * 6.28;
@@ -581,7 +590,7 @@ export function world23(E, opt = {}) {
         const p = cv.getPoint(u), tg = cv.getTangent(u), s = amp * (1.4 - 0.9 * u) * Math.min(1, u * 8) * Math.min(1, (1 - u) * 10);
         _q.setFromUnitVectors(v3(0, 0, 1), tg); _m.compose(p, _q, v3(s, s, s)); waveIM.setMatrixAt(i++, _m); }
       waveIM.instanceMatrix.needsUpdate = true; };
-    FX.reset = () => { hideAll(sparkIM); hideAll(dustIM); hideAll(pebIM); hideAll(waveIM); };
+    FX.reset = () => { hideAll(sparkIM); hideAll(dustIM); hideAll(pebIM); hideAll(waveIM); hideAll(dirtIM); };
     FX.reset(); RESET.push(FX.reset);
   }
 

@@ -38,7 +38,7 @@ export function contact23(E, PAR, WORM) {
       // so the toes curl round the belly, far below the head (review23_1: at the chest the toes closed round the head)
       const lo = o.low ?? 0.45, up = B.ax[1], c = B.c.clone().addScaledVector(up, -lo * B.h[1]);
       const box = { c, ax: B.ax, h: B.h.map((h, i) => i === 1 ? h * (1 - lo) : h + pad) };
-      pose = PAR.carry({ ...k, p: PAR.carryP(C, k), t, box, close, avoid: [HB], beak: o.beak }); PAR.pose(pose);
+      pose = PAR.carry({ ...k, p: PAR.carryP(C, k), t, box, close, avoid: [HB], beak: o.beak, live: o.live ? id : null }); PAR.pose(pose);   // (fix23, o.live: his REAL part boxes at pose time are obstacles for the legs + toes (Pike's grabs; opt-in: Mia's hold has its toes ON her arms by design)
       head = clearOf(id, ['Head']).m; gl = PAR.gripClear('L', B); gr = PAR.gripClear('R', B); };
     const drop0 = o.drop ?? 2.35, ahead = o.ahead ?? 0.15;
     // the DROP (parrot hip -> torso): scanned upward from drop0 in 5 cm steps for the FIRST drop where the head is clear (legs, feet,

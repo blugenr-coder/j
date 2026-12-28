@@ -91,10 +91,10 @@ function build(E) {
     let r = null;
     // (hunt, o.stable: the grab pose is SOLVED with the toes closed (close 1: talonGrab23's drop scan is then the same every frame) and
     // the toes are opened by the blend afterwards: solved with close = w the first valid drop jumped mid-blend, the claw 0.65 m in a frame)
-    const grabFn = () => { r = SET.talonGrab23(id, C, o.ry ?? SOUTH, t, { face: o.face ?? 0, kick: o.kick ?? 0.6, mood: o.mood || 'fright', arms: o.arms, close: o.stable ? 1 : w, tilt: o.tilt });
+    const grabFn = () => { r = SET.talonGrab23(id, C, o.ry ?? SOUTH, t, { face: o.face ?? 0, kick: o.kick ?? 0.6, mood: o.mood || 'fright', arms: o.arms, close: o.stable ? 1 : w, tilt: o.tilt, live: o.live });
       // o.closeAt: the toes stay OPEN until the feet are round her, then close (0.3 s): _wrap's branches (closed-is-clear / bisect / open-back)
       // switch discretely while the box comes into range, the toe tips jumped 0.7 m
-      if (o.stable && r && r.pose.legs) { const wc = o.closeAt != null ? ramp(t, o.closeAt, 0.3) : w; for (const k of Object.keys(r.pose.legs)) { const l = r.pose.legs[k]; r.pose.legs[k] = { ...l, open: (o.openMax ?? 1) * (1 - wc), grip: l.grip ? { ...l.grip, close: wc } : l.grip }; } } };
+      if (o.stable && r && r.pose.legs) { const wc = o.closeAt != null ? ramp(t, o.closeAt, 0.3) : w; for (const k of Object.keys(r.pose.legs)) { const l = r.pose.legs[k]; r.pose.legs[k] = { ...l, open: (o.openMax ?? 1) * (1 - wc), grip: l.grip ? { ...l.grip, close: wc, spread: o.spread ? o.spread(t) : 0 } : l.grip }; } } };
     // (hunt, o.personW: the victim reacts on CONTACT, not while the toes are still 1 m off; at 0 the grab is still solved for the parrot)
     if (wp <= 0) { grabFn(); standFn(); } else SET.mix22([id], wp, standFn, grabFn);
     if (w <= 0) { PAR.pose(approach); return { C, w, r }; }   // (he already goes limp, the parrot is still on its approach)
@@ -126,7 +126,8 @@ function build(E) {
   const pikeStand = (t, k = 1, o = {}) => () => { SET.pikeTurn23('pike', o.p || PIKE, SOUTH, k, t, { gy: gyF, dist: o.dist ?? 0, case: false }); };   // (props are pooled per frame: carry23 ONCE, after the final pose)
   // his wife the baker AT THE BAKERY WINDOW: on the sidewalk under the striped awning, in front of the lit shop window, looking up the
   // street toward him (inside the glass she was unreadable at any street distance: shotlist OPEN 3)
-  const bakerWin = (t, face = 'fright') => { const p = tn(9.2, 0, 64.7); p.y = solidY(p.x, p.z, T0.y + 1.1); st('baker', p, 0.45, t, face, { gy: () => p.y }); };
+  const bakerWin = (t, face = 'fright') => { const p = tn(8.6, 0, 62.2);   // (fix23: 0.6 m out + 2.5 m toward him (was 9.2, 64.7): clear of the lamp post, bigger in the L2 'side' lens; x 8.0 put a foot over the walk edge: qa22 sink 12 cm)
+    p.y = solidY(p.x, p.z, T0.y + 1.1); st('baker', p, 0.45, t, face, { gy: () => p.y }); };
   // THE GRAB ON PIKE (0, 2): o.stand (the standing pose fn, default pikeStand(t)), o.u(t) (the dive's u), o.from (the dive start)
   // (qagate2, PW0: he goes limp PW0 s before the talons arrive: blending on contact, his arms swept through the OPEN back toe (ToeR4,
   //  up to 6.5 cm, 3 frames: L0 2.93, L2 9.87, vertex measure); the toes sat still, the arms moved)
@@ -140,12 +141,15 @@ function build(E) {
     // down onto him over the last 0.45 s: the body is never swept through him (qa22: the plain dive->grab mix put it 0.26 m into his torso)
     // (hunt: the hover's toes are plain OPEN (no grip box): with the box coming into range during the descent _wrap's open-back steps
     // flipped a toe 0.5 m in a frame; the grip only starts with the grab)
-    const noGrip = l => { const q = { ...l, open: 0.99 }; delete q.grip; return q; };
+    // (fix23, SPREAD: the feet land WIDE (up to 0.27 m out along each grip side) and clamp in as the toes close: his arms swinging limp
+    //  sweep where the solved hold puts the feet; a live-obstacle push alone (creature23 _leg) jumped 0.25 m in one frame at contact)
+    const SPR = tt => 0.27 * sm(tG - 0.25, tG + 0.02, tt) * (1 - sm(tG + 0.25, tG + 0.6, tt));
+    const noGrip = l => { const q = { ...l, open: 0.99 }; q.grip = l.grip && l.grip.out ? { out: l.grip.out, spread: SPR(t) } : undefined; if (!q.grip) delete q.grip; return q; };
     const hov = { ...g0.pose, p: g0.pose.p.clone().add(v3(0, 1.4 * (1 - sm(tA, tG, t)), 0)), legs: Object.fromEntries(Object.entries(g0.pose.legs || {}).map(([k, l]) => [k, noGrip(l)])) };
     const hv0 = g0.pose.p.clone().add(v3(0, 1.4, 0)), from = o.fromRel ? hv0.clone().add(o.fromRel) : o.from;
     const ap = t < tA ? PAR.mix(dive(hv0, u, { arc: o.arc ?? 1.2, from }), hov, ramp(t, tA - 0.35, 0.35)) : hov;
     // (hunt: stable drop; he goes limp on contact (tG .. + 0.25), THEN the toes close (tG + 0.25 .. + 0.55), THEN the lift (tested: closing earlier or while he is still mid-blend sends the toes 10-40 cm into his arms): mid-blend his arms went 14-24 cm into the closing toes)
-    PAR.reset(); return grabSeq('pike', stand, ap, t, tG, { C0: g0.C0, lift: o.lift ?? 7.5, dz: o.dz ?? -2, liftDur: o.liftDur ?? 1.5, stable: true, closeAt: tG + 0.25, liftAt: tG + 0.55, personW: tt => ramp(tt, tG - PW0, 0.25) });   // (qagate2: PW0)
+    PAR.reset(); return grabSeq('pike', stand, ap, t, tG, { C0: g0.C0, lift: o.lift ?? 7.5, dz: o.dz ?? -2, liftDur: o.liftDur ?? 1.5, stable: true, closeAt: tG + 0.25, liftAt: tG + 0.55, personW: tt => ramp(tt, tG - PW0, 0.25), live: true, spread: SPR });   // (fix23: live = his real arms are obstacles for the talons (creature23 _leg / _wrap))   // (qagate2: PW0)
   };
   const PK = L23.named.pike;
   LN[0] = { ...DUSK, stage: (t, tag) => {
@@ -209,7 +213,7 @@ function build(E) {
     sp('side', 0, (A, t) => { const p = pikeP(t); p.y = T0.y; return { P: p.clone().add(v3(-3.6, 2.5, -3.8)), L: p.clone().add(v3(3.1, 1.4, 6.5)) }; }, { drift: DS, wide: 40, fov: 62 }),
     // hunt: from the EAST, in front of his turned face: he turns TO the lens on 'turned', the parrot drops in from up-street (screen
     // right) onto him on 'gone', the case spins on the cobbles
-    sp('he', 'he', (A, t) => mv(tn(4.3, 2.4, 46.6), tn(-0.3, 2.3, 45.0), tn(4.9, 2.6, 47.2), tn(-0.3, 3.4, 44.6), W(2, 'he'), ST(3))(t), { drift: DS, wide: 30, fov: 72,   /* qagate2: lens 0.7 m higher: a green tree sat right behind Peter's head (read as green hair) */ beats: [crash([2, 'gone'], 0.65)] }),
+    sp('he', 'he', (A, t) => mv(tn(4.3, 2.4, 48.2), tn(-0.3, 2.3, 45.2), tn(4.9, 2.6, 48.8), tn(-0.3, 3.4, 44.8), W(2, 'he'), ST(3))(t),   /* fix23: lens 1.6 m further down-street (more in front of his face), look kept on him: the tree crown sat right behind his cap on 'turned' (green hair); now his cap is against the white house, the tree well to the right */ { drift: DS, wide: 30, fov: 72,   /* qagate2: lens 0.7 m higher: a green tree sat right behind Peter's head (read as green hair) */ beats: [crash([2, 'gone'], 0.65)] }),
   ] };
   // L3 "So nobody turns around. We walk home like robots." the kids walking home stiff-necked (robotWalk23), Daniel + Mia among them;
   // from the front walking backwards ahead of the group; small crash-in on 'robots'.

@@ -221,30 +221,56 @@ export function parrot23GLB(E, opt = {}) {
       let at = q.at ? q.at.clone() : null;
       const fk = q.pitch !== undefined || q.bend !== undefined;
       if (!at && !fk) at = root.localToWorld(v3(sx * 0.74, 0.31, 0.05));            // perched: the feet planted under p
-      if (at) {   // 2-bone IK hip -> heel -> foot pivot, the heel points BACK
-        const H = wpos(L.leg), Dv = at.clone().sub(H), d = Math.min(Dv.length(), (THIGH + TARS) * 0.995), dn = Dv.clone().normalize();
-        const x = (THIGH * THIGH - TARS * TARS + d * d) / (2 * d), h = Math.sqrt(Math.max(0, THIGH * THIGH - x * x));
-        const pole = (q.pole || back.clone().add(v3(sx * (q.out ?? 0.15), 0, 0).applyQuaternion(rootQ))).clone(); pole.sub(dn.clone().multiplyScalar(pole.dot(dn))).normalize();
-        const K = H.clone().addScaledVector(dn, x).addScaledVector(pole, h), F = H.clone().addScaledVector(dn, d);
-        aimJ(L.leg, K.clone().sub(H), back); aimJ(L.tar, F.clone().sub(K), back);
-      } else {
-        L.leg.quaternion.copy(Q(X, q.pitch ?? 0.3)).multiply(Q(Z, sx * (q.out ?? 0)));
-        L.tar.quaternion.copy(Q(X, -(q.bend ?? 0)));
-      }
-      // foot orientation: level + facing the root's forward (perched), or the sole toward q.sole (grip), or FK relative
-      let fq;
-      if (q.sole) { const yv = q.sole.clone().normalize().negate(); let zv = (q.fwd ? q.fwd.clone().negate() : back.clone()); zv.sub(yv.clone().multiplyScalar(zv.dot(yv))).normalize(); const xv = v3().crossVectors(yv, zv);
-        fq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xv, yv, zv)); }
-      else if (at && !q.footRel) fq = rootQ.clone().multiply(Q(X, q.foot ?? 0));
-      if (fq) setWorldQ(L.foot, fq); else L.foot.quaternion.copy(Q(X, (q.foot ?? 0)));
-      // toes
+      const place = at => {
+        if (at) {   // 2-bone IK hip -> heel -> foot pivot, the heel points BACK
+          const H = wpos(L.leg), Dv = at.clone().sub(H), d = Math.min(Dv.length(), (THIGH + TARS) * 0.995), dn = Dv.clone().normalize();
+          const x = (THIGH * THIGH - TARS * TARS + d * d) / (2 * d), h = Math.sqrt(Math.max(0, THIGH * THIGH - x * x));
+          const pole = (q.pole || back.clone().add(v3(sx * (q.out ?? 0.15), 0, 0).applyQuaternion(rootQ))).clone(); pole.sub(dn.clone().multiplyScalar(pole.dot(dn))).normalize();
+          const K = H.clone().addScaledVector(dn, x).addScaledVector(pole, h), F = H.clone().addScaledVector(dn, d);
+          aimJ(L.leg, K.clone().sub(H), back); aimJ(L.tar, F.clone().sub(K), back);
+        } else {
+          L.leg.quaternion.copy(Q(X, q.pitch ?? 0.3)).multiply(Q(Z, sx * (q.out ?? 0)));
+          L.tar.quaternion.copy(Q(X, -(q.bend ?? 0)));
+        }
+        // foot orientation: level + facing the root's forward (perched), or the sole toward q.sole (grip), or FK relative
+        let fq;
+        if (q.sole) { const yv = q.sole.clone().normalize().negate(); let zv = (q.fwd ? q.fwd.clone().negate() : back.clone()); zv.sub(yv.clone().multiplyScalar(zv.dot(yv))).normalize(); const xv = v3().crossVectors(yv, zv);
+          fq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xv, yv, zv)); }
+        else if (at && !q.footRel) fq = rootQ.clone().multiply(Q(X, q.foot ?? 0));
+        if (fq) setWorldQ(L.foot, fq); else L.foot.quaternion.copy(Q(X, (q.foot ?? 0)));
+        L.leg.updateMatrixWorld(true); };
+      const sp0 = at && q.grip && q.grip.out && q.grip.spread ? q.grip.spread : 0, AT = dd => at.clone().addScaledVector(q.grip.out, sp0 + dd);   // (fix23: grip.spread m out along grip.out: the act's landing spread)
+      place(sp0 ? AT(0) : at);
+      // (fix23, LIVE OBSTACLES: grip.live = the held person's id. Mid-blend (going limp) his REAL arms are not where the solved hold box
+      //  put them: the thigh / tarsus / foot swept 2-8 cm into his arm (L0 2.83, L2 9.80, L34 114.17, clashWorld tol 0). The foot target
+      //  slides OUT along grip.out by the least distance (bisection: continuous frame to frame) until leg + tarsus + foot clear his
+      //  live part boxes; at the full hold nothing overlaps, so nothing moves.)
+      const lb = q.grip && q.grip.live ? P._liveBoxes(q.grip.live) : null;
       const c = clamp01(q.curl ?? 0), op = clamp01(q.open ?? 0);
       const splay = { '1': 0.22, '2': 0.28, '3': -0.28, '4': -0.22 };
-      for (const n of ['1', '2', '3', '4']) { const T = L.toes[n];
-        T.a.quaternion.copy(rq(T.a)).multiply(Q(Y, sx * splay[n] * op)).multiply(Q(X, -lerp(0.0, 0.9, c) + 0.55 * op));
-        T.b.quaternion.copy(Q(X, -lerp(0.05, 1.0, c) + 0.2 * op)); T.c.quaternion.copy(Q(X, -lerp(0.05, 0.5, c) + 0.15 * op)); }
-      if (q.grip && q.grip.box) P._wrap(S, q.grip.box, clamp01(q.grip.close ?? 1), op, q.grip.avoid);
+      const toes = () => {
+        for (const n of ['1', '2', '3', '4']) { const T = L.toes[n];
+          T.a.quaternion.copy(rq(T.a)).multiply(Q(Y, sx * splay[n] * op)).multiply(Q(X, -lerp(0.0, 0.9, c) + 0.55 * op));
+          T.b.quaternion.copy(Q(X, -lerp(0.05, 1.0, c) + 0.2 * op)); T.c.quaternion.copy(Q(X, -lerp(0.05, 0.5, c) + 0.15 * op)); }
+        if (q.grip && q.grip.box) P._wrap(S, q.grip.box, clamp01(q.grip.close ?? 1), op, lb ? [...(q.grip.avoid || []), ...lb] : q.grip.avoid); };
+      P.lastPush = P.lastPush || {}; P.lastPush[S] = 0;
+      if (lb && at && q.grip.out) {
+        const hit = ms => { for (const m of ms) { const O = meshObb(m); for (const bx of lb) if (satSep(O, bx) < 0.012) return true; } return false; };
+        const least = (ok, lo, hi) => { if (!ok(hi)) return null; for (let it = 0; it < 12; it++) { const m = (lo + hi) / 2; if (ok(m)) hi = m; else lo = m; } return hi; };
+        // stage 1 (cheap): leg + tarsus + foot clear; stage 2: + the wrapped toes (an OPEN toe cannot always open back far enough to
+        // clear an arm swinging into it: the whole foot steps out instead)
+        let d = 0; if (hit(P._legMs(S))) { d = least(dd => { place(AT(dd)); return !hit(P._legMs(S)); }, 0, 0.6) ?? 0; place(AT(d)); }
+        toes();
+        if (hit(P._toeMs(S))) { const all = [...P._legMs(S), ...P._toeMs(S)];
+          const d2 = least(dd => { place(AT(dd)); toes(); return !hit(all); }, d, d + 0.6);
+          place(AT(d2 ?? d)); toes(); d = d2 ?? d; }   // (nothing clear within 0.6 m: left as stage 1 solved it)
+        P.lastPush[S] = d;
+      } else toes();
     },
+    // (fix23) the held person's live part boxes (torso, arms, head) at pose time, and leg S's own meshes without its toes
+    _liveBoxes(id) { if (!SET.partBox || !E.CH || !E.CH[id]) return null; return ['Torso', 'ArmL', 'ArmR', 'Head'].map(k => SET.partBox(id, k)); },
+    _toeMs(S) { const L = LG[S]; if (!L._tms) { L._tms = []; for (const n of ['1', '2', '3', '4']) L._tms.push(...meshesOf(L.toes[n].a)); } return L._tms; },
+    _legMs(S) { const L = LG[S]; if (!L._ms) { const toeN = new Set(); for (const n of ['1', '2', '3', '4']) L.toes[n].a.traverse(c => toeN.add(c)); L._ms = meshesOf(L.leg).filter(m => !toeN.has(m)); } return L._ms; },
     // the toes wrap the OUTSIDE of box B: each joint (proximal first) closes as far as the rest of the toe stays >= GRIP_CL away
     _wrap(S, B, close, op = 0, avoid = null) {
       const L = LG[S], sx = SIDES[S]; L.foot.updateMatrixWorld(true);
@@ -259,7 +285,8 @@ export function parrot23GLB(E, opt = {}) {
           let lo = open[j], hi = lim[j][1];     // lo is free (clear), hi = fully closed
           const ok = ang => { set(j, ang); if (ptsClear(toePts(T, from), B) < GRIP_CL) return false;
             for (let q = from; q < 3; q++) for (const m of own[q]) { const O = meshObb(m); for (const bx of boxes) if (satSep(O, bx) < 0.01) return false; } return true; };
-          if (!ok(lo)) { let a = lo, found = false; for (let q = 1; q <= 8 && !found; q++) { a = lo + 0.12 * q; if (ok(a)) found = true; }   // open further (back) until clear
+          if (!ok(lo)) { let a = lo, found = false, q = 1; for (; q <= 8 && !found; q++) { a = lo + 0.12 * q; if (ok(a)) found = true; }   // open further (back) until clear
+            if (found) { let l2 = a - 0.12, h2 = a; for (let it = 0; it < 8; it++) { const m = (l2 + h2) / 2; if (ok(m)) h2 = m; else l2 = m; } a = h2; }   // (fix23: bisected inside the 0.12 step: the opening follows a moving arm continuously)
             set(j, found ? a : lo); continue; }
           if (ok(hi)) { set(j, lerp(open[j], hi, close)); continue; }
           for (let it = 0; it < 14; it++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
@@ -333,7 +360,7 @@ export function parrot23GLB(E, opt = {}) {
     if (B) { const ax = B.ax, side = ax[0].clone().normalize(), fwd = ax[2].clone().normalize().negate();
       for (const [S, s] of [['L', -1], ['R', 1]]) { const sideW = side.clone().multiplyScalar(s);
         const foot = B.c.clone().addScaledVector(sideW, B.h[0] + 0.33 + GRIP_CL).add(v3(0, B.h[1] * 0.25, 0));
-        pose.legs[S] = { at: foot, sole: sideW.clone().negate(), fwd, grip: { box: B, close: o.close ?? 1, avoid: o.avoid }, open: 1 - (o.close ?? 1) }; } }
+        pose.legs[S] = { at: foot, sole: sideW.clone().negate(), fwd, grip: { box: B, close: o.close ?? 1, avoid: o.avoid, live: o.live, out: sideW.clone() }, open: 1 - (o.close ?? 1) }; } }
     return pose; };
   P.land = (o, u) => { const k = smt(0, 1, u), fl = flapCycle(o.t ?? 0, 1.4, 1 - k);
     return { p: o.p.clone().add(v3(0, (1 - k) * (o.h ?? 3.5), 0)), ry: o.ry ?? 0, pitch: lerp(0.75, 0.32, k), wing: 1 - smt(0.55, 1, u), flap: lerp(0.6 + fl.flap * 0.5, 0, k), flex: fl.flex,
@@ -430,14 +457,15 @@ export function worm23GLB(E, opt = {}) {
       // (qagate3: crease shading, see pose(): darker grey-pink in the groove between rings, pinker toward the head)
       if (!m.geometry.attributes.color) { const col = new Float32Array(pa.count * 3);
         for (let i = 0; i < pa.count; i++) { const d = rest[i * 3 + 1], u = Math.max(0, Math.min(1, d / SL - k)), cr = Math.pow(1 - Math.sin(Math.PI * u), 4), hp = 1 - smt(0.4, 2.6, d);
-          col[i * 3] = 1 - 0.30 * cr; col[i * 3 + 1] = (1 - 0.40 * cr) * (1 - 0.13 * hp); col[i * 3 + 2] = (1 - 0.38 * cr) * (1 - 0.11 * hp); }
+          const wt = 1 - 0.55 * (1 - smt(0, 1.6, d));   /* fix23: a darker, wet flesh tip (the snout leads out of the hole) */
+          col[i * 3] = (1 - 0.30 * cr) * (0.25 + 0.75 * wt); col[i * 3 + 1] = (1 - 0.40 * cr) * (1 - 0.13 * hp) * (wt - 0.1 * (1 - wt)); col[i * 3 + 2] = (1 - 0.38 * cr) * (1 - 0.11 * hp) * (wt - 0.08 * (1 - wt)); }
         m.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
       for (const mt of [].concat(m.material)) if (mt && /skin|saddle/i.test(mt.name || '')) mt.vertexColors = true;
       ms.push({ m, rest }); });
     segs.push({ n, ms, k }); }
   // (qagate3: every other mesh sharing a vertex-coloured skin material (the head collar) gets plain white colours: missing = black)
   root.traverse(n => { if (!n.isMesh || n.geometry.attributes.color) return; if (![].concat(n.material).some(mt => mt && mt.vertexColors)) return;
-    n.geometry = n.geometry.clone(); const nv = n.geometry.attributes.position.count, c = new Float32Array(nv * 3).fill(1); if (/^Head/.test(n.name) || /^Head/.test(n.parent && n.parent.name || '')) for (let i = 0; i < nv; i++) { c[i * 3 + 1] = 0.86; c[i * 3 + 2] = 0.88; } n.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); });
+    n.geometry = n.geometry.clone(); const nv = n.geometry.attributes.position.count, c = new Float32Array(nv * 3).fill(1); if (/^Head/.test(n.name) || /^Head/.test(n.parent && n.parent.name || '')) for (let i = 0; i < nv; i++) { c[i * 3] = 0.68; c[i * 3 + 1] = 0.47; c[i * 3 + 2] = 0.49; }   /* fix23: the collar a darker wet flesh (was 1 / 0.86 / 0.88: pale icing at the snout tip) */ n.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); });
   const head = J('Head'), lips = [], teeth = [];
   head.traverse(c => { if (/^Lip\d\d$/.test(c.name)) lips.push(c); if (/^Tooth\d_\d\d$/.test(c.name)) teeth.push(c); });
   const RQ = new Map(); for (const c of [...lips, ...teeth]) RQ.set(c, c.quaternion.clone());
@@ -485,8 +513,10 @@ export function worm23GLB(E, opt = {}) {
       //  (a) the head end TAPERS to a snout when the mouth is shut (head 0.6x, body back to full radius over 2.2 m) and flares to the
       //  full round maw as it opens; (b) the ring grooves shallower (0.075 -> 0.05 bulge) but SHADED (vertex colours, built once: a
       //  grey-pink crease between rings, a fleshier pink head end): annuli of flesh, not tyres / cream; (c) the lip beads in gum-red flesh, not pink sprinkles.)
-      const mo = clamp01(o.mouth ?? 0), HS = 0.6 + 0.4 * Math.pow(mo, 0.7);
-      const tpr = d => (HS + (1 - HS) * smt(0, 2.2, d)) * (1 - 0.16 * Math.exp(-Math.pow((d - 1.0) / 0.55, 2)) * smt(0.25, 0.5, mo));   // (qagate3: the open maw flares off a NECK: a trumpet, not a drum)
+      // (fix23: SNOUT FIRST. Short out of the hole (< 2-6 m) with the mouth shut, the head end tapers further (head 0.6 -> 0.35x, the
+      //  taper 2.2 -> 4 m long): a pointed snout with the clenched fangs at its tip breaks the street first, never a flat drum / cake)
+      const mo = clamp01(o.mouth ?? 0), sn = (1 - smt(2.0, 6.0, G.Hh)) * (1 - smt(0, 0.35, mo)), sn2 = (1 - smt(0.4, 2.0, G.Hh)) * (1 - smt(0, 0.35, mo)), HS = (0.6 + 0.4 * Math.pow(mo, 0.7)) * (1 - 0.42 * sn - 0.2 * sn2), TL = 2.2 + 1.8 * sn;   // (sn2: the first ~1 m out the tip is narrower still, a probing finger tip)
+      const tpr = d => (HS + (1 - HS) * smt(0, TL, d)) * (1 - 0.16 * Math.exp(-Math.pow((d - 1.0) / 0.55, 2)) * smt(0.25, 0.5, mo));   // (qagate3: the open maw flares off a NECK: a trumpet, not a drum)
       const grv = (d, k) => { if (k >= 8 && k <= 11) return 1; const u = clamp01(d / SL - k), bb = Math.pow(Math.sin(Math.PI * u), 0.65); return (1 + 0.05 * bb - 0.05 * 0.35) / (1 + 0.075 * bb - 0.075 * 0.35); };
       const swayOff = d => (sw ? Math.sin(sw + d * 0.8) * 0.28 * smt(0.3, 3.0, d) * (1 - smt(Hh * 0.75, Hh + 0.5, d)) : 0);
       const at = d => { const f = Math.max(0, Math.min(NSMP, d / total * NSMP)), i = Math.min(NSMP - 1, Math.floor(f)), w = f - i;
@@ -501,7 +531,7 @@ export function worm23GLB(E, opt = {}) {
         for (const { m, rest: r } of S.ms) { m.updateMatrixWorld(true); inv.copy(m.matrixWorld).invert(); const pa = m.geometry.attributes.position;
           for (let i = 0; i < pa.count; i++) { const dv = r[i * 3 + 1], Fi = at(Math.min(total, dv)), sc = tpr(dv) * grv(dv, S.k); wv.copy(Fi.p).addScaledVector(Fi.x, r[i * 3] * sc).addScaledVector(Fi.z, r[i * 3 + 2] * sc).applyMatrix4(inv); pa.setXYZ(i, wv.x, wv.y, wv.z); }
           pa.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); } }
-      const F0 = at(0); M4.makeBasis(F0.x, F0.t, F0.z); head.position.copy(F0.p); head.quaternion.setFromRotationMatrix(M4); head.scale.set(HS, HS, HS); head.visible = G.Hh > -G.depth - 0.5; head.traverse(n => { if (n.isMesh) n.visible = head.visible; });
+      const F0 = at(0); M4.makeBasis(F0.x, F0.t, F0.z); head.position.copy(F0.p); head.quaternion.setFromRotationMatrix(M4); head.scale.set(HS, HS * (1 + 1.1 * sn), HS);   /* fix23: the snout head stretched along its axis: the puckered gum-red lips + clenched fangs make a pointed tip */ head.visible = G.Hh > -G.depth - 0.5; head.traverse(n => { if (n.isMesh) n.visible = head.visible; });
       const m = clamp01(o.mouth ?? 0);
       for (const L of lips) L.quaternion.copy(RQ.get(L)).multiply(new THREE.Quaternion().setFromAxisAngle(Zax, lerp(1.05, -0.85, m)));
       for (const Tt of teeth) { const rg = Tt.userData.ring || 1; const jt = TJ.get(Tt); Tt.quaternion.copy(RQ.get(Tt)).multiply(new THREE.Quaternion().setFromAxisAngle(Zax, lerp(1.25 - 0.1 * rg, -0.5 + 0.12 * rg + jt[0], m))).multiply(new THREE.Quaternion().setFromAxisAngle(Xax, jt[1] * m)); }

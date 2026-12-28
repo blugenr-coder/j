@@ -91,10 +91,10 @@ function build(E) {
     let r = null;
     // (hunt, o.stable: the grab pose is SOLVED with the toes closed (close 1: talonGrab23's drop scan is then the same every frame) and
     // the toes are opened by the blend afterwards: solved with close = w the first valid drop jumped mid-blend, the claw 0.65 m in a frame)
-    const grabFn = () => { r = SET.talonGrab23(id, C, o.ry ?? SOUTH, t, { face: o.face ?? 0, kick: o.kick ?? 0.6, mood: o.mood || 'fright', arms: o.arms, close: o.stable ? 1 : w, tilt: o.tilt });
+    const grabFn = () => { r = SET.talonGrab23(id, C, o.ry ?? SOUTH, t, { face: o.face ?? 0, kick: o.kick ?? 0.6, mood: o.mood || 'fright', arms: o.arms, close: o.stable ? 1 : w, tilt: o.tilt, live: o.live });
       // o.closeAt: the toes stay OPEN until the feet are round her, then close (0.3 s): _wrap's branches (closed-is-clear / bisect / open-back)
       // switch discretely while the box comes into range, the toe tips jumped 0.7 m
-      if (o.stable && r && r.pose.legs) { const wc = o.closeAt != null ? ramp(t, o.closeAt, 0.3) : w; for (const k of Object.keys(r.pose.legs)) { const l = r.pose.legs[k]; r.pose.legs[k] = { ...l, open: (o.openMax ?? 1) * (1 - wc), grip: l.grip ? { ...l.grip, close: wc } : l.grip }; } } };
+      if (o.stable && r && r.pose.legs) { const wc = o.closeAt != null ? ramp(t, o.closeAt, 0.3) : w; for (const k of Object.keys(r.pose.legs)) { const l = r.pose.legs[k]; r.pose.legs[k] = { ...l, open: (o.openMax ?? 1) * (1 - wc), grip: l.grip ? { ...l.grip, close: wc, spread: o.spread ? o.spread(t) : 0 } : l.grip }; } } };
     // (hunt, o.personW: the victim reacts on CONTACT, not while the toes are still 1 m off; at 0 the grab is still solved for the parrot)
     if (wp <= 0) { grabFn(); standFn(); } else SET.mix22([id], wp, standFn, grabFn);
     if (w <= 0) { PAR.pose(approach); return { C, w, r }; }   // (he already goes limp, the parrot is still on its approach)
@@ -137,12 +137,15 @@ function build(E) {
     // down onto him over the last 0.45 s: the body is never swept through him (qa22: the plain dive->grab mix put it 0.26 m into his torso)
     // (hunt: the hover's toes are plain OPEN (no grip box): with the box coming into range during the descent _wrap's open-back steps
     // flipped a toe 0.5 m in a frame; the grip only starts with the grab)
-    const noGrip = l => { const q = { ...l, open: 0.99 }; delete q.grip; return q; };
+    // (fix23, SPREAD: the feet land WIDE (up to 0.27 m out along each grip side) and clamp in as the toes close: his arms swinging limp
+    //  sweep where the solved hold puts the feet; a live-obstacle push alone (creature23 _leg) jumped 0.25 m in one frame at contact)
+    const SPR = tt => 0.27 * sm(tG - 0.25, tG + 0.02, tt) * (1 - sm(tG + 0.25, tG + 0.6, tt));
+    const noGrip = l => { const q = { ...l, open: 0.99 }; q.grip = l.grip && l.grip.out ? { out: l.grip.out, spread: SPR(t) } : undefined; if (!q.grip) delete q.grip; return q; };
     const hov = { ...g0.pose, p: g0.pose.p.clone().add(v3(0, 1.4 * (1 - sm(tA, tG, t)), 0)), legs: Object.fromEntries(Object.entries(g0.pose.legs || {}).map(([k, l]) => [k, noGrip(l)])) };
     const hv0 = g0.pose.p.clone().add(v3(0, 1.4, 0)), from = o.fromRel ? hv0.clone().add(o.fromRel) : o.from;
     const ap = t < tA ? PAR.mix(dive(hv0, u, { arc: o.arc ?? 1.2, from }), hov, ramp(t, tA - 0.35, 0.35)) : hov;
     // (hunt: stable drop; he goes limp on contact (tG .. + 0.25), THEN the toes close (tG + 0.25 .. + 0.55), THEN the lift (tested: closing earlier or while he is still mid-blend sends the toes 10-40 cm into his arms): mid-blend his arms went 14-24 cm into the closing toes)
-    PAR.reset(); return grabSeq('pike', stand, ap, t, tG, { C0: g0.C0, lift: o.lift ?? 7.5, dz: o.dz ?? -2, liftDur: o.liftDur ?? 1.5, stable: true, closeAt: tG + 0.25, liftAt: tG + 0.55, personW: tt => ramp(tt, tG - PW0, 0.25) });   // (qagate2: PW0)
+    PAR.reset(); return grabSeq('pike', stand, ap, t, tG, { C0: g0.C0, lift: o.lift ?? 7.5, dz: o.dz ?? -2, liftDur: o.liftDur ?? 1.5, stable: true, closeAt: tG + 0.25, liftAt: tG + 0.55, personW: tt => ramp(tt, tG - PW0, 0.25), live: true, spread: SPR });   // (fix23: live = his real arms are obstacles for the talons (creature23 _leg / _wrap))   // (qagate2: PW0)
   };
   const PK = L23.named.pike;
   const ZC = L23.named.zoe, ZOE = gp(0.0, 86.0);
@@ -210,9 +213,11 @@ function build(E) {
   // (WORM.riseOut over 1.6 s from 'giant'), towering over Daniel + the netted parrot, tilt up with the rise; 'all': the round toothy
   // mouth opens (riseOut mouthAt 'mouth'), the wide with the parrot in frame for the comparison.
   const HOLE = () => coverC(L23.named.dan);
-  const worm27 = t => WORM && WORM.pose(WORM.riseOut(t, W(27, 'giant') - 0.2, { base: HOLE(), dur: 1.6, mouthAt: W(27, 'mouth') - 0.3, lean: v3(0, 0, -1.2), mouth0: 0.15, burst: true }));
+  const worm27 = t => WORM && WORM.pose(WORM.riseOut(t, W(27, 'giant') - 0.2, { base: HOLE(), dur: 1.6, mouthAt: W(27, 'mouth') - 0.3, lean: v3(0, 0, -1.2), mouth0: 0, burst: true }));   // (fix23: mouth0 0.15 -> 0: shut on the way out, the tapered snout + clenched fangs lead (the open stub read as a cake))
+  // (fix23) the dirt puff when the snout breaks out of the hole (2 dust slots, ~0.06 s before the tip clears the street)
+  const holePuff = (t, tE) => { if (t > tE) { const c = HOLE().add(v3(0, 0.02, 0)); SET.fx23.dirt(c, t - tE, 0, { r: 0.75, out: 2.6, up: 3.0 }); SET.fx23.dirt(c, (t - tE) * 0.9, 1, { r: 0.6, up: 3.8, out: 2.0 }); } };   // (dark wet clods flung off the rim, fast outward: they clear the pale body in a few frames; no dust balls: in the dark hole they read as white beads)
   LN[27] = { ...SUN, stage: (t) => { st('dan', DANH(), NORTH, t, t > W(27, 'worm') ? 'fright' : 'normal'); SET.pocketShoe23(true); PAR.pose(pinned(t)); SET.net23({ c: NETC(), dome: 4.6, drape: { target: PAR.root, pad: 0.2 } });   /* qagate1: draped (the plain dome let the head poke out, L26-28) */ SET.netAnchors23(0);
-    SET.cover23(L23.named.dan, 1, v3(1, 0, 0)); worm27(t); return {}; }, subs: [
+    SET.cover23(L23.named.dan, 1, v3(1, 0, 0)); worm27(t); holePuff(t, W(27, 'giant') - 0.08); return {}; }, subs: [
     sp('rise', 0, (A, t) => mv(tn(5.6, 1.3, 111.4), tn(-0.4, 2.6, 103.0), tn(6.4, 1.3, 112.0), tn(-0.4, 8.0, 101.0), ST(27), W(27, 'all'))(t), { drift: DS, wide: 50 }),
     // (hunt3: from the street the open mouth was only a crown seen edge-on: "All mouth" did not read. 'all' = up at the head, a little
     //  above the rim, tracking WORM.mouthC(): the ring of fangs + the dark red throat, the netted parrot + Daniel tiny below; 'bigger' =
@@ -364,7 +369,9 @@ function build(E) {
       //  stub that followed his feet up from the hole read as a cupcake through the whole 'whoosh' shot)
       const tB = W(32, 'the') - 0.05, lb = clamp((t - tB) / 0.4, 0, 1), ub = 1 - Math.pow(1 - lb, 3), rB = lerp(-0.35, R.rise, ub);
       const base = { ...R, rise: t < ts ? rB : lerp(rB, -0.35, sm(ts, ts + 1.4, t)) };
-      WORM.pose({ ...base, ...WORM.snap(t, tS) }); } return {}; }, subs: [
+      // (fix23: the burst comes up SHUT (the snout + clenched fangs lead: the open ring of fangs at the hole read as a cake with candles),
+      //  the maw opens over the last of the burst (tB + 0.15 .. + 0.35, by 'bites') and snaps on 'air'; a dirt puff at the hole)
+      WORM.pose({ ...base, mouth: WORM.snap(t, tS).mouth * sm(tB + 0.15, tB + 0.35, t) }); holePuff(t, tB + 0.02); } return {}; }, subs: [
     sp('whoosh', 0, (A, t) => mv(tn(5.4, 1.6, 113.0), tn(0, 4.0, 103.0), tn(5.8, 1.8, 113.6), tn(0, 7.0, 103.6), ST(32), W(32, 'the'))(t), { drift: DS, wide: 50 }),
     // (hunt3: the old lens sat 1 m up looking at the worm's flank: the mouth (7 m up) and the snap never showed. Now a crane that rides up
     //  with his sneakers (hunt3: aimed 0.8 m over the soles from 7 m out: him whole, head never cut, + the mouth under him; eased cap at 10.5 m), a little above the rim from the side: the open fangs under his
@@ -389,7 +396,7 @@ function build(E) {
     // (hunt3: Mia + Zoe were ~5 % of the frame width from the rim lens: unreadable on a phone. Now a push from the rim onto the two of
     //  them, landing by 'zoe' (faces ~12 % of the width, Mia's jump whole))
     sp('nest', 0, (A, t) => mv(tn(1.9, NF + 2.6, -37.4), tn(0.6, NF + 1.0, -41.8), tn(1.35, NF + 1.8, -39.3), tn(0.8, NF + 1.05, -41.9), ST(33), W(33, 'zoe'))(t), { drift: DF, wide: 30 }),
-    sp('pike', 'mr', (A, t) => mv(tn(-0.2, NF + 2.5, -38.6), tn(-1.7, NF + 1.2, -42.6), tn(-0.3, NF + 2.3, -39.1), tn(-1.7, NF + 1.2, -42.6), W(33, 'mr'), W(33, "it's"))(t), { drift: DD, wide: 30 }),
+    sp('pike', 'mr', (A, t) => mv(tn(-0.2, NF + 2.5, -38.6), tn(-1.40, NF + 1.2, -42.70), tn(-0.3, NF + 2.3, -39.0), tn(-1.17, NF + 1.2, -42.67), W(33, 'mr'), W(33, "it's"))(t), { drift: DD, wide: 30 }),   // (fix23: the look turned 4-8 deg right (solved on the head boxes): Mia's face was half out of the right edge; now Pike's face x 0.16-0.26, Mia's 0.82 (right edge <= 0.9), the kid behind her (k1) wholly out right, Zoe out)
     sp('bird', "it's", (A, t) => mv(tn(6.0, NF + 5.4, -31.6), tn(0, NF + 2.6, -43.0), tn(6.8, NF + 6.4, -30.4), tn(0, NF + 2.8, -43.0), W(33, "it's"), ST(34))(t), { drift: DF, wide: 40 }),
   ] };
   // L34 "Then I saw it again. The first night: Mr. Pike's next step, over an open drain.": THE SECOND LOOK: shot 0 replayed from
