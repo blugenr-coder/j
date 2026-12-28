@@ -12,7 +12,7 @@
 ## Speed
 - Ask for model quality up front, avoid two builds at once on the 4-core machine, reuse the model library between videos.
 ## FORMAT FROM #26 ON: "WE NEVER STOP ___" (user, 2026-12-28; replaces the A/B rotation below)
-- Every new video is "In this town, we never stop [verb]-ing" (the #15 running format, the channel's best performer).
+- LITERAL (user confirmed): title and hook always say "We Never Stop [Verb]ing". Every new video is "In this town, we never stop [verb]-ing" (the #15 running format, the channel's best performer).
 - Each video picks a NEW, creative, visual verb (never repeat running). The whole town keeps doing it non-stop
   because of a creature/danger; show the funny everyday consequences of never stopping.
 - Title pattern: "We Never Stop [Verb]ing" + emoji. Keep Daniel/Mia, house music, the #12/#13/#15 editing style.
