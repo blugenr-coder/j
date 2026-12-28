@@ -14,7 +14,7 @@
 ## FORMAT FROM #26 ON: "WE NEVER STOP ___" (user, 2026-12-28; replaces the A/B rotation below)
 - LITERAL (user confirmed): title and hook always say "We Never Stop [Verb]ing". Every new video is "In this town, we never stop [verb]-ing" (the #15 running format, the channel's best performer).
 - Each video picks a NEW, creative, visual verb (never repeat running). The whole town keeps doing it non-stop
-  because of a creature/danger; show the funny everyday consequences of never stopping.
+  because of a reason that does NOT have to be a creature: it can be anything really creative (a curse, a machine, the weather, the ground, a law, a sound...). Show the funny everyday consequences of never stopping.
 - Title pattern: "We Never Stop [Verb]ing" + emoji. Keep Daniel/Mia, house music, the #12/#13/#15 editing style.
 - Twist rotation still applies inside it: #26 = type 1 (feared thing protects), #27 = 2, #28 = 3, ...
 - #23, #24, #25 are finished in their existing formats first.
