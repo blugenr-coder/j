@@ -85,7 +85,7 @@ function build(E) {
   // u 0.76, then RAM.toss over 2.4 s: one back flip onto its back, the lift table keeps her clear); the Ram brakes to a stand on the
   // plaza (no slide: the gait is a function of distance), then at tau HIT = W(1,'steps') lunges 2.5 m and BUTTS THE DOOR (BOOM + the
   // new dent), recoils, and from W(1,'bank') turns (an arc r 5, a half turn) and bounds home with her clinging on its back.
-  const H = { vR: 5, vD: 4.0, Th: 3.4, uC: 0.31, uR: 0.76, fly: 2.4, lunge: 2.5, tl: 0.55 };
+  const H = { vR: 5, vD: 4.0, Th: 3.4, uC: 0.31, uR: 0.76, fly: 2.4, lunge: 5.0, tl: 0.8 };   // (fix24) lunge 2.5 -> 5.0 m over tl 0.55 -> 0.8 s: the Ram stops 2.5 m further up the plaza, so the scoop + lift happen in open air north of the banner (z 170.2) and the awning (she was lifted INTO the banner plane, hidden behind it, the pole and the awning)
   const HC = W(0, 'takes'), HIT = W(1, 'steps'), TURN = W(1, 'bank') - 0.1;
   const tStop = HC + 1.7, tLun = HIT - H.tl;
   const stopP = () => buttRoot().root.clone().add(v3(0, 0, -H.lunge));
@@ -244,9 +244,9 @@ function build(E) {
   ] };
   // L29 "And Mr. Platt wipes it shiny every morning. We're standing right in between." flash: Mr. Platt's rag circling the steel
   // (now it shines, glint allowed); "we're": the TOP-DOWN diagram: the Ram, Daniel + Mia, the door all on one straight line
-  LN[29] = { ...DUSK, stage: (t, tag) => { if (tag === 'rag') { const D = doorPt(-0.6, 3.0, { ...CLEARd, glint: 0.5, gpos: 0.3 + 0.2 * (t - ST(29)) }); SET.keys24(true); if (D) SET.wipe24('platt', { c: D.p, n: D.n }, t, { gy: gyW }); return { flash: 0.45 }; }
+  LN[29] = { ...DUSK, stage: (t, tag) => { if (tag === 'rag') { const D = doorPt(-0.6, 3.0, { ...CLEARd, glint: 0.5, gpos: 0.3 + 0.2 * (t - ST(29)) }); SET.keys24(true); if (D) SET.wipe24('platt', { c: D.p, n: D.n }, t, { gy: gyW, twist: 0.35, headYaw: 0.6 }); return { flash: 0.45 }; }
     reveal(t, 0.15); SET.chargeLine24(sm(W(29, "we're"), W(29, "we're") + 0.6, t)); T24.chargeLine.scale.x = 3.5; return {}; }, subs: [
-    sp('rag', 0, (A, t) => mv(tn(-3.5, 3.5, 173.1), tn(-0.5, 2.9, 175.9), tn(-3.2, 3.4, 173.5), tn(-0.5, 2.9, 175.9), ST(29), W(29, "we're"))(t), { drift: DD, wide: 10, fov: 60 }),
+    sp('rag', 0, (A, t) => mv(tn(2.1, 3.4, 175.35), tn(-0.4, 3.15, 175.3), tn(1.9, 3.35, 175.4), tn(-0.4, 3.15, 175.3), ST(29), W(29, "we're"))(t), { drift: DD, wide: 10, fov: 58, lmax: 6 }),   // (QA gate fix24) L.z 175.55 -> 175.3, P 0.15-0.2 m farther east: his face was cut by the right frame edge (92.6-94.4)   // (fix24) from his LEFT (east), in front of the steel: his bored face turned to the lens (wipe24 twist / headYaw), the rag circling on the shiny steel (the old lens from behind showed his face only in the reflection)
     sp('top', "we're", (A, t) => mv(tn(0, 25, 163.0), tn(0, 0, 165.8), tn(0, 21.5, 163.4), tn(0, 0, 166.0), W(29, "we're"), ST(30))(t), { drift: DF, wide: 40, fov: 70, lmax: 40 }),
   ] };
   // L30 "So I break the rule. I don't run inside." Daniel stops at the foot of the steps, fists closed, decided (face 30 %); Mia
@@ -270,7 +270,7 @@ function build(E) {
   // (jumpYank24), the latch lets go, the panel starts to swing
   const t31 = W(31, 'shove') - 0.1;
   const box31 = () => { const bt = T24.boxTop(); return bt.clone().setY(SET.gyRay24(bt.x, bt.z, bt.y + 0.3) + 0.015); };   // +1.5 cm: her lying body sank 3.1 cm (tolerance 3) into the crate lids
-  const mia31 = t => SET.tumble24('mia', tn(8.4, 0, 172.6), -PI / 2, box31(), t, t31, { head: v3(0, 0, 1), gy: gyW });
+  const mia31 = t => SET.tumble24('mia', tn(8.4, 0, 172.6), -PI / 2, box31(), t, t31, { head: v3(0, 0, 1), gy: gyW, up: 0, upDur: 0.5 });   // (fix24) up 0 / upDur 0.5: she sits up as she lands (from the plaza lens she lay feet-first: only her shoe soles read on 'alley')
   const latchP = () => { const lt0 = T24.latch.getWorldPosition(v3()), tip = SET.awning24(0).tip; return lt0.clone().add(v3(0.15, 0.25, -0.12)).lerp(tip, 0.01); };
   // (hunt3) the jump spot J (the latch, WEST column) is 11.5 m from the shove spot (east, by the alley): he stood at the shove spot
   // to the cut and jumped at J one frame later. Now he turns and RUNS west after the shove (out of the 'shove' lens by the cut), is
@@ -335,11 +335,11 @@ function build(E) {
       if (t < tR0) shv(); else if (t >= tR0 + 0.3) { run31(SHV31, d, PI / 2); groundStair('dan'); } else { SET.mix22(['dan'], ramp(t, tR0, 0.3), shv, () => run31(SHV31, d, PI / 2)); groundLow('dan'); } }   /* no re-ground in the mix: the shove lunge has a toe over the next riser and groundStair lifted him 0.28 m (qa22 float); both ends are grounded */   /* due west along the 0.6 m tread (z 172.0-173.0): a diagonal crossed the riser mid-stride, one foot over the lower step (qa22 float) */
     else { danAwn(t); awn(t); }
     approach33(t); return {}; }, subs: [
-    sp('shove', 0, (A, t) => mv(tn(12.6, 3.3, 167.4), tn(9.0, 1.5, 173.2), tn(14.0, 3.0, 168.0), tn(11.0, 1.3, 173.6), W(31, 'shove'), W(31, 'jump'))(t), { drift: DS, wide: 16, fov: 62 }),
+    sp('shove', 0, (A, t) => mv(tn(12.6, 3.3, 167.4), tn(9.0, 1.5, 173.2), tn(10.4, 3.5, 170.7), tn(11.2, 1.45, 173.8), W(31, 'shove'), W(31, 'jump'))(t), { drift: DS, wide: 16, fov: 62 }),   // (fix24) the lens follows her flight into the alley and ends high in front of the pile: she lands and sits up dazed ON the flat boxes, face to the lens (it drifted east to the alley's corner wall: only her soles read)
     sp('jump', 'jump', (A, t) => mv(tn(-7.5, 2.6, 167.5), tn(-4.3, 3.6, 173.6), tn(-7.8, 2.8, 168.2), tn(-4.3, 3.8, 173.6), W(31, 'jump'), ST(32))(t), { drift: DS, wide: 16, fov: 70 }),
   ] };
   LN[32] = { ...DUSK, stage: (t) => { SET.door24({ open: 0, ...CLEARd }); awn(t); danAwn(t);
-    SET.tumble24('mia', tn(8.4, 0, 172.6), -PI / 2, box31(), t, t31, { head: v3(0, 0, 1), gy: gyW });
+    SET.tumble24('mia', tn(8.4, 0, 172.6), -PI / 2, box31(), t, t31, { head: v3(0, 0, 1), gy: gyW, up: 0, upDur: 0.5 });
     approach33(t); return { shake: t > tDrop + 0.4 && t < tDrop + 0.9 ? 0.6 : 0 }; }, subs: [
     sp('slam', 0, (A, t) => mv(tn(9.0, 3.6, 159.5), tn(0, 5.0, 175), tn(8.6, 3.5, 160.5), tn(0, 5.0, 175), ST(32), W(32, 'the', 1))(t), { drift: DD, wide: 30, fov: 72, lmax: 10, beats: [crash([32, 'slams'], 0.3)] }),
     sp('gone', 'the#1', (A, t) => mv(tn(9.0, 4.0, 150.0), tn(0, 4.6, 172), tn(8.2, 4.2, 152.0), tn(0, 4.8, 172), W(32, 'the', 1), ST(33))(t), { drift: DF, wide: 50, fov: 80 }),
@@ -371,7 +371,7 @@ function build(E) {
     if (t < t1) { const g = RAM.gait({ gait: 'walk', from: e.p, ry: PI, s: -back * wb, s0: -back, sEnd: 0, ground: gyR, G: { L: 3.0 } }); P = { ...g, neck: [lerp(NOSEP.neck[0], RAM.CALM.neck[0], wb), 0], head: [lerp(e.head, RAM.CALM.head[0], wb), 0, 0], lidAll: lerp(0, RAM.CALM.lidAll, wb), ear: RAM.CALM.ear }; }
     else { const B0 = e.p.clone().add(v3(0, 0, -back)); const path = RAM.arcPath({ from: B0, ry0: PI, r: 6.5, ang: PI }); const x = t - t1, s = 2.2 * (x < 0.7 ? x * x / 1.4 : x - 0.35); P = RAM.walkHome({ path, s, s0: 0, ground: gyR }); }
     RAM.pose(P); };
-  LN[33] = { ...DUSK, stage: (t, tag) => { SET.door24({ open: 0, ...CLEARd }); SET.awning24(1); cower(t); SET.tumble24('mia', tn(8.4, 0, 172.6), -PI / 2, box31(), t, t31, { head: v3(0, 0, 1), gy: gyW });
+  LN[33] = { ...DUSK, stage: (t, tag) => { SET.door24({ open: 0, ...CLEARd }); SET.awning24(1); cower(t); SET.tumble24('mia', tn(8.4, 0, 172.6), -PI / 2, box31(), t, t31, { head: v3(0, 0, 1), gy: gyW, up: 0, upDur: 0.5 });
     if (t < W(33, 'it') - 0.35) canvas33(t); else home33(t); return {}; }, subs: [
     sp('skid', 0, (A, t) => mv(tn(9.5, 2.6, 164.5), tn(0, 5.5, 176), tn(9.0, 2.6, 165.5), tn(0, 5.5, 176), ST(33), W(33, 'sniff'))(t), { drift: DS, wide: 45, fov: 76, lmax: 20 }),
     sp('under', 'sniff', (A, t) => mv(tn(3.2, 2.65, 175.5), tn(-1.4, 2.0, 175.1), tn(3.15, 2.6, 175.5), tn(-1.4, 1.95, 175.1), W(33, 'sniff'), W(33, 'it'))(t), { drift: DN, wide: 14, fov: 52 }),   // in the pocket's open east end, over his head: the -x ray leaves the pocket (qa22 boxed-in)
@@ -385,9 +385,12 @@ function build(E) {
   // the 34 replay starts at tau -0.74 (before act1's frame 0): no bags (bagsAt hangs them in the air before tau -0.35 and one fell
   // 0.7 m in a frame through her arm) and no run-in townsfolk (their RUNPATH corner (-3.4, 173.4) is on the column plinth: v3 / v8
   // jumped 0.7-1.4 m up onto it in one frame, qa22). The door gap (openAt) is kept.
+  // (fix24) COPY of act1's SCOOPL (the hook's close scoop lens: 5-7 m north-west of her, riding up with her torso); keep in step with act1
+  const SCOOPL = t => { const k = eio((t - W(0, 'it')) / (W(1, 'bus') - W(0, 'it'))), c = torsoC(DOVE), h = RAM.headC();
+    return { P: tn(-7.6 + 0.6 * k, 0, 162.9 + 0.3 * k).setY(Math.max(T0.y + 2.0, 0.8 * c.y + 0.2 * T0.y + 1.0) + 2.0), L: c.clone().lerp(h, 0.22).add(v3(0, 0.35, 0)) }; };   // (QA gate fix24) +2.0 m: at the old height the awning's front rail ran exactly into the Ram's eye (3.9-4.6 s, L7 29.0, L34 114.3-114.9: a pole skewering the eye)
   LN[34] = { ...DUSK, stage: (t) => { const tau = t - off34; hookAt(tau, { bags: false, haul: false, door: { ...CLEAR, glint: 0.4, gpos: 0.5, open: 0.03 } }); return { flash: 0.35 }; }   /* (QA gate r1) the hook's openAt (0.3 ajar until HIT - 1) turned the steel ~26 deg away from the street, so the Second Look's door mirrored the plaza houses and never the Ram: here the door is held shut (a hair open, constant over the line: no step), and the Ram's own reflection fills it on 'huge' */, subs: [
     sp('behind', 0, (A, t) => { const hc = RAM.headC(); return { P: hc.clone().add(v3(3.4, 1.5, -4.6)), L: tn(2.2, 5.0, 176) }; },   /* (QA gate r3) aimed 2.2 m east: with the Ram now 4 m behind her (vR 5) Mrs. Dove was a cut lilac arm in the bottom-right corner (109.8-110.3); she now stays out of frame below the horns until the 'mrs' sub, seen only in the door's reflection */ { drift: DS, wide: 60, fov: 70, fov1: 42, ease: 'inout', lmax: 12 }),   // (hunt3) beside the right horn at eye height, fov 70 -> 42: the door (its reflection) grows huge
-    sp('mrs', 'mrs', (A, t) => { const k = eio((t - off34 - (HC - 0.29)) / 2.0); return { P: tn(-11.6 - 3.6 * k, 2.2 + 3.0 * k, 157.0 + 4.5 * k), L: RAM.headC().add(torsoC(DOVE)).multiplyScalar(0.5).add(v3(0, 0.3, 0)) }; }, { drift: DS, wide: 60, fov: 56, lmax: 6, beats: [crash([34, 'dove'], 0.55)] }),   // (hunt3) act1's TAKES lens on the replay clock: she was 10 m away and tiny
+    sp('mrs', 'mrs', (A, t) => SCOOPL(t - off34), { drift: DF, wide: 60, fov: 60, lmax: 12, beats: [crash([34, 'dove'], 0.85)] }),   // (fix24) act1's new SCOOPL on the replay clock (the old TAKES lens lifted her behind the horn + the banner pole)   // (hunt3) act1's TAKES lens on the replay clock: she was 10 m away and tiny
   ] };
   // L35 "Next day, we found her on a mountain ledge, eating a banana. Alive." DAYLIGHT: the family + townsfolk climbing the zig-zag
   // path toward the ledge; 'eating': Mrs. Dove sitting on the ledge (ledgeSit24), munching the banana, annoyed but fine

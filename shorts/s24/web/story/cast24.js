@@ -288,6 +288,15 @@ export function cast24(E) {
   // ------------------------------------------------------------------------------------------------ 5 pose helpers
   K.U = { sm, cl, lerp, fwdOf, rightOf, ryFacing, rotJ, zeroJ, hsh, GY, SZ, once, upd, take, partMesh };
   installPoses24(E, K.U);
+  // (fix24) Dad's chin-curtain beard (cast17 dad_beard, also the material of cast18's half beard) read GREY (0x65574d x the light-grey
+  // vertex AO) at the L9 night window and from behind at L22: a dark brown, matte, like his buzz cut
+  if (CH.dad) CH.dad.g.traverse(n => { if (n.isMesh && n.name === 'dad_beard') { n.material.color.set(0x3a2516); n.material.roughness = 1.0; n.material.needsUpdate = true; } });
+  // (fix24) the av2_dad shirt texture has a grey patch at the top of the BACK (u 0.124-0.158, v 0.52-0.73 of the 2048x1024 map): from
+  // behind (L22 'my', the hall lens) it read as a grey beard ring under his head. Painted over with the plaid itself, two pattern
+  // periods (92 px) to the left (measured: mean abs error 2.4 / 255 against the bands above and below the patch)
+  if (CH.dad) CH.dad.g.traverse(n => { if (!n.isMesh || n.name !== 'dad_Torso' || !n.material.map || n.material.map.userData.fix24) return; const mp = n.material.map, im = mp.image;
+    if (!im || !im.width || typeof document === 'undefined') return; const k = im.width / 2048, cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+    const c2 = cv.getContext('2d'); c2.drawImage(im, 0, 0); c2.drawImage(cv, (254 - 92) * k, 532 * k, 70 * k, 214 * k, 254 * k, 532 * k, 70 * k, 214 * k); mp.image = cv; mp.userData.fix24 = true; mp.needsUpdate = true; });
   once('ready', 'platt', !!CH.platt, 'half', !!CH.half, 'dove', !!CH.dove, 'worn', Object.keys(K.worn).filter(k => K.worn[k]), 'faces', Object.keys(IMG24).length, 'h', Object.fromEntries(['dan', 'mia', 'mom', 'dad', 'dove', 'platt', 'half'].filter(i => CH[i]).map(i => [i, +SET.bodyH(i).toFixed(2)])));
   return K;
 }
@@ -520,13 +529,14 @@ export function installPoses24(E, U) {
   const faceWall = (id, ry, Pc, N, armK, dp, poseFn, gyF = SET.gy) => { const AS = k => { if (k !== 'both') return armL(id, k); const a = armL(id, 'ArmL'), b = armL(id, 'ArmR'); return { O: a.O.clone().add(b.O).multiplyScalar(0.5), Lh: a.Lh }; }; let p = Pc.clone().addScaledVector(N, 1.2 * SZ(id)); for (let n = 0; n < 4; n++) { p.y = gyF(p.x, p.z); poseFn(p); const { O, Lh } = AS(armK);
       const d = O.clone().sub(Pc).dot(N); p.addScaledVector(N, dp * Lh - d); const lat = O.clone().sub(Pc); lat.addScaledVector(N, -lat.dot(N)); lat.y = 0; p.sub(lat.multiplyScalar(0.9)); } p.y = gyF(p.x, p.z); poseFn(p); return p; };
   // SET.wipe24(id, D, t, o): WIPING THE DOOR in slow circles (6, 29 flash): D = { c (a point ON the steel), n (its outward normal,
+  // (fix24) o.twist (torso yaw, rad) / o.headYaw / o.headP: he wipes without looking at the steel, his face turned to a side lens (L6 / L29); the arm + rag are solved after the twist
   // toward him) }. He faces the door; the RAG under his right palm, its wiping face ON the steel (+3 mm) every frame (the hand is
   // solved on the arm's reach sphere x the plane, nearest the circle point: no float, no dig-in); circles o.r (0.25 m) at o.hz (0.8).
   // Left hand loose, keys on the belt, earbuds in, 'bored', a slow sway. o.gy. Returns { ch, rag, X (circle point), err (m) }
   SET.wipe24 = (id, D, t, o = {}) => { const { N, e1, e2 } = planeBasis(D.n), ry = ryFacing(N.clone().negate().setY(0)), face = faceOf(id, o, 'bored');
     const sr = CH[id].sc, rb = K.pools.rag && K.pools.rag[0].userData.box, ragT = rb ? rb.max.y - rb.min.y : 0.13;   // the rag's thickness (its wiping face = local y 0, the bunch up +y)
     const body = p => { const ch = still(id, p, ry, t, face, o); zeroJ(id); const sw = Math.sin(t * 0.9 + hsh(id) * 5);
-      rotJ(id, 'Torso', -0.04, 0.03 * sw, 0.015 * sw); rotJ(id, 'Head', -0.18, -0.12 + 0.05 * sw, 0.06); SET.aim(id, 'ArmL', 0.08, 0, -0.06); upd(id); ground(id, o); };
+      rotJ(id, 'Torso', -0.04, 0.03 * sw + (o.twist ?? 0), 0.015 * sw); rotJ(id, 'Head', -0.18 + (o.headP ?? 0), -0.12 + 0.05 * sw + (o.headYaw ?? 0), 0.06); SET.aim(id, 'ArmL', 0.08, 0, -0.06); upd(id); ground(id, o); };
     const hz = o.hz ?? 0.8, r = o.r ?? 0.25, a = t * 2 * PI * hz;
     // the circles are drawn by the ARM (the R6 arm is rigid, the hand end on a sphere round the shoulder): swing a0 + A cos, raise
     // b0 + B sin (b0 a little OUT so the arm block never swings into his narrow suit), and the stance set so the deepest point of the
@@ -734,7 +744,7 @@ export function installPoses24(E, U) {
   // (o.h) sideways onto the flat box pile, rolling onto her back, landing ON the pile top (Ptop = a point on it, o.n its normal, head
   // toward o.head), then sitting up dazed (from t0 + dur + 0.5, 0.8 s, eased) on the pile. qa: 'air' in flight, 'lie' / 'seat' after.
   SET.tumble24 = (id, P0, ry0, Ptop, t, t0, o = {}) => { const u = tumbleU(t, t0, o), N = (o.n || v3(0, 1, 0)).clone().normalize(), hd = (o.head || fwdOf(ry0)).clone(), face = faceOf(id, o, 'scared');
-    const dur = o.dur ?? 0.75, tUp = t0 + dur + 0.5;
+    const dur = o.dur ?? 0.75, tUp = t0 + dur + (o.up ?? 0.5);   // (fix24) o.up: the delay before she sits up (default 0.5 s), o.upDur: the sit-up blend (default 0.8 s)
     const standF = () => { still(id, P0, ry0, t, face, o); zeroJ(id); SET.aim(id, 'ArmL', 0.3, 0, -0.3); SET.aim(id, 'ArmR', 0.3, 0, 0.3); upd(id); ground(id, o); };
     const onTop = () => { upd(id); const m = minAlongParts(id, ['Torso', 'Head', 'LegL', 'LegR'], Ptop, N); CH[id].g.position.addScaledVector(N, 0.004 - m); upd(id);
       // (review 2) the body lies ON the top; an arm that would dip under it is swung up off the surface (resting on the arms held her torso 0.18 m in the air)
@@ -742,7 +752,7 @@ export function installPoses24(E, U) {
     const lieF = () => { SET.lieOn22(id, Ptop.clone().addScaledVector(N, 0.25 * SZ(id) * 0.407), N, hd, t, { face, armUp: 0.6, knee: 0.35, surf: o.surf }); onTop(); };
     const sitF = () => { const ry1 = ryFacing(hd.clone().negate().setY(0)); SET.sitOn(id, Ptop, ry1, t, { face: faceOf(id, o, 'wide'), seatNow: Ptop }); rotJ(id, 'Head', 0.05, 0, 0.1); upd(id); { const m = minAlongParts(id, ['Torso', 'LegL', 'LegR'], Ptop, N); CH[id].g.position.addScaledVector(N, 0.004 - m); upd(id); } };
     if (t < t0) { standF(); return { ch: CH[id], u: 0 }; }
-    if (u >= 1) { SET.mix22(id, sm(tUp, tUp + 0.8, t), lieF, sitF); { upd(id); const m = minAlongParts(id, ['Torso', 'LegL', 'LegR'], Ptop, N); CH[id].g.position.addScaledVector(N, 0.004 - m); upd(id); }   // (review 2) the blend stays ON the top (mid-mix she rose 0.15 m)
+    if (u >= 1) { SET.mix22(id, sm(tUp, tUp + (o.upDur ?? 0.8), t), lieF, sitF); { upd(id); const m = minAlongParts(id, ['Torso', 'LegL', 'LegR'], Ptop, N); CH[id].g.position.addScaledVector(N, 0.004 - m); upd(id); }   // (review 2) the blend stays ON the top (mid-mix she rose 0.15 m)
       SET.qaState22(id, t > tUp + 0.4 ? 'seat' : 'lie', o.surf || null); return { ch: CH[id], u: 1 }; }
     standF(); const A = snap(id), Ca = CH[id].P.Torso.getWorldPosition(v3()); lieF(); const Bs = snap(id), Cb = CH[id].P.Torso.getWorldPosition(v3());
     const w = sm(0, 1, u); apply(id, A, Bs, w); const C = Ca.clone().lerp(Cb, w); C.y += (o.h ?? 0.7) * Math.sin(PI * u);

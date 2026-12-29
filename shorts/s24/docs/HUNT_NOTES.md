@@ -158,3 +158,51 @@ Still open:
 - L34 110-112: the shot is a horn plus the door, and Mrs. Dove is seen only small in the reflection.
 - L13-14: Mia's book arms are clear only through the autofix (info only).
 - The full film was not re-rendered after the last L3, L24, L34 and L37 lens edits; those were checked only with 540x960 grabs and the probe.
+
+
+## Fix pass fix24 (the QA gate r3 open list)
+
+Work dir /tmp/claude-0/s/949951425115/scratchpad/s24/fix (before/ and after/ 540x960 grab sheets, qa_*.log). Voice + timing untouched
+(sha256 checked after the pass). No 1080 render.
+
+Fixed:
+- Hook 3.6-5.2 (act1 + act3 copy, H.lunge 2.5 -> 5.0, tl 0.55 -> 0.8): the Ram now stops 2.5 m further up the plaza, so the scoop +
+  lift happen in open air north of the banner (she had been lifted into the banner plane z 170.2, behind its pole and the awning). A new
+  SCOOPL lens (act1; a copy in act3) on 'it'..'bus' (L0 'takes' + a `cont` entry in L1): 5-7 m north-west of her, riding up with her
+  torso. Measured her screen height 0.34-0.53 of the frame (was ~0.08-0.13), no blockers but her own horn hold. Frame 0 keeps its
+  layout (Ram / Dove / lens unchanged; the bank + banner sit ~2.5 m farther). L7 replay and L34 'mrs' use SCOOPL on their replay clock.
+- L31 'alley': Mia sits up as she lands (tumble24 o.up 0, new o.upDur 0.5) and the 'shove' lens ends high in front of the pile
+  (P 10.4, 3.5, 170.7 -> L 11.2, 1.45, 173.8): her face reads from 99.45 (h 0.27-0.43, unobstructed). The corner pillar no longer covers her.
+- L22 'jams': a new insert sub 'jamin' ('jams'..'my'): close on the hand + plaid cuff squeezed between the steel edge and the ring, then
+  the old over-shoulder 'jam' from 'my'.
+- L21: the 'wheel' lens moved to the plaza side, off his right: the spokes no longer fan out from his head.
+- Dad's beard: dad_beard colour 0x3a2516 (dark brown), roughness 1. The grey ring seen from behind at L22 was NOT the beard: it was a grey
+  patch in the av2_dad shirt texture at the top of the back; cast24 paints it over at load with the plaid itself (2 pattern periods left).
+- L9 window: lens pulled back (h + (-0.35, 0.35, -3.6)), lmax 5: the head is no longer huge behind the bars.
+- L6 'wipe' + L29 'rag': wipe24 now takes twist / headYaw (0.35 / 0.6): Mr. Platt turns his head and chest toward the lens while wiping,
+  and the lens sits on his left at z 175.4: his whole face reads in every frame.
+- L10: a new 'crushed' sub: a high 3/4 move on the flattened truck from 'crushed' to the line end.
+
+Checked, not changed: 'air dad' (qa22 info, d 1.175, 34.9-78.9): he stands on the hall floor (PLAT, gyHall), which the probe's street
+raycast does not see; no visible float in L9 / L21 / L22 grabs.
+- qa22 STEP 0.0333 on LINES 0-1, 6-7, 9-10, 21-22, 28-29, 31-34: FLAGGED 0, page errors 0 on every range (the first L22 insert lens
+  stood in line with the banner's west pole against the inner column, cam-inside 'boxed in' 70.57-71.13: moved 0.45 m east, re-run clean).
+- build/hooves24.json regenerated (cut is now 76 shots; 132 plants). Old file kept as build/hooves24.pre-fix24.json.
+
+## QA gate after fix24 (independent reviewer)
+
+Work dir /tmp/claude-0/s/949951425115/scratchpad/s24/gate (qa_all/, st_10|50|90/, fine/, final/, v/ sheets). qa22 whole film
+STEP 0.0333 (before the gate edits): FLAGGED 0, page errors 0 (21 sub-threshold 1-3 fr items, info air dad as before).
+
+Fixed in this gate (camera only, keys unchanged):
+- SCOOPL (act1 + act3 copy): +2.0 m higher. The awning's front rail ran exactly into the Ram's eye on screen (hook 3.9-4.6, L7 29.0,
+  L34 114.3-114.9: read as a pole skewering the eye). Now the rail passes behind the horn/forehead; Mrs. Dove still large.
+- L1 'bus': P z -1.4 m. The lens stood 0.4-0.6 m from the bank's west portico column (blurred grey slab down the right edge, 5.1-5.4;
+  pre-existing, worse before).
+- L29 'rag': L.z 175.55 -> 175.3, P 0.15-0.2 m farther east: Mr. Platt's face was cut by the right frame edge (92.6-94.4).
+- L6 'wipe': L.z 175.5 -> 175.3: his face touched / was cut by the right edge late in the shot (24.4-25.5).
+Re-probed (STEP 0.0333): LINES 0-7, 6, 29-34: FLAGGED 0, page errors 0. Stills re-made: out/screens_user/01-18 + sheet.jpg,
+docs/review/final_sheet.jpg, out/sheet_1-3.jpg. Luma min 83.2 (L37 90 %).
+
+Seen, accepted: the awning pull cord shows behind Platt's head in L6/L29 (in-world, sets up L31); L21 shows Platt from behind
+(face not visible, spokes clear); L22 'jamin' is a hand-only insert; Mrs. Dove's feet line up with a column top for a moment in the lift.

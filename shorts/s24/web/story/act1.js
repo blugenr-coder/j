@@ -84,7 +84,7 @@ function build(E) {
   // u 0.76, then RAM.toss over 2.4 s: one back flip onto its back, the lift table keeps her clear); the Ram brakes to a stand on the
   // plaza (no slide: the gait is a function of distance), then at tau HIT = W(1,'steps') lunges 2.5 m and BUTTS THE DOOR (BOOM + the
   // new dent), recoils, and from W(1,'bank') turns (an arc r 5, a half turn) and bounds home with her clinging on its back.
-  const H = { vR: 5, vD: 4.0, Th: 3.4, uC: 0.31, uR: 0.76, fly: 2.4, lunge: 2.5, tl: 0.55 };   // (QA gate r3) vR 7 -> 5: the Ram ~4 m behind her at frame 0 (was 11 m); doveRun below faces her DOWNHILL (ry PI, she ran backwards)
+  const H = { vR: 5, vD: 4.0, Th: 3.4, uC: 0.31, uR: 0.76, fly: 2.4, lunge: 5.0, tl: 0.8 };   // (fix24) lunge 2.5 -> 5.0 m over tl 0.55 -> 0.8 s: the Ram stops 2.5 m further up the plaza, so the scoop + lift happen in open air north of the banner (z 170.2) and the awning (she was lifted INTO the banner plane, hidden behind it, the pole and the awning)   // (QA gate r3) vR 7 -> 5: the Ram ~4 m behind her at frame 0 (was 11 m); doveRun below faces her DOWNHILL (ry PI, she ran backwards)
   const HC = W(0, 'takes'), HIT = W(1, 'steps'), TURN = W(1, 'bank') - 0.1;
   const tStop = HC + 1.7, tLun = HIT - H.tl;
   const stopP = () => buttRoot().root.clone().add(v3(0, 0, -H.lunge));
@@ -210,6 +210,12 @@ function build(E) {
   // (crash-in, held inside lmax 6), the bank, the awning and the banner behind; the lift starts. (The old high wide saw only wool.)
   const XD = () => RAM.headC().add(torsoC(DOVE)).multiplyScalar(0.5);
   const TAKESL = (t, t0) => { const k = eio((t - t0) / 2.0); return { P: tn(-11.6 - 3.6 * k, 2.2 + 3.0 * k, 157.0 + 4.5 * k), L: XD().add(v3(0, 0.3, 0)) }; };   // the drift WEST keeps the banner + its pole off her lift (and ends 1.7 m clear of the plaza lamp at (-16, z 160))
+  // (fix24) SCOOPL: the hook's scoop + lift + toss read CLOSE (verify: on the old TAKESL she was ~5-8 % of the frame, lifted behind the
+  // banner, its west pole and the awning). Lens 5-7 m north-west of her, a little below her torso, riding up with it (0.8 of her
+  // height) and easing 0.5 m in: her face, the horn under her arms and the Ram's eye beside her, the banner + bank behind her (the
+  // Ram now stops 2.5 m further up the plaza: H.lunge 5). Keyed on W(0,'it') .. W(1,'bus') (L1 runs on with cont).
+  const SCOOPL = t => { const k = eio((t - W(0, 'it')) / (W(1, 'bus') - W(0, 'it'))), c = torsoC(DOVE), h = RAM.headC();
+    return { P: tn(-7.6 + 0.6 * k, 0, 162.9 + 0.3 * k).setY(Math.max(T0.y + 2.0, 0.8 * c.y + 0.2 * T0.y + 1.0) + 2.0), L: c.clone().lerp(h, 0.22).add(v3(0, 0.35, 0)) }; };   // (QA gate fix24) +2.0 m: at the old height the awning's front rail ran exactly into the Ram's eye (3.9-4.6 s, L7 29.0, L34 114.3-114.9: a pole skewering the eye)
   const TAKES = [tn(-14, 9.0, 150), tn(-1, 4.0, 167), tn(-13, 8.4, 152), tn(-1, 4.3, 167.5)];
   // S04 BOOM: low from the north-east between the columns: the forehead INTO the door at 'steps' (the dust ring, the shudder), the
   // recoil and the turn on 'bank'. (The old low east lens saw the wool + legs; from the west the portico columns block it.)
@@ -217,13 +223,14 @@ function build(E) {
   // L0 "In this town, when the Ram comes down the mountain, it takes whoever's outside."
   LN[0] = { ...DUSK, stage: (t) => { hookAt(tau1(t)); return {}; }, subs: [
     sp('hook', 0, (A, t) => HOOKLENS(t), { drift: DS, wide: 60, fov: 80, lmax: 30 }),
-    sp('takes', 'it', (A, t) => TAKESL(t, W(0, 'it')), { drift: DS, wide: 60, fov: 76, lmax: 6, beats: [crash([0, 'takes'], 0.55)] }),
+    sp('takes', 'it', (A, t) => SCOOPL(t), { drift: DF, wide: 60, fov: 60, lmax: 12 }),   // (fix24) close on her from the north-west, riding up with her: the scoop, the lift, the toss (runs on into L1 until 'bus')
   ] };
   // L1 "It's bigger than a bus. Last week it took Mrs. Dove, ten steps from the bank." 'bus': side-on from the WEST plaza at full size
   // (bigger than a bus), Mrs. Dove flipping high over it; 'last': close on its back as she lands and clings on; 'steps': the BOOM
   // (forehead into the door, dent + ring + shudder), the turn on 'bank'
   LN[1] = { ...DUSK, stage: (t) => { hookAt(tau1(t)); return {}; }, subs: [
-    sp('bus', 0, (A, t) => mv(tn(-9.4, 2.4, 174.6), tn(0, 6.5, 166), tn(-9.0, 2.7, 174.2), tn(0, 6.5, 166), ST(1), W(1, 'last'))(t), { drift: DF, wide: 60, fov: 84, lmax: 30 }),   // (hunt1) LOW from the west end of the steps, south of the west banner pole: the Ram huge over the lens, its face + horn + yellow eye on 'bus' with the pole beside it (from z 163.5 the pole + awning hid its head), Mrs. Dove flipping over its back. (x < -10.2, z > 171 is inside the Bank24 west block: qa22 cam-inside)
+    { ...sp('takes', 0, (A, t) => SCOOPL(t), { drift: DF, wide: 60, fov: 60, lmax: 12 }), cont: true },   // (fix24) SCOOPL runs on through the line start: she flips up over the head toward the lens; the cut comes on 'bus'
+    sp('bus', 'bus', (A, t) => mv(tn(-9.4, 2.4, 173.2), tn(0, 6.5, 166), tn(-9.0, 2.7, 172.8), tn(0, 6.5, 166), ST(1), W(1, 'last'))(t), { drift: DF, wide: 60, fov: 84, lmax: 30 }),   // (QA gate fix24) z -1.4 m: the lens stood 0.4-0.6 m from the bank's west portico column (a blurred grey slab down the right edge on 'bus', 5.1-5.4 s)   // (hunt1) LOW from the west end of the steps, south of the west banner pole: the Ram huge over the lens, its face + horn + yellow eye on 'bus' with the pole beside it (from z 163.5 the pole + awning hid its head), Mrs. Dove flipping over its back. (x < -10.2, z > 171 is inside the Bank24 west block: qa22 cam-inside)
     sp('took', 'last', (A, t) => { const S = RAM.seat(), k = eio((t - W(1, 'last')) / (W(1, 'steps') - W(1, 'last'))); return { P: S.clone().add(v3(8.5 - 1.0 * k, 5.2, -5.0 + 1.0 * k)), L: S.clone().add(v3(0, 0.9, 0.5)) }; }, { drift: DD, wide: 40, fov: 62, lmax: 12 }),
     sp('boom', 'steps', (A, t) => mv(BOOM[0], BOOM[1], BOOM[2], BOOM[3], W(1, 'steps'), ST(2))(t), { drift: DD, wide: 50, fov: 70, lmax: 7, beats: [crash([1, 'steps'], 0.6)] }),
   ] };
@@ -283,21 +290,22 @@ function build(E) {
   // SET.mix22; the one rag slides from the steel into his fist): an R6 face pressed to the steel never reads from any lens (the old
   // 'bored' crash-in pushed on the back of his head)
   const PLATT_BRY = -0.55;
+  const PLATT_LOOK = { twist: 0.35, headYaw: 0.6 };   // (fix24) he wipes WITHOUT looking at the steel: torso + head turned east to the side lens (his face never read from behind / side-on)
   const platt6 = t => { const D = doorPt(-0.75, 3.0, DIM); SET.keys24(true); if (!D) return; const w = SET.ramp22(t, W(6, 'most') - 0.25, 0.6); let rA = null, rB = null, pA = null, oA = null, oB = null;
-    const fA = () => { const r = SET.wipe24('platt', { c: D.p, n: D.n }, t, { gy: gyW, r: 0.34 }); rA = r.rag; pA = CH.platt.g.position.clone(); if (rA) oA = rA.position.clone().sub(SET.hand('platt', 'ArmR')); };
+    const fA = () => { const r = SET.wipe24('platt', { c: D.p, n: D.n }, t, { gy: gyW, r: 0.34, ...PLATT_LOOK }); rA = r.rag; pA = CH.platt.g.position.clone(); if (rA) oA = rA.position.clone().sub(SET.hand('platt', 'ArmR')); };
     const fB = () => { SET.stand24('platt', pA || CH.platt.g.position.clone(), PLATT_BRY, t, 'bored', { gy: gyW }); rB = SET.rag24('platt', 'ArmR'); if (rB) oB = rB.position.clone().sub(SET.hand('platt', 'ArmR')); };
     if (w <= 0) fA(); else if (w >= 1) { fA(); if (rA) rA.visible = false; fB(); }
     else { SET.mix22('platt', w, fA, fB); if (rA && rB) { rA.position.copy(SET.hand('platt', 'ArmR').add(oA.clone().lerp(oB, w))); rA.quaternion.slerp(rB.quaternion, w); rA.updateMatrixWorld(true); rB.visible = false; } } };   // the rag rides the blended HAND (a straight lerp went through his chest: qa22 prop)
   LN[6] = { ...DUSK, stage: (t, tag) => { platt6(t); ['v20', 'v21', 'v22'].filter(i => CH[i]).forEach((id, k) => run(id, tn(-5.2 - 1.6 * k, 0, 150.5 + k * 2.2), SOUTH + 0.25, t - ST(6) + k * 0.3, { arms: 'flail', speed: 3.1 }));   // (act1 audit) from z 150: they reached the steps (snaps) and ran through Platt at 27 s
     return {}; }, subs: [
-    sp('wipe', 0, (A, t) => { const k = eio((t - ST(6)) / (W(6, 'most') - ST(6))); return { P: tn(-3.7 + 0.3 * k, PLAT + 2.5, 174.15 + 0.25 * k), L: tn(-0.5, PLAT + 1.75, 175.45) }; }, { drift: DD, wide: 14, fov: 60, lmax: 6 }),   // (hunt1) from his right, over the shoulder line: his profile (eye), the arm out to the steel and the grey rag circling ON it (the old lens behind him hid the rag under the hand)   // (act1 audit) side-on from his left, 0.6 m off the shut steel (inside the rim circle, clear of the rim): his profile + the rag on the steel (the old lens sat 1.2 m off the west column, behind the awning rope coil, and saw his back)
+    sp('wipe', 0, (A, t) => { const k = eio((t - ST(6)) / (W(6, 'most') - ST(6))); return { P: tn(2.05 - 0.25 * k, PLAT + 2.15, 175.4 + 0.05 * k), L: tn(-0.55, PLAT + 1.95, 175.3) }; }, { drift: DD, wide: 14, fov: 58, lmax: 6 }),   // (QA gate fix24) L.z 175.5 -> 175.3: late in the shot (24.4-25.5) his face touched / was cut by the right frame edge   // (fix24) from his LEFT (east), in front of the steel: his face (turned to the lens, PLATT_LOOK), the arm out to the door and the rag circling on it (the hunt1 lens from his right saw the back of his head)   // (hunt1) from his right, over the shoulder line: his profile (eye), the arm out to the steel and the grey rag circling ON it (the old lens behind him hid the rag under the hand)   // (act1 audit) side-on from his left, 0.6 m off the shut steel (inside the rim circle, clear of the rim): his profile + the rag on the steel (the old lens sat 1.2 m off the west column, behind the awning rope coil, and saw his back)
     sp('bored', 'most', (A, t) => { const h = head('platt'), k = eio((t - W(6, 'most')) / (ST(7) - W(6, 'most'))); return { P: h.clone().add(v3(1.7 - 0.2 * k, 0.12, -3.0 + 0.4 * k)), L: h.clone().add(v3(0, -0.45, 0.05)) }; }, { drift: DD, wide: 10, fov: 58, beats: [crash([6, 'boring'], 0.82)] }),   // (hunt1) FRONT 3/4 from the north-east: he has turned from the door (PLATT_BRY), the bored face, the earbuds, the tie, the key ring   // (act1 audit) crashIn k is the distance KEPT: 0.82 = an 18 % push, the head whole (the old 0.7 + a 1.4 m lens put the lens in his shoulder)
   ] };
   // L7 "The Ram always grabs the last one outside. Then it slams that door." the rule as a REPLAY of the hook (desaturated half):
   // the scoop on the line-0 lens a beat later; 'then': the BOOM at 'slams' with Mrs. Dove on its back, crash-in on 'slams'
   const off7a = W(7, 'grabs') - HC + 0.05, off7b = W(7, 'slams') - HIT;   // (act1 audit) the scoop lands ON 'grabs' (it was 0.85 s early: she was already behind the awning on the word)
   LN[7] = { ...DUSK, stage: (t, tag) => { const tau = t - (tag === 'slam' ? off7b : off7a); hookAt(tau); return { flash: 0.45, tau }; }, subs: [
-    sp('replay', 0, (A, t) => TAKESL(A.tau ?? t, W(0, 'it')), { drift: DS, wide: 60, fov: 76, lmax: 6, beats: [crash([7, 'grabs'], 0.6)] }),   // (hunt1) crash-in on 'grabs' (as S02 on 'takes'): Mrs. Dove + the horn were ~5 % of the frame
+    sp('replay', 0, (A, t) => SCOOPL(A.tau ?? t), { drift: DF, wide: 60, fov: 60, lmax: 12, beats: [crash([7, 'grabs'], 0.85)] }),   // (fix24) the hook's new close scoop lens on the replay clock (TAKESL lifted her behind the banner)   // (hunt1) crash-in on 'grabs' (as S02 on 'takes'): Mrs. Dove + the horn were ~5 % of the frame
     sp('slam', 'then', (A, t) => mv(BOOM[0], BOOM[1], BOOM[2], BOOM[3], W(7, 'then'), ST(8))(t), { drift: DD, wide: 50, fov: 70, lmax: 7, beats: [crash([7, 'slams'], 0.65)] }),
   ] };
   // L8 "Last spring, everybody made it in. It hit the door until dark." the door's horn dents close (dusk, the plaza empty, the
@@ -311,12 +319,13 @@ function build(E) {
   ] };
   // L9 "Dad said, "It's angry it missed us."" NIGHT insert (last spring): Dad's face at the barred bank window, lit from inside
   LN[9] = { ...NIGHT, stage: (t) => { SET.door24({ open: 0, ...DIMd, dent: 1 }); const w = SET.MAP.BankWin24; chk('win', f3(w)); st('dad', v3(w.x, tn(0, PLAT, 0).y, w.z + 0.75), NORTH, t, 'worried_open'); return {}; }, subs: [
-    sp('dad', 0, (A, t) => { const h = head('dad'); return mv(h.clone().add(v3(-0.3, 0.25, -2.7)), h.clone().add(v3(0, -0.2, 0)), h.clone().add(v3(-0.25, 0.2, -2.2)), h.clone().add(v3(0, -0.2, 0)), ST(9), ST(10))(t); }, { drift: DD, wide: 20, fov: 58, lmax: 4 }),   // (act1 audit) Dad was tiny behind the bars + a column
+    sp('dad', 0, (A, t) => { const h = head('dad'); return mv(h.clone().add(v3(-0.4, 0.4, -4.1)), h.clone().add(v3(0, -0.4, 0)), h.clone().add(v3(-0.35, 0.35, -3.6)), h.clone().add(v3(0, -0.4, 0)), ST(9), ST(10))(t); }, { drift: DD, wide: 20, fov: 58, lmax: 5 }),   // (fix24) 1.4 m wider: the window frame, the bars, his plaid shoulders over the sill (the head alone filled the frame: a giant floating head)   // (act1 audit) Dad was tiny behind the bars + a column
   ] };
   // L10 "I pass the ice-cream truck, crushed flat. The Ram did that last summer." tracking with Daniel running uphill past the
   // crushed truck at the east kerb; the lens slides along the dent to the chrome panel peeking out (truck crush 1)
   LN[10] = { ...DUSK, stage: (t) => { SET.truck24({ crush: 1 }); run('dan', tn(1.0, 0, 106.5), NORTH, t - ST(10), { speed: 3.4, mood: 'brave' }); return {}; }, subs: [
     sp('truck', 0, (A, t) => mv(L(-3.4, 2.4, 104.5), L(3.2, 1.6, 100.5), L(-3.0, 1.7, 99.0), L(3.6, 1.5, 99.6), ST(10), ST(11))(t), { drift: DS, wide: 30, fov: 72 }),
+    sp('crushed', 'crushed', (A, t) => mv(L(-3.5, 4.1, 94.0), L(4.0, 0.7, 100.3), L(-3.0, 3.7, 94.8), L(4.0, 0.7, 100.3), W(10, 'crushed'), ST(11))(t), { drift: DF, wide: 30, fov: 60, lmax: 12 }),   // (fix24) on 'crushed': high from the north-west, the whole truck with its roof caved in, Daniel running up past it toward the lens (behind him the truck read as a pale blur)
   ] };
   // L11 "Mia says it hates ice cream." GAG insert: Mia glaring at the truck (stiff-armed huff; crossed R6 arms cut the torso)
   LN[11] = { ...DUSK, stage: (t) => { SET.truck24({ crush: 1 }); SET.phones24(true); SET.glare24('mia', gp(-0.6, 97.6), -PI / 2 - 0.45 + PI, t, { gy: gyW }); return {}; }, subs: [

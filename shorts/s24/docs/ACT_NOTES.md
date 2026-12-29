@@ -113,3 +113,12 @@
 
 ## QA gate round 3
 Hook restaged (vR 5, she runs downhill and spins before the scoop, the lift table spans the hold). Lens fixes in L3, L24, L34 behind and L37 walk. act1 and act3 hook blocks kept identical. See HUNT_NOTES.md, QA gate round 3.
+
+
+## Fix pass fix24 (shared-file edits, see HUNT_NOTES "Fix pass fix24")
+- cast24.js wipe24: new opts `twist` (torso yaw add) and `headYaw` / `headP` (head adds). Defaults 0: other callers unchanged.
+- cast24.js tumble24: new opts `up` (delay before the sit-up, default 0.5) and `upDur` (blend, default 0.8). Defaults unchanged.
+- cast24.js installPoses24 tail: Dad's dad_beard material -> 0x3a2516, roughness 1 (the material is also shared by cast18's half-beard);
+  the dad_Torso map (av2_dad shirt) gets its grey back patch painted over with plaid at load (canvas copy; flag map.userData.fix24).
+- act1 + act3 hook blocks: H.lunge 5.0, tl 0.8 (kept identical). New SCOOPL lens in act1 (copy in act3 before LN[34]).
+- act1 L10 and act2 L22 have one more sub each: the cut list is now 76 shots. build/hooves24.json regenerated for it (132 plants; the old file kept as build/hooves24.pre-fix24.json).

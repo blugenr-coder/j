@@ -290,7 +290,7 @@ function build(E) {
     const c = D.wheel.getWorldPosition(v3()), n = v3(0, 0, 1).transformDirection(D.wheel.matrixWorld); if (n.z < 0) n.negate();
     SET.wheel24('platt', { c, n, r: 1.15 }, ang, t, { gy: gyW }); SET.keys24(true); };
   LN[21] = { ...DUSK, stage: (t) => { platt21(t); return {}; }, subs: [
-    sp('wheel', 0, (A, t) => { const h = head('platt'), k = eio((t - ST(21)) / (ST(22) - ST(21))), a = lerp(5, 12, k) * PI / 180, d = lerp(5.9, 5.0, k); return { P: h.clone().add(v3(Math.sin(a) * d, lerp(-0.15, -0.25, k), Math.cos(a) * d)), L: h.clone().add(v3(0.2, 0.05, -0.4)) }; }, { drift: DD, wide: 14, fov: 70 }),   // (hunt2) 1.3 m nearer and at his head height (was 0.55 above): from above, the wheel's hub hid his head; now head, both hands on the rim, the wheel   // (act2) from the hall, behind his right shoulder: the whole round door, the wheel in his hands, the plaza through the gap
+    sp('wheel', 0, (A, t) => { const h = head('platt'), k = eio((t - ST(21)) / (ST(22) - ST(21))); return { P: h.clone().add(v3(lerp(-3.15, -2.8, k), lerp(0.5, 0.4, k), lerp(-3.1, -2.85, k))), L: h.clone().add(v3(0.22, -0.14, -0.16)) }; }, { drift: DD, wide: 14, fov: 60 }),   // (fix24) from the plaza side, off his right: he turns the wheel side-on, the hub well left of his head (from the hall lens behind him the spokes radiated from his head)   // (hunt2) 1.3 m nearer and at his head height (was 0.55 above): from above, the wheel's hub hid his head; now head, both hands on the rim, the wheel   // (act2) from the hall, behind his right shoulder: the whole round door, the wheel in his hands, the plaza through the gap
   ] };
   // L22 ""WAIT!" Dad jams his arm in the gap. "My kids are out there!"" outside on the platform: Dad's arm straight through the gap
   // (gapArm24), the door stopped on it, Mom behind him; 'my': reverse from inside over Dad's shoulder, out through the gap: the
@@ -319,7 +319,11 @@ function build(E) {
     // 'jams': close on the gap: the door edge closing onto his arm, his hand out of the gap, fingers spread (gapArm24 depth 0.6)
     // (hunt2) from inside the hall, over Dad's shoulder: his whole arm shoved into the gap between the round door's edge and the frame
     // (the old lens from the plaza showed only four fingers poking out of the gap)
-    sp('jam', 'jams', (A, t) => { const h = head('dad'), Lk = h.clone().add(v3(0.12, -0.15, -0.5)); return mv(tn(1.8, 3.25, 178.6), Lk, tn(1.5, 3.15, 178.3), Lk, W(22, 'jams'), ST(23))(t); }, { drift: DD, wide: 14, fov: 66 }),   // (qa2) nearer + lower than hunt2's (1.4, 3.7, 179.6): his right arm big, straight into the gap between the ring and the steel edge, the wheel behind; with the left arm braced down (thrust) it no longer reads as a stiff T
+    // (fix24) 'jams' is an INSERT from the plaza: low and close on the gap, his hand + the plaid cuff squeezed between the round door's
+    // steel edge and the ring, fingers spread (gapArm24: the wall keeps his body inside, so only the hand + cuff reach out of the gap);
+    // on 'my' the hall lens over his shoulder (his arm along the gap)
+    sp('jamin', 'jams', (A, t) => mv(tn(-3.2, 2.55, 173.85), tn(-2.72, 3.05, 175.7), tn(-3.05, 2.65, 174.15), tn(-2.72, 3.05, 175.7), W(22, 'jams'), W(22, 'my'))(t), { drift: DD, wide: 6, fov: 46, lmax: 4 }),   // (fix24) 0.45 m east of the first try: at x -3.65 the lens stood in line with the banner's west pole + against the inner column (qa22 cam-inside 'boxed in' 70.57-71.13)
+    sp('jam', 'my', (A, t) => { const h = head('dad'), Lk = h.clone().add(v3(0.12, -0.15, -0.5)); return mv(tn(1.8, 3.25, 178.6), Lk, tn(1.5, 3.15, 178.3), Lk, W(22, 'my'), ST(23))(t); }, { drift: DD, wide: 14, fov: 66 }),   // (qa2) nearer + lower than hunt2's (1.4, 3.7, 179.6): his right arm big, straight into the gap between the ring and the steel edge, the wheel behind; with the left arm braced down (thrust) it no longer reads as a stiff T
   ] };
   // L23 "Ice-cream truck. The door keeps closing. Mia's breathing like a squeaky toy." the truck flashes past (the kids at its
   // side); 'the': low beside Mia running, panting ('pant'), the bank ahead at the bottom of the street, its gap narrowing
